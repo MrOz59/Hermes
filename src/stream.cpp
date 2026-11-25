@@ -654,6 +654,56 @@ namespace stream {
     return payload.substr(sizeof(length), static_cast<std::size_t>(length));
   }
 
+  /**
+   * @brief The loss statistics a client reports, in the order it sends them.
+   */
+  struct loss_stats_t {
+    std::int32_t count;  ///< Packets lost since the last report.
+    std::int32_t interval_ms;  ///< Milliseconds since the last report.
+    std::int32_t reserved;  ///< Unused.
+    std::int32_t last_good_frame;  ///< The last frame the client decoded.
+  };
+
+  /**
+   * @brief Read the loss statistics at the start of an IDX_LOSS_STATS payload.
+   * @return The statistics, or `std::nullopt` when fewer bytes arrived.
+   */
+  std::optional<loss_stats_t> parse_loss_stats(std::string_view payload) {
+    if (payload.size() < sizeof(loss_stats_t)) {
+      return std::nullopt;
+    }
+
+    loss_stats_t stats;
+    std::memcpy(&stats, payload.data(), sizeof(stats));
+    return stats;
+  }
+
+  /**
+   * @brief Read the first and last frame of an IDX_INVALIDATE_REF_FRAMES payload.
+   * @return The frame range, or `std::nullopt` when fewer bytes arrived.
+   */
+  std::optional<std::pair<std::int64_t, std::int64_t>> parse_invalidate_ref_frames(std::string_view payload) {
+    std::int64_t frames[2];
+    if (payload.size() < sizeof(frames)) {
+      return std::nullopt;
+    }
+
+    std::memcpy(frames, payload.data(), sizeof(frames));
+    return std::pair {frames[0], frames[1]};
+  }
+
+  /**
+   * @brief Read the command index of an IDX_EXEC_SERVER_CMD payload.
+   * @return The index, or `std::nullopt` for an empty payload.
+   */
+  std::optional<std::uint8_t> parse_server_cmd(std::string_view payload) {
+    if (payload.empty()) {
+      return std::nullopt;
+    }
+
+    return static_cast<std::uint8_t>(payload.front());
+  }
+
   session_t *control_server_t::get_session(const net::peer_t peer, uint32_t connect_data) {
     {
       // Fast path - look up existing session by peer
@@ -1149,11 +1199,15 @@ namespace stream {
     });
 
     server->map(packetTypes[IDX_LOSS_STATS], [&](session_t *session, const std::string_view &payload) {
-      int32_t *stats = (int32_t *) payload.data();
-      auto count = stats[0];
-      std::chrono::milliseconds t {stats[1]};
+      const auto stats = parse_loss_stats(payload);
+      if (!stats) {
+        BOOST_LOG(warning) << "Control: loss statistics shorter than their fields"sv;
+        return;
+      }
+      auto count = stats->count;
+      std::chrono::milliseconds t {stats->interval_ms};
 
-      auto lastGoodFrame = stats[3];
+      auto lastGoodFrame = stats->last_good_frame;
 
       BOOST_LOG(verbose)
         << "type [IDX_LOSS_STATS]"sv << std::endl
@@ -1172,9 +1226,13 @@ namespace stream {
     });
 
     server->map(packetTypes[IDX_INVALIDATE_REF_FRAMES], [&](session_t *session, const std::string_view &payload) {
-      auto frames = (std::int64_t *) payload.data();
-      auto firstFrame = frames[0];
-      auto lastFrame = frames[1];
+      const auto frames = parse_invalidate_ref_frames(payload);
+      if (!frames) {
+        BOOST_LOG(warning) << "Control: reference frame invalidation shorter than its frame range"sv;
+        return;
+      }
+      auto firstFrame = frames->first;
+      auto lastFrame = frames->second;
 
       BOOST_LOG(debug)
         << "type [IDX_INVALIDATE_REF_FRAMES]"sv << std::endl
@@ -1225,7 +1283,12 @@ namespace stream {
         return;
       }
 
-      uint8_t cmdIndex = *(uint8_t*)payload.data();
+      const auto parsedIndex = parse_server_cmd(payload);
+      if (!parsedIndex) {
+        BOOST_LOG(warning) << "Control: server command without its index"sv;
+        return;
+      }
+      const uint8_t cmdIndex = *parsedIndex;
 
       if (cmdIndex < config::sunshine.server_cmds.size()) {
         const auto& cmd = config::sunshine.server_cmds[cmdIndex];

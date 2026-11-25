@@ -153,7 +153,9 @@ run `scripts/bump-version.sh <major|minor|patch>` — it moves everything under
   and an encrypted message whose header claimed more bytes than were received
   was read up to 64 KB past the packet (as Wolf fixed in November). Legacy
   (unencrypted control stream) input trusted its length the same way, a
-  negative one included. All three are now dropped with a warning.
+  negative one included. All three are now dropped with a warning, as are
+  loss statistics, reference-frame invalidations and server commands shorter
+  than their fields, which were read past the message.
 - Input packets are size-checked before Hermes reads them (from PunkUnity). A
   paired client could send a packet shorter than the structure its type names,
   or a declared size beyond the bytes received, and Hermes read past it and

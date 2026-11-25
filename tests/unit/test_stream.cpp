@@ -51,6 +51,17 @@ namespace stream {
 
   std::optional<encrypted_control_t> parse_encrypted_control(std::string_view payload);
   std::optional<std::string_view> parse_legacy_input(std::string_view payload);
+
+  struct loss_stats_t {
+    std::int32_t count;
+    std::int32_t interval_ms;
+    std::int32_t reserved;
+    std::int32_t last_good_frame;
+  };
+
+  std::optional<loss_stats_t> parse_loss_stats(std::string_view payload);
+  std::optional<std::pair<std::int64_t, std::int64_t>> parse_invalidate_ref_frames(std::string_view payload);
+  std::optional<std::uint8_t> parse_server_cmd(std::string_view payload);
 }  // namespace stream
 
 namespace {
@@ -123,4 +134,39 @@ TEST(ControlPacketTests, LegacyInputMustFitItsLength) {
   EXPECT_FALSE(stream::parse_legacy_input(std::string_view {"\0\0\0\4abc", 7}));
   // A negative length used to become a huge size.
   EXPECT_FALSE(stream::parse_legacy_input(std::string_view {"\377\377\377\377abc", 7}));
+}
+
+TEST(ControlPacketTests, FixedMessagesShorterThanTheirFieldsAreDropped) {
+  // A packet of just its type reaches the handler with an empty payload.
+  EXPECT_FALSE(stream::parse_loss_stats(""));
+  EXPECT_FALSE(stream::parse_loss_stats(std::string(15, '\0')));
+  EXPECT_FALSE(stream::parse_invalidate_ref_frames(""));
+  EXPECT_FALSE(stream::parse_invalidate_ref_frames(std::string(15, '\0')));
+  EXPECT_FALSE(stream::parse_server_cmd(""));
+}
+
+TEST(ControlPacketTests, FixedMessagesAreReadFromTheirBytes) {
+  // Moonlight sends 32 bytes of loss statistics: count, interval, unused, last good frame, then more.
+  std::string loss(32, '\0');
+  loss[0] = 3;
+  loss[4] = 50;
+  loss[12] = 7;
+  const auto stats = stream::parse_loss_stats(loss);
+  ASSERT_TRUE(stats);
+  EXPECT_EQ(stats->count, 3);
+  EXPECT_EQ(stats->interval_ms, 50);
+  EXPECT_EQ(stats->last_good_frame, 7);
+
+  // Three 64-bit frame numbers, the last unused; read unaligned.
+  std::string frames(1 + 24, '\0');
+  frames[1] = 10;
+  frames[9] = 12;
+  const auto range = stream::parse_invalidate_ref_frames(std::string_view {frames}.substr(1));
+  ASSERT_TRUE(range);
+  EXPECT_EQ(range->first, 10);
+  EXPECT_EQ(range->second, 12);
+
+  const auto index = stream::parse_server_cmd(std::string_view {"\x02", 1});
+  ASSERT_TRUE(index);
+  EXPECT_EQ(*index, 2);
 }

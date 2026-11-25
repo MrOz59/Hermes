@@ -19,10 +19,11 @@ namespace platf::privileged_environment {
    * these toolkits read their own variables, so a module named here would run
    * with the capabilities Hermes holds (CAP_SYS_ADMIN for KMS capture).
    */
-  inline constexpr std::array<std::string_view, 12> module_variables {
+  inline constexpr std::array<std::string_view, 13> module_variables {
     "GDK_PIXBUF_MODULEDIR",
     "GDK_PIXBUF_MODULE_FILE",
     "GIO_EXTRA_MODULES",
+    "GIO_MODULE_DIR",
     "GTK3_MODULES",
     "GTK_EXE_PREFIX",
     "GTK_IM_MODULE_FILE",

@@ -5,6 +5,7 @@ members = [
     "mcpp/session-broker",
     "mcpp/detached-session",
     "mcpp/gamemode",
+    "mcpp/tray-app",
     "tests/network_lifecycle",
     "tests/display_restore",
     "tests/posix_fixtures",

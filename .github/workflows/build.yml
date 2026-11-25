@@ -597,7 +597,7 @@ jobs:
           export HERMES_MCPP_PYROWAVE_RUNPATH="/usr/lib/$(dpkg-architecture -qDEB_HOST_MULTIARCH)/hermes"
 
           features=cuda,package-assets,xtest,pyrowave,tray
-          tools=(-p hermes-kms-card-broker -p hermes-session-broker -p hermes-gamemode)
+          tools=(-p hermes-kms-card-broker -p hermes-session-broker -p hermes-gamemode -p hermes-tray)
           protocols=/usr/share/plasma-wayland-protocols
           if [[ -r "$protocols/fake-input.xml" ]] &&
              grep -Eq 'name="zkde_screencast_unstable_v1"[[:space:]]+version="([6-9]|[1-9][0-9]+)"' "$protocols/zkde-screencast-unstable-v1.xml"; then
@@ -867,7 +867,7 @@ jobs:
         run: |
           export HERMES_MCPP_PYROWAVE_RUNPATH="$(rpm --eval '%{_libdir}')/hermes"
           features=cuda,package-assets,xtest,pyrowave,tray
-          tools=(-p hermes-kms-card-broker -p hermes-session-broker -p hermes-gamemode)
+          tools=(-p hermes-kms-card-broker -p hermes-session-broker -p hermes-gamemode -p hermes-tray)
           protocols=/usr/share/plasma-wayland-protocols
           if [[ -r "$protocols/fake-input.xml" ]] &&
              grep -Eq 'name="zkde_screencast_unstable_v1"[[:space:]]+version="([6-9]|[1-9][0-9]+)"' "$protocols/zkde-screencast-unstable-v1.xml"; then

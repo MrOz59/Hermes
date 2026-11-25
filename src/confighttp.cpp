@@ -18,6 +18,7 @@
 #include <numeric>
 #include <algorithm>
 #include <atomic>
+#include <charconv>
 #include <deque>
 #include <map>
 #include <limits>
@@ -58,6 +59,7 @@
 #include "process.h"
 #include "rtsp.h"
 #include "stream.h"
+#include "system_tray.h"
 #include "utility.h"
 #include "uuid.h"
 #include "video.h"
@@ -3578,6 +3580,48 @@ printf "evdi\\n" > /etc/modules-load.d/evdi.conf')EVDI";
   }
 
   /**
+   * @brief What the system tray shows, for hermes-tray.
+   * @param response The HTTP response object.
+   * @param request The HTTP request object.
+   *
+   * hermes-tray draws the tray in a process without Hermes' capabilities and
+   * polls this. The query's `after` is the last notification it has shown;
+   * the answer carries the icon, the app the menu can force close, and every
+   * notification since, oldest first.
+   * @code{.json}
+   * {
+   *   "instance": "<changes when Hermes starts>",
+   *   "icon": "playing",
+   *   "app": "Desktop",
+   *   "next": 8,
+   *   "notifications": [{"seq": 7, "title": "App launched", "text": "Desktop launched.", "icon": "playing", "action": "", "path": ""}]
+   * }
+   * @endcode
+   *
+   * @api_examples{/api/tray/status?after=6| GET| null}
+   */
+  void getTrayStatus(resp_https_t response, req_https_t request) {
+    if (!authenticate(response, request)) {
+      return;
+    }
+
+    std::uint64_t after = 0;
+    const auto query = request->parse_query_string();
+    if (const auto it = query.find("after"); it != query.end()) {
+      const auto &value = it->second;
+      const auto [end, error] = std::from_chars(value.data(), value.data() + value.size(), after);
+      if (error != std::errc {} || end != value.data() + value.size()) {
+        bad_request(response, request, "after must be a notification number");
+        return;
+      }
+    }
+
+    auto output_tree = system_tray::status(after);
+    output_tree["status"] = true;
+    send_response(response, output_tree);
+  }
+
+  /**
    * @brief End one isolated session.
    * @param response The HTTP response object.
    * @param request The HTTP request object.
@@ -4012,7 +4056,11 @@ fi')CLIP";
    * @param response The HTTP response object.
    * @param request The HTTP request object.
    *
-   * @api_examples{/api/quit| POST| null}
+   * The body is JSON, as for every state-changing call, and optional:
+   * `{"stop_service": true}`, which the tray's Quit sends, also stops the
+   * systemd user service Hermes runs in.
+   *
+   * @api_examples{/api/quit| POST| {"stop_service": true}}
    */
   void quit(resp_https_t response, req_https_t request) {
     // Like every other state-changing call: a form posted from another page
@@ -4024,9 +4072,25 @@ fi')CLIP";
 
     print_req(request);
 
+    // The tray's Quit also stops the user service ({"stop_service": true}):
+    // a deliberate stop keeps systemd from restarting a unit whose stop times out.
+    bool stop_service = false;
+    {
+      std::stringstream ss;
+      ss << request->content.rdbuf();
+      const auto input_tree = nlohmann::json::parse(ss.str(), nullptr, false);
+      if (input_tree.is_object()) {
+        const auto field = input_tree.find("stop_service");
+        stop_service = field != input_tree.end() && field->is_boolean() && field->get<bool>();
+      }
+    }
+
     BOOST_LOG(warning) << "Requested quit from config page!"sv;
 
     proc::proc.terminate();
+    if (stop_service) {
+      platf::request_user_service_stop();
+    }
 
     {
       lifetime::exit_sunshine(0, true);
@@ -4284,6 +4348,7 @@ fi')CLIP";
     server.resource["^/api/clients/unpair$"]["POST"] = unpair;
     server.resource["^/api/clients/disconnect$"]["POST"] = disconnect;
     server.resource["^/api/gamemode/status$"]["GET"] = getGameModeStatus;
+    server.resource["^/api/tray/status$"]["GET"] = getTrayStatus;
     server.resource["^/api/sessions/list$"]["GET"] = getSessions;
     server.resource["^/api/sessions/terminate$"]["POST"] = terminateSession;
     server.resource["^/api/covers/upload$"]["POST"] = uploadCover;

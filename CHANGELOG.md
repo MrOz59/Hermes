@@ -170,6 +170,18 @@ run `scripts/bump-version.sh <major|minor|patch>` — it moves everything under
   so whoever set Hermes' environment could run code with CAP_SYS_ADMIN (the
   same issue as Sunshine's GHSA-fp6g-27w5-489j). Apps Hermes starts don't
   inherit those variables either; desktop sessions normally don't set them.
+- The tray icon is drawn by `hermes-tray`, a program of its own that Hermes
+  starts without its capabilities, and Hermes no longer links Qt. Removing
+  the module-path variables was not enough: with the GTK platform theme, Qt
+  initializes GTK, and GTK loads the modules that the session's XSETTINGS or
+  `settings.ini` name, by absolute path, which any process of the user can
+  choose. The tray reads what to show from the local API
+  (`GET /api/tray/status`) with the token the Game Mode console uses, and its
+  menu calls the same API. Menu, icons and notifications are unchanged. A
+  tray that crashes no longer takes Hermes with it and is started again, and
+  one started before the desktop's panel is up retries for a couple of
+  minutes instead of giving up. `POST /api/quit` takes
+  `{"stop_service": true}`, which the tray's Quit sends.
 - A PIN typed on the pairing page goes to the device it was meant for (from
   PunkUnity). Hermes gave it to whichever request was waiting first, so a
   second device pairing at the same moment could receive it (the same issue as

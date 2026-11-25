@@ -159,7 +159,7 @@ build() {
     jq -er '.data.result' target/.last-result.json > "${srcdir}/hermes-host-result.path"
 
     mcpp build --offline --profile arch-package -p hermes-kms-card-broker \
-      -p hermes-session-broker -p hermes-detached-session -p hermes-gamemode
+      -p hermes-session-broker -p hermes-detached-session -p hermes-gamemode -p hermes-tray
     jq -er '.data.result' target/.last-result.json > "${srcdir}/hermes-tools-result.path"
 }
 

@@ -73,6 +73,9 @@
  * @section get-api-gamemode-status GET /api/gamemode/status
  * @copydoc confighttp::getGameModeStatus()
  *
+ * @section get-api-tray-status GET /api/tray/status
+ * @copydoc confighttp::getTrayStatus()
+ *
  * @section get-api-sessions-list GET /api/sessions/list
  * @copydoc confighttp::getSessions()
  *

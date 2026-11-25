@@ -57,8 +57,10 @@ PipeWire transport and needs the Plasma Wayland Protocols XML, including
 screencast protocol version 6 or newer, in
 `.toolchain/fedora/usr/share/plasma-wayland-protocols`. The `xtest` feature
 needs the extracted Xtst headers and linker files in the Fedora prefix.
-Use `tray` with the Qt 6 Widgets and SVG headers and linker files in the
-Fedora prefix. The native build runs Qt's `moc` from
+The `tray` feature makes the host start `hermes-tray`, a separate program
+that draws the tray icon without Hermes' capabilities; the host itself links
+no Qt. Build `hermes-tray` with the Qt 6 Widgets and SVG headers and linker
+files and libcurl in the Fedora prefix. Its build runs Qt's `moc` from
 `.toolchain/fedora/usr/lib64/qt6/libexec/moc`. Set `HERMES_MCPP_QT_MOC`
 when the matching Qt tool lives elsewhere.
 
@@ -224,7 +226,7 @@ host_result=$(jq -er '.data.result | strings | select(length > 0)' target/.last-
 
 MCPP_HOME="$PWD/.mcpp/local-home" MCPP_TOOLCHAIN="path:$PWD/.toolchain" \
   mcpp build --offline --release -p hermes-kms-card-broker \
-  -p hermes-session-broker -p hermes-gamemode -p hermes-detached-session
+  -p hermes-session-broker -p hermes-gamemode -p hermes-tray -p hermes-detached-session
 
 packaging/linux/stage-install.sh --mcpp "$PWD/target/hermes-payload" \
   --result "$host_result" --result target/.last-result.json \

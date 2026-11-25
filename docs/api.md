@@ -118,6 +118,10 @@ See the [C++ reference](pathname:///reference/cpp/index.htm) for host internals.
 
 [Source-generated reference](pathname:///reference/cpp/http_api.htm#get-api-gamemode-status).
 
+## GET /api/tray/status
+
+[Source-generated reference](pathname:///reference/cpp/http_api.htm#get-api-tray-status).
+
 ## GET /api/sessions/list
 
 [Source-generated reference](pathname:///reference/cpp/http_api.htm#get-api-sessions-list).

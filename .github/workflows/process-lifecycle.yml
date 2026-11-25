@@ -5,6 +5,7 @@ on:
     paths:
       - 'src/process.cpp'
       - 'src/system_tray.cpp'
+      - 'tools/hermes-tray.cpp'
       - 'src/platform/linux/process_group.h'
       - 'src/platform/linux/service_lifecycle.h'
       - 'src/platform/linux/misc.*'

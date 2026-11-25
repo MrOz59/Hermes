@@ -4,7 +4,7 @@ set -euo pipefail
 umask 022
 
 usage() {
-  printf '%s\n'     'usage: stage-install.sh --mcpp ROOT [--result FILE ... | --host FILE --assets DIR --version-header FILE]'     'Optional artifacts: --card-broker FILE --session-broker FILE --detached-session FILE --gamemode FILE'     'Optional payload settings: --tray --pyrowave-prefix DIR --libdir PATH'
+  printf '%s\n'     'usage: stage-install.sh --mcpp ROOT [--result FILE ... | --host FILE --assets DIR --version-header FILE]'     'Optional artifacts: --card-broker FILE --session-broker FILE --detached-session FILE --gamemode FILE --tray-app FILE'     'Optional payload settings: --tray --pyrowave-prefix DIR --libdir PATH'
 }
 
 fail() {
@@ -36,7 +36,7 @@ while (( $# )); do
   case "$option" in
     -h|--help) usage; exit ;;
     --tray) [[ $1 == --tray ]] || fail "invalid option: $1"; tray=true ;;
-    --result|--host|--assets|--version-header|--card-broker|--session-broker|--detached-session|--gamemode|--pyrowave-prefix|--libdir)
+    --result|--host|--assets|--version-header|--card-broker|--session-broker|--detached-session|--gamemode|--tray-app|--pyrowave-prefix|--libdir)
       if [[ $1 == *=* ]]; then
         value=${1#*=}
       else
@@ -110,6 +110,7 @@ if (( ${#results[@]} )); then
   options[session-broker]=${artifacts[hermes-session-broker]-}
   options[detached-session]=${artifacts[hermes-detached-session]-}
   options[gamemode]=${artifacts[hermes-gamemode]-}
+  options[tray-app]=${artifacts[hermes-tray]-}
 fi
 
 host=${options[host]-}
@@ -286,6 +287,10 @@ if [[ -n ${options[gamemode]-} ]]; then
   render "desktop/$desktop" "$share/applications/$desktop"
 fi
 if $tray; then
+  # Hermes starts hermes-tray without its capabilities; it must have none of its own.
+  if [[ -n ${options[tray-app]-} ]]; then
+    install -m 755 -- "${options[tray-app]}" "$binaries/hermes-tray"
+  fi
   install -Dm 644 -- "$brand_icon" "$icons/status/hermes-tray.svg"
   for name in hermes-playing.svg hermes-pausing.svg hermes-locked.svg; do
     install -m 644 -- "$repo/src_assets/common/assets/web/public/images/$name" "$icons/status/$name"
@@ -335,6 +340,7 @@ mv -nT -- "$root" "$destination"
 
 for path in \
   usr/bin/hermes-gamemode \
+  usr/bin/hermes-tray \
   "usr/share/applications/$fqdn.GameMode.desktop" \
   usr/share/icons/hicolor/scalable/status/hermes-tray.svg
 do

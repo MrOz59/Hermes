@@ -450,6 +450,8 @@ namespace {
       pair_hint_ = new QLabel;
       pair_hint_->setObjectName("subtitle");
       pair_hint_->setWordWrap(true);
+      // It shows the device's name, which the device chose: never as markup.
+      pair_hint_->setTextFormat(Qt::PlainText);
       layout->addWidget(pair_hint_);
 
       digits_label_ = new QLabel;
@@ -540,12 +542,18 @@ namespace {
       if (pin_watcher_.isRunning()) {
         return;
       }
+      if (pair_target_id_.empty() || pair_target_id_ != pending_id_) {
+        // The request this screen was opened for is gone; another one may be
+        // anyone's on the network, and is chosen by opening Pair again.
+        pair_message_->setText("No device is waiting for this PIN. Go back and choose Pair again.");
+        return;
+      }
       pair_message_->setText("Checking...");
 
       const std::string pin = entered_.toStdString();
-      const std::string name = pending_name_;
+      const std::string name = pair_target_name_;
       // The PIN is for the request this screen shows, not whichever arrives first.
-      const std::string request_id = pending_id_;
+      const std::string request_id = pair_target_id_;
       // Read at submit time rather than held: the pair screen can be open
       // across a restart, and the token from before it is already gone.
       const std::string token = read_local_api_token().value_or(std::string {});
@@ -684,6 +692,7 @@ namespace {
       pending_ = body.value("pending_pair", false);
       pending_name_ = body.value("pending_pair_name", std::string {});
       pending_id_ = body.value("pending_pair_id", std::string {});
+      pending_address_ = body.value("pending_pair_address", std::string {});
       if (pending_) {
         pair_button_->setText(
           "Pair “" + QString::fromStdString(pending_name_.empty() ? "a device" : pending_name_) +
@@ -701,12 +710,23 @@ namespace {
       restyle(pair_button_);
 
       if (stack_->currentIndex() == 1) {
-        pair_hint_->setText(
-          pending_ ?
-            "Enter the PIN shown on “" +
-              QString::fromStdString(pending_name_.empty() ? "the device" : pending_name_) + "”." :
-            "Nothing is waiting to pair yet. Start pairing on the device, then enter its PIN here."
-        );
+        // The screen is for the first request it shows. One that takes its
+        // place later may be anyone's on the network, so it never inherits
+        // the screen: the user goes back and opens Pair for it.
+        if (pair_target_id_.empty() && pending_ && !pending_id_.empty()) {
+          pair_target_id_ = pending_id_;
+          pair_target_name_ = pending_name_;
+          pair_target_address_ = pending_address_;
+        }
+        const QString target = "“" + QString::fromStdString(pair_target_name_.empty() ? "the device" : pair_target_name_) + "” (" +
+                            QString::fromStdString(pair_target_address_) + ")";
+        if (pair_target_id_.empty()) {
+          pair_hint_->setText("Nothing is waiting to pair yet. Start pairing on the device, then enter its PIN here.");
+        } else if (pending_ && pending_id_ == pair_target_id_) {
+          pair_hint_->setText("Enter the PIN shown on " + target + ".");
+        } else {
+          pair_hint_->setText(target + " is no longer waiting. Go back and choose Pair again for the device waiting now.");
+        }
       }
     }
 
@@ -724,6 +744,9 @@ namespace {
     }
 
     void show_pair() {
+      pair_target_id_.clear();
+      pair_target_name_.clear();
+      pair_target_address_.clear();
       stack_->setCurrentIndex(1);
       entered_.clear();
       render_digits();
@@ -761,6 +784,11 @@ namespace {
     bool pending_ {false};
     std::string pending_name_;
     std::string pending_id_;
+    std::string pending_address_;
+    /// The request the open pair screen is for, bound when it first shows one.
+    std::string pair_target_id_;
+    std::string pair_target_name_;
+    std::string pair_target_address_;
   };
 
   /** The screen shown when there is no Hermes to talk to at all. */

@@ -897,6 +897,7 @@ namespace nvhttp {
 #endif
           set_pending_pair(new_session.client.uniqueID, {new_session.request_id, new_session.client.name, new_session.address});
           new_session.async_insert_pin.response = std::move(response);
+          new_session.pin_requested_at = std::chrono::steady_clock::now();
 
           fg.disable();
           return;
@@ -942,9 +943,20 @@ namespace nvhttp {
     } else {
       // Unauthenticated legacy /unpair cancels only the pending handshake.
       // Revoking a trusted certificate still requires the authenticated Web UI.
-      cancel_pending_pairing(id->second);
-      tree.put("root.<xmlattr>.status_code", 200);
-      tree.put("root.paired", 0);
+      // A request waiting for its PIN is cancelled only from its own address:
+      // Moonlight clients share one uniqueid, so anyone else could cancel it
+      // and send their own request in its place.
+      std::lock_guard lock {pair_session_mutex};
+      const auto address = net::addr_to_normalized_string(request->remote_endpoint().address());
+      if (pairing_request_conflicts(id->second, address)) {
+        tree.put("root.paired", 0);
+        tree.put("root.<xmlattr>.status_code", 409);
+        tree.put("root.<xmlattr>.status_message", "Another device's pairing request is waiting for its PIN");
+      } else {
+        cancel_pending_pairing(id->second);
+        tree.put("root.<xmlattr>.status_code", 200);
+        tree.put("root.paired", 0);
+      }
     }
     std::ostringstream data;
     pt::write_xml(data, tree);
@@ -979,10 +991,15 @@ namespace nvhttp {
     }
   }  // namespace
 
+  bool holds_pin_request(const std::string &waiting_address, std::chrono::steady_clock::time_point waiting_since, const std::string &address, std::chrono::steady_clock::time_point now) {
+    return waiting_address != address && now - waiting_since < pin_request_hold;
+  }
+
   bool pairing_request_conflicts(const std::string &unique_id, const std::string &address) {
     std::lock_guard lock {pair_session_mutex};
     const auto it = map_id_sess.find(unique_id);
-    return it != map_id_sess.end() && waiting_for_pin(it->second) && it->second.address != address;
+    return it != map_id_sess.end() && waiting_for_pin(it->second) &&
+           holds_pin_request(it->second.address, it->second.pin_requested_at, address, std::chrono::steady_clock::now());
   }
 
   bool pin(std::string pin, std::string name, const std::string &request_id) {

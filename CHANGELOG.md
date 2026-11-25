@@ -177,7 +177,11 @@ run `scripts/bump-version.sh <major|minor|patch>` — it moves everything under
   their name and address and sends the PIN for the one picked (`request_id`,
   from the new `GET /api/pin/pending`); the Game Mode console sends the one it
   shows. Moonlight-based clients share a client ID, so a request still waiting
-  for its PIN is only replaced by a retry from the same address.
+  for its PIN is only replaced or cancelled (the unauthenticated `/unpair`) from
+  the same address, for two minutes, after which a device that gave up no
+  longer keeps others from pairing. Neither the page nor Game Mode moves the
+  PIN to a request that took the place of the one shown: the user picks it
+  again, with Game Mode now showing its address too.
 - A game that starts Steam from a detached command (games added with Import
   Games, `setsid steam steam://rungameid/<id>`) now starts in an isolated
   session's stream (from PunkUnity). Hermes recognised Steam only when `cmd`

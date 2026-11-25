@@ -166,6 +166,8 @@ namespace nvhttp {
     std::string request_id = {};
     /// Address the request came from, shown beside it so the user can tell requests apart.
     std::string address = {};
+    /// When the request began waiting for its PIN.
+    std::chrono::steady_clock::time_point pin_requested_at = {};
   };
 
   /**
@@ -258,13 +260,32 @@ namespace nvhttp {
   std::vector<pending_pair_t> pending_pair_requests();
 
   /**
+   * @brief How long a request waiting for its PIN keeps other addresses from replacing or cancelling it.
+   *
+   * Long enough to read the PIN and type it in the Web UI; short enough that
+   * a device that gave up does not keep every other one from pairing.
+   */
+  inline constexpr std::chrono::seconds pin_request_hold {120};
+
+  /**
+   * @brief Whether a request waiting for its PIN keeps a request from `address` away.
+   * @param waiting_address The address the waiting request came from.
+   * @param waiting_since When it began waiting.
+   * @param address The address of the request that would replace or cancel it.
+   * @param now The current time.
+   * @return `true` while the waiting request is recent and from another address.
+   */
+  bool holds_pin_request(const std::string &waiting_address, std::chrono::steady_clock::time_point waiting_since, const std::string &address, std::chrono::steady_clock::time_point now);
+
+  /**
    * @brief Whether a new pairing request must wait because another device is mid-request.
    *
    * Moonlight-based clients send the same uniqueid, so a second request with
    * it would replace the first. A request still waiting for its PIN is only
-   * replaced from the address it came from (the same device retrying), so
-   * nobody else on the network can swap their request in for one the user is
-   * about to approve.
+   * replaced from the address it came from (the same device retrying) for
+   * pin_request_hold, so nobody else on the network can swap their request in
+   * for one the user is about to approve. The unauthenticated /unpair obeys the
+   * same rule, or anyone could cancel the request and then send theirs.
    * @param unique_id The new request's client ID.
    * @param address The new request's address.
    * @return `true` when the new request must be refused.

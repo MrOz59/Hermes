@@ -232,6 +232,10 @@ const data = () => {
     pinName: '',
     pendingPairs: [] as PendingPair[],
     pendingPairId: '',
+    // Off once the chosen request disappears, until a PIN is sent: a request
+    // taking its place may be anyone's on the network, so it is never chosen
+    // for the user.
+    pendingPairAutoPick: true,
     pairStatus: null as 'pending' | 'failure' | null,
     otp: '',
     passphrase: '',
@@ -310,16 +314,25 @@ export default defineComponent({
       saveHostCache(this, true);
     },
     async refreshPendingPairs(): Promise<void> {
+      let requests: PendingPair[];
       try {
         const response = await fetch("./api/pin/pending", { credentials: 'include' });
+        if (!response.ok) {
+          return;
+        }
         const result: { requests?: PendingPair[] } = await response.json();
-        this.pendingPairs = result.requests ?? [];
+        requests = result.requests ?? [];
       } catch {
-        this.pendingPairs = [];
+        // A failed poll is not the request going away; the next one decides.
+        return;
       }
-      if (!this.pendingPairs.some(request => request.id === this.pendingPairId)) {
+      this.pendingPairs = requests;
+      if (!requests.some(request => request.id === this.pendingPairId)) {
+        if (this.pendingPairId) {
+          this.pendingPairAutoPick = false;
+        }
         // Choose for the user only when there is nothing to choose between.
-        this.pendingPairId = this.pendingPairs.length === 1 ? this.pendingPairs[0].id : '';
+        this.pendingPairId = this.pendingPairAutoPick && requests.length === 1 ? requests[0].id : '';
       }
     },
     async registerDevice(): Promise<void> {
@@ -345,6 +358,9 @@ export default defineComponent({
         this.pairStatus = 'pending';
         this.pin = '';
         this.pinName = '';
+        // That request is done; the next device to pair may be chosen for the user again.
+        this.pendingPairId = '';
+        this.pendingPairAutoPick = true;
         window.setTimeout(() => this.refreshClients(), 1000);
       } catch {
         this.pairStatus = 'failure';
@@ -718,6 +734,7 @@ export default defineComponent({
             <input class="form-check-input" type="radio" name="pending-pair" :id="`pending-${request.id}`" :value="request.id" v-model="pendingPairId" />
             <label class="form-check-label" :for="`pending-${request.id}`">{{ request.name || $t('pin.unpair_single_unknown') }} <span class="text-secondary">({{ request.address }})</span></label>
           </div>
+          <div v-if="!pendingPairAutoPick && !pendingPairId" class="form-text text-warning" role="status">{{ $t('pin.pending_replaced') }}</div>
         </fieldset>
         <input type="text" pattern="\d*" :placeholder="`${$t('navbar.pin')}`" autofocus id="pin-input" v-model="pin" class="form-control mt-2" required />
         <input type="text" :placeholder="`${$t('pin.device_name')}`" id="name-input" v-model="pinName" class="form-control my-4" />

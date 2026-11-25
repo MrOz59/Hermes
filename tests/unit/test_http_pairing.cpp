@@ -378,6 +378,17 @@ TEST(PairingRecoveryTest, ARequestNotWaitingForItsPinCanBeReplacedFromAnywhere) 
   EXPECT_TRUE(cancel_pending_pairing("mid-handshake"));
 }
 
+TEST(PairingRecoveryTest, AWaitingRequestHoldsOffOtherAddressesForAWhile) {
+  const auto since = std::chrono::steady_clock::time_point {} + std::chrono::hours {1};
+  // The same device retrying, or cancelling, is never held off.
+  EXPECT_FALSE(holds_pin_request("192.168.1.117", since, "192.168.1.117", since));
+  // Anyone else is, while the user may still be typing the PIN.
+  EXPECT_TRUE(holds_pin_request("192.168.1.117", since, "192.168.1.66", since));
+  EXPECT_TRUE(holds_pin_request("192.168.1.117", since, "192.168.1.66", since + pin_request_hold - std::chrono::seconds {1}));
+  // A device that gave up does not keep everyone else from pairing.
+  EXPECT_FALSE(holds_pin_request("192.168.1.117", since, "192.168.1.66", since + pin_request_hold));
+}
+
 TEST(PairingRecoveryTest, NothingIsListedWhileNoRequestWaits) {
   EXPECT_TRUE(pending_pair_requests().empty());
   EXPECT_FALSE(pending_pair_client());

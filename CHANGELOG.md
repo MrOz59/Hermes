@@ -131,6 +131,10 @@ run `scripts/bump-version.sh <major|minor|patch>` — it moves everything under
   calls `localhost`.
 
 ### Fixed
+- `POST /api/quit` requires `Content-Type: application/json`, like every other
+  state-changing web API call, so a form posted from another page on the host
+  (another port is the same site, which the SameSite cookie allows) cannot
+  stop Hermes. The web UI already sends it.
 - The Gamescope Steam Session app starts in an isolated session (from
   PunkUnity). It failed with error 503 ("Compositor exited before scanout
   became ready") for two reasons. Hermes stops the desktop's Steam before an
@@ -143,6 +147,35 @@ run `scripts/bump-version.sh <major|minor|patch>` — it moves everything under
   as the KWin session already did. The app also gets Gamescope's Steam mode
   there, as a `steam` command does: auto did not count the launcher, so Big
   Picture ran without it.
+- Control-stream packets are checked against the bytes that arrived (from
+  PunkUnity). A packet shorter than its 2-byte type made Hermes read past it
+  and could end the process (the same bug as Sunshine's GHSA-c428-87f8-rrv5),
+  and an encrypted message whose header claimed more bytes than were received
+  was read up to 64 KB past the packet (as Wolf fixed in November). Legacy
+  (unencrypted control stream) input trusted its length the same way, a
+  negative one included. All three are now dropped with a warning.
+- Input packets are size-checked before Hermes reads them (from PunkUnity). A
+  paired client could send a packet shorter than the structure its type names,
+  or a declared size beyond the bytes received, and Hermes read past it and
+  batched into it, writing past the buffer; a keyboard-text packet's declared
+  length was trusted the same way (the same bugs as Sunshine's
+  GHSA-26q2-58j6-qmvv and GHSA-6w33-pjh7-p77c). The check runs before the
+  per-client permission check, which read the packet's type first. Malformed
+  packets are dropped with a warning.
+- Hermes removes the Qt, GTK, GIO and GdkPixbuf module-path variables from its
+  environment at startup when it runs with its file capability (from
+  PunkUnity). The tray initializes Qt, which loads plugins from those paths,
+  so whoever set Hermes' environment could run code with CAP_SYS_ADMIN (the
+  same issue as Sunshine's GHSA-fp6g-27w5-489j). Apps Hermes starts don't
+  inherit those variables either; desktop sessions normally don't set them.
+- A PIN typed on the pairing page goes to the device it was meant for (from
+  PunkUnity). Hermes gave it to whichever request was waiting first, so a
+  second device pairing at the same moment could receive it (the same issue as
+  Sunshine's GHSA-36ff-frg7-492f). The page now lists the waiting requests with
+  their name and address and sends the PIN for the one picked (`request_id`,
+  from the new `GET /api/pin/pending`); the Game Mode console sends the one it
+  shows. Moonlight-based clients share a client ID, so a request still waiting
+  for its PIN is only replaced by a retry from the same address.
 - A game that starts Steam from a detached command (games added with Import
   Games, `setsid steam steam://rungameid/<id>`) now starts in an isolated
   session's stream (from PunkUnity). Hermes recognised Steam only when `cmd`

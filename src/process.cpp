@@ -3741,7 +3741,7 @@ namespace proc {
     _env["HERMES_CLIENT_HDR"] = launch_session->enable_hdr ? "true" : "false";
     _env["HERMES_CLIENT_GCMAP"] = std::to_string(launch_session->gcmap);
     _env.erase("HERMES_INPUT_STATE_FILE");
-    if (config::input.controller && (launch_session->perm & crypto::PERM::input_controller)) {
+    if (config::input.controller && (launch_session->perm & crypto::PERM::input_controller) == crypto::PERM::input_controller) {
       launch_session->gamepad_state = input::gamepad_state_file_t::create(launch_session->gcmap);
       if (launch_session->gamepad_state) {
         _env["HERMES_INPUT_STATE_FILE"] = launch_session->gamepad_state->path().string();

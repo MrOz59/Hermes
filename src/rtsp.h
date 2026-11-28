@@ -27,6 +27,10 @@ namespace stream {
   }
 }
 
+namespace input {
+  class gamepad_state_file_t;
+}
+
 namespace rtsp_stream {
   constexpr auto RTSP_SETUP_PORT = 21;
 
@@ -54,6 +58,7 @@ namespace rtsp_stream {
     int height;
     int fps;
     int gcmap;
+    std::shared_ptr<input::gamepad_state_file_t> gamepad_state;
     int surround_info;
     std::string surround_params;
     bool enable_hdr;

@@ -24,6 +24,7 @@ extern "C" {
 #include "config.h"
 #include "globals.h"
 #include "input.h"
+#include "input_gamepad_state.h"
 #include "logging.h"
 #include "platform/common.h"
 #include "thread_pool.h"
@@ -216,6 +217,23 @@ namespace input {
       }
     }
 
+    ~input_t() {
+      if (gamepad_state) {
+        gamepad_state->clear();
+      }
+    }
+
+    void set_gamepad(unsigned slot, int id) {
+      gamepads[slot].id = id;
+      if (gamepad_state) {
+        if (id < 0) {
+          gamepad_state->remove(slot);
+        } else {
+          gamepad_state->attach(slot);
+        }
+      }
+    }
+
     std::shared_ptr<platf::input_t> platform_input;
     task_pool_util::TaskPool::task_id_t key_press_repeat_id {};
     std::unordered_map<key_press_id_t, bool> key_press {};
@@ -226,6 +244,7 @@ namespace input {
     int shortcutFlags;
 
     std::vector<gamepad_t> gamepads;
+    std::shared_ptr<gamepad_state_file_t> gamepad_state;
     std::unique_ptr<platf::client_input_t> client_context;
     std::string client_id;
 
@@ -957,7 +976,7 @@ namespace input {
       return;
     }
 
-    input->gamepads[packet->controllerNumber].id = id;
+    input->set_gamepad(packet->controllerNumber, id);
   }
 
   platf::touch_port_t direct_device_port(
@@ -1210,11 +1229,11 @@ namespace input {
         return;
       }
 
-      gamepad.id = id;
+      input->set_gamepad(packet->controllerNumber, id);
     } else if (!(packet->activeGamepadMask & (1 << packet->controllerNumber)) && gamepad.id >= 0) {
       // If this is the final event for a gamepad being removed, free the gamepad and return.
       free_gamepad(*input->platform_input, gamepad.id);
-      gamepad.id = -1;
+      input->set_gamepad(packet->controllerNumber, -1);
       return;
     }
 
@@ -1847,7 +1866,7 @@ namespace input {
         return;
       }
 
-      gamepad.id = id;
+      input->set_gamepad(nr, id);
     }
   }
 
@@ -1856,7 +1875,8 @@ namespace input {
     const std::string &session_tag,
     int launch_gamepads,
     const std::string &wayland_socket,
-    const std::string &client_id
+    const std::string &client_id,
+    std::shared_ptr<gamepad_state_file_t> gamepad_state
   ) {
     auto input = std::make_shared<input_t>(
       mail->event<input::touch_port_t>(mail::touch_port),
@@ -1865,6 +1885,7 @@ namespace input {
       wayland_socket
     );
     input->client_id = client_id;
+    input->gamepad_state = std::move(gamepad_state);
 
     if (launch_gamepads) {
       task_pool.push([input, launch_gamepads]() mutable {

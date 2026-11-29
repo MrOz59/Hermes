@@ -1,6 +1,6 @@
 [package]
 name = "hermes-libvirtualhid-tests"
-version = "0.7.0"
+version = "0.8.0"
 description = "Linux tests for the pinned Hermes libvirtualhid dependency"
 standard = "c++26"
 

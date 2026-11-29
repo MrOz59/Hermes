@@ -1,6 +1,6 @@
 [package]
 name = "hermes-hid-consumer"
-version = "0.7.0"
+version = "0.8.0"
 description = "Unprivileged SDL2 consumer for the isolated-input VM tests"
 standard = "gnu++26"
 

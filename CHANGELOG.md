@@ -11,6 +11,8 @@ run `scripts/bump-version.sh <major|minor|patch>` — it moves everything under
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-11-29
+
 ### Security
 These are the fixes for
 [GHSA-wcxq-hwpx-9vwj](https://github.com/MrOz59/Hermes/security/advisories/GHSA-wcxq-hwpx-9vwj).
@@ -2435,7 +2437,9 @@ Every earlier release is affected, and so is every nightly built before it.
   host with low-latency virtual displays via Hermes-KMS (zero-copy DRM/KMS),
   EVDI still supported, and Hestia/Moonlight/Artemis protocol compatibility.
 
-[Unreleased]: https://github.com/MrOz59/Hermes/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/MrOz59/Hermes/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/MrOz59/Hermes/compare/v0.7.0...v0.8.0
+[0.7.0]: https://github.com/MrOz59/Hermes/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/MrOz59/Hermes/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/MrOz59/Hermes/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/MrOz59/Hermes/compare/v0.4.1...v0.5.0

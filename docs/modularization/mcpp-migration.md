@@ -214,22 +214,36 @@ and UI work.
 
 ## Stage a Fedora package payload
 
-Build the host with its installed asset path and save its result manifest.
-Build the companion executables in a second invocation, without the host
-features.
+Build the host with its installed asset path, then `hermes-tray`, then the
+other companion executables, without the host features. Copy each build's
+`result.json` and `resolution.json` out before the next one: they live in a
+directory per build configuration, which the next build in that configuration
+overwrites, and `hermes-tray` is built in the host's. Build the tray on its
+own, because a build that spans two configurations names only one of them in
+`target/.last-result.json`.
 
 ```sh
-MCPP_HOME="$PWD/.mcpp/local-home" MCPP_TOOLCHAIN="path:$PWD/.toolchain" \
-  mcpp build --offline --release -p hermes-host \
-  --features cuda,kwin,package-assets,xtest,pyrowave,tray
-host_result=$(jq -er '.data.result | strings | select(length > 0)' target/.last-result.json)
+export MCPP_HOME="$PWD/.mcpp/local-home" MCPP_TOOLCHAIN="path:$PWD/.toolchain"
+keep_result() {
+  local result
+  result=$(jq -er '.data.result | strings | select(length > 0)' target/.last-result.json)
+  rm -rf "target/mcpp-results/$1" && mkdir -p "target/mcpp-results/$1"
+  cp -- "$result" "$(dirname -- "$result")/resolution.json" "target/mcpp-results/$1/"
+}
 
-MCPP_HOME="$PWD/.mcpp/local-home" MCPP_TOOLCHAIN="path:$PWD/.toolchain" \
-  mcpp build --offline --release -p hermes-kms-card-broker \
-  -p hermes-session-broker -p hermes-gamemode -p hermes-tray -p hermes-detached-session
+mcpp build --offline --release -p hermes-host \
+  --features cuda,kwin,package-assets,xtest,pyrowave,tray
+keep_result host
+mcpp build --offline --release -p hermes-tray
+keep_result tray
+mcpp build --offline --release -p hermes-kms-card-broker \
+  -p hermes-session-broker -p hermes-gamemode -p hermes-detached-session
+keep_result tools
 
 packaging/linux/stage-install.sh --mcpp "$PWD/target/hermes-payload" \
-  --result "$host_result" --result target/.last-result.json \
+  --result target/mcpp-results/host/result.json \
+  --result target/mcpp-results/tray/result.json \
+  --result target/mcpp-results/tools/result.json \
   --libdir "$(rpm --eval '%{_lib}')" --tray
 
 packaging/linux/rpm/build-rpm.sh

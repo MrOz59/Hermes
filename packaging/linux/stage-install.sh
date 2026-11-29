@@ -118,6 +118,11 @@ assets=${options[assets]-}
 version_header=${options[version-header]-}
 [[ -n $host && -n $assets && -n $version_header ]] ||
   fail 'pass --result or supply --host, --assets and --version-header'
+# Hermes draws no tray itself: a --tray payload without hermes-tray would ship
+# the tray's icons and nothing to show them.
+if $tray && [[ -z ${options[tray-app]-} ]]; then
+  fail '--tray needs hermes-tray: pass its mcpp result or --tray-app FILE'
+fi
 LC_ALL=C grep -aPq '/usr/share/hermes\x00' -- "$host" || fail 'build hermes-host with the package-assets feature'
 for file in apps.json web/index.html session-compositors/weston.conf; do
   [[ -f $assets/$file ]] || fail "missing runtime asset $file in $assets"

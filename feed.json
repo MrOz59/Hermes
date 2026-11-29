@@ -3,6 +3,20 @@
   "version": 1,
   "messages": [
     {
+      "id": "security-update-0-8-0",
+      "level": "danger",
+      "channel": "all",
+      "title": "Security update: upgrade to Hermes 0.8.0",
+      "body": "Hermes 0.8.0 fixes security vulnerabilities rated high (GHSA-wcxq-hwpx-9vwj). A malformed control or input packet could make Hermes read or write past its buffers, a pairing PIN could go to another device that was pairing at the same moment, and on Linux a local program could run code with Hermes' capabilities.\n\nEvery earlier release is affected, and so is every nightly built before 0.8.0. Download 0.8.0 from the release page, or update with the installer:\ncurl -fsSL https://raw.githubusercontent.com/MrOz59/Hermes/main/scripts/install.sh | bash -s -- --update",
+      "affects": "<0.8.0",
+      "link": {
+        "url": "https://github.com/MrOz59/Hermes/releases/tag/v0.8.0",
+        "label": "Hermes 0.8.0 release"
+      },
+      "expires": "2027-03-01",
+      "dismissible": true
+    },
+    {
       "id": "roadmap-2026-community-feedback",
       "level": "info",
       "channel": "all",

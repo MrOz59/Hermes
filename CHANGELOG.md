@@ -148,6 +148,10 @@ run `scripts/bump-version.sh <major|minor|patch>` — it moves everything under
   calls `localhost`.
 
 ### Fixed
+- Commands Hermes starts inside a Detached (KWin virtual) desktop get the
+  client's size, refresh rate and name (HERMES_CLIENT_*, APOLLO_CLIENT_*,
+  SUNSHINE_CLIENT_*), as on the host desktop. The Gamescope app run there
+  used 1280x800 and showed a 16:10 picture between black bars.
 - The Gamescope Steam Session app starts in an isolated session (from
   PunkUnity). It failed with error 503 ("Compositor exited before scanout
   became ready") for two reasons. Hermes stops the desktop's Steam before an

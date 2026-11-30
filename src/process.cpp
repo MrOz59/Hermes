@@ -3615,10 +3615,24 @@ namespace proc {
           // asked to be kept away from, so the launch fails here.
           if (!VDISPLAY::activateVirtualDisplayOutput(vdisplayName)) {
             const char *backend_label = VDISPLAY::isHermesKmsDisplay(vdisplayName) ? "Hermes-KMS" : "EVDI";
-            BOOST_LOG(error) << "The compositor did not activate the " << backend_label
-                             << " output; refusing physical-display fallback for a virtual-display session.";
-            launch_session->launch_error_message =
-              "Virtual display setup failed. Physical display fallback was not attempted.";
+            if (VDISPLAY::graphicalSessionPresent() == false) {
+              // This app joins the host's desktop (its layout is extend,
+              // mirror, primary or exclusive), and nobody is logged into one.
+              // Say that, rather than a display failure the user cannot act on.
+              BOOST_LOG(error) << "Nobody is logged into a desktop on this host, and the login screen did not "
+                                  "take the "
+                               << backend_label << " output; [" << _app.name
+                               << "] runs on the host desktop, so it cannot start until someone logs in. "
+                                  "Detached apps run a desktop of their own and need no login.";
+              launch_session->launch_error_message =
+                "Nobody is logged into the host's desktop, which this app runs on. Log in first, "
+                "or use a Detached app.";
+            } else {
+              BOOST_LOG(error) << "The compositor did not activate the " << backend_label
+                               << " output; refusing physical-display fallback for a virtual-display session.";
+              launch_session->launch_error_message =
+                "Virtual display setup failed. Physical display fallback was not attempted.";
+            }
             return 503;
           }
 

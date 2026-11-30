@@ -296,6 +296,7 @@ for name in 60-hermes.rules 74-hermes-session-acl.rules 99-hermes-session-input.
   install -Dm 644 -- "$misc/$name" "$udev/$name"
 done
 install -Dm 644 -- "$misc/10-hermes-session-deny.rules" "$share/polkit-1/rules.d/10-hermes-session-deny.rules"
+install -Dm 644 -- "$misc/11-hermes-detached-allow.rules" "$share/polkit-1/rules.d/11-hermes-detached-allow.rules"
 install -Dm 644 -- "$misc/hermes-sysusers.conf" "$sysusers/hermes.conf"
 for name in 60-hermes.conf 61-hermes-evdi.conf; do
   install -Dm 644 -- "$misc/$name" "$modules/$name"

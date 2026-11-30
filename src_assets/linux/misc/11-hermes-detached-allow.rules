@@ -1,0 +1,41 @@
+// Hermes detached desktops: let their programs block sleep and hold a power
+// profile, as programs in a login session may.
+//
+// A detached desktop (an app with isolation method "KWin virtual") runs in
+// the user's own systemd user manager, in a scope Hermes names
+// hermes-detached-<session>.scope. It is not a logind session, so polkit
+// treats its programs like a remote login and refuses the two things a
+// game's launch wrapper commonly asks for: blocking sleep and shutdown while
+// the game runs (systemd-inhibit, inhibit-block-*: allow_any=no) and holding
+// the performance power profile (powerprofilesctl launch, hold-profile).
+// CachyOS' game-performance asks for both and exits before the game starts
+// when either is refused.
+//
+// Only these actions, only to the user's own processes in such a scope. The
+// user could run the same programs at the desktop; a remote client gains
+// nothing beyond keeping the host awake during its stream. Accounts in the
+// hermes-session group (isolated Gamescope sessions) stay under
+// 10-hermes-session-deny.rules, which is read first and refuses everything.
+polkit.addRule(function(action, subject) {
+    var allowed = [
+        "org.freedesktop.login1.inhibit-block-idle",
+        "org.freedesktop.login1.inhibit-block-sleep",
+        "org.freedesktop.login1.inhibit-block-shutdown",
+        "org.freedesktop.UPower.PowerProfiles.hold-profile"
+    ];
+    if (allowed.indexOf(action.id) < 0 || subject.session || !(subject.pid > 0)) {
+        return polkit.Result.NOT_HANDLED;
+    }
+    try {
+        // Exits non-zero, which throws, unless the process is in a Hermes
+        // detached desktop's scope under its own user's manager.
+        polkit.spawn([
+            "/usr/bin/grep", "-qE",
+            "/user@[0-9]+\\.service/.*/hermes-detached-hermes-s[0-9]+\\.scope(/|$)",
+            "/proc/" + subject.pid + "/cgroup"
+        ]);
+        return polkit.Result.YES;
+    } catch (error) {
+        return polkit.Result.NOT_HANDLED;
+    }
+});

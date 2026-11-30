@@ -210,6 +210,14 @@ namespace VDISPLAY {
 
   bool unlockHostSessionIfLocked() {
 #ifdef HERMES_BUILD_SDBUS
+    // With nobody logged into a desktop, logind still names a display session
+    // for this user - an SSH login, say - and it is never locked. Reporting
+    // that as an unlocked graphical session hides the reason a launch onto the
+    // host desktop is about to fail.
+    if (graphicalSessionPresent() == false) {
+      BOOST_LOG(info) << "[Session] Nobody is logged into a desktop, so there is no screen lock to open.";
+      return true;
+    }
     // Hermes normally runs as a systemd user service, so its own PID is not a
     // reliable way to identify the graphical login session. Ask sd-login for
     // this uid's display session instead; this is the same session loginctl

@@ -148,6 +148,10 @@ run `scripts/bump-version.sh <major|minor|patch>` — it moves everything under
   calls `localhost`.
 
 ### Fixed
+- A launch onto the host desktop (layout extend, mirror, primary or exclusive)
+  while nobody is logged into a desktop now says so and suggests a Detached
+  app, instead of "Virtual display setup failed"; the log no longer calls an
+  SSH login an unlocked graphical session.
 - The Gamescope Steam Session app starts in an isolated session (from
   PunkUnity). It failed with error 503 ("Compositor exited before scanout
   became ready") for two reasons. Hermes stops the desktop's Steam before an

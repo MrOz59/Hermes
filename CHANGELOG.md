@@ -222,6 +222,10 @@ Every earlier release is affected, and so is every nightly built before it.
   11-hermes-detached-allow.rules). Launch wrappers such as CachyOS'
   game-performance no longer stop the game from starting there, and switch
   to the performance profile while it runs.
+- In a Detached (KWin virtual) desktop, a game launched through CachyOS'
+  game-performance starts even where polkit would refuse its sleep block or
+  power profile: a stand-in runs the real wrapper when allowed, and the game
+  alone otherwise, saying why.
 - The Gamescope Steam Session app starts in an isolated session (from
   PunkUnity). It failed with error 503 ("Compositor exited before scanout
   became ready") for two reasons. Hermes stops the desktop's Steam before an

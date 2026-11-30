@@ -1343,6 +1343,51 @@ namespace proc {
     }
 
     /**
+     * @brief Write the stand-ins a detached desktop puts ahead of the host's
+     * programs, and return their directory, or nothing when they could not be
+     * written.
+     *
+     * game-performance: CachyOS' wrapper runs the game under systemd-inhibit
+     * and powerprofilesctl, which polkit allows only inside a login session.
+     * The stand-in asks polkit first (pkcheck, no prompt) and runs the real
+     * wrapper when both would be allowed, so a host that grants them keeps its
+     * power profile; otherwise it starts the game without the wrapper and says
+     * so on stderr, where Steam's log keeps it.
+     */
+    std::string write_detached_compat(const std::string &runtime_dir) {
+      const auto directory = std::filesystem::path {runtime_dir} / "compat";
+      std::error_code ec;
+      std::filesystem::create_directories(directory, ec);
+      const auto script = directory / "game-performance";
+      {
+        std::ofstream stream {script, std::ios::binary | std::ios::trunc};
+        stream << R"(#!/bin/sh
+# Hermes detached desktop stand-in for CachyOS game-performance.
+here=$(dirname "$0")
+real=$(PATH=$(printf '%s\n' "$PATH" | tr ':' '\n' | grep -vxF "$here" | paste -sd: -) command -v game-performance)
+allowed() { pkcheck --action-id "$1" --process $$ >/dev/null 2>&1; }
+if [ -n "$real" ] && allowed org.freedesktop.UPower.PowerProfiles.hold-profile &&
+  { [ -n "$GAME_PERFORMANCE_SCREENSAVER_ON" ] ||
+    { allowed org.freedesktop.login1.inhibit-block-sleep && allowed org.freedesktop.login1.inhibit-block-shutdown; }; }; then
+  exec "$real" "$@"
+fi
+echo "hermes: game-performance needs a login session for its sleep block and power profile; starting the game without it" >&2
+exec "$@"
+)";
+        if (!stream.flush()) {
+          return {};
+        }
+      }
+      std::filesystem::permissions(script, std::filesystem::perms::owner_all | std::filesystem::perms::group_read | std::filesystem::perms::group_exec | std::filesystem::perms::others_read | std::filesystem::perms::others_exec, ec);
+      if (ec) {
+        return {};
+      }
+      const auto result = directory.string();
+      // run_command splits the desktop's command line on whitespace.
+      return result.find_first_of(" \t\n\"'\\") == std::string::npos ? result : std::string {};
+    }
+
+    /**
      * @brief Have a detached desktop start one command.
      *
      * Its session supervisor starts it, so it gets the desktop's environment,
@@ -2227,6 +2272,22 @@ namespace proc {
       // the tray's QT_QPA_PLATFORM=minimal when it found no display.
       for (const auto *name : {"DISPLAY", "WAYLAND_DISPLAY", "WAYLAND_SOCKET", "XAUTHORITY", "DBUS_SESSION_BUS_ADDRESS", "SESSION_MANAGER", "XDG_SESSION_ID", "XDG_SEAT", "XDG_VTNR", "XDG_SESSION_DESKTOP", "XDG_CURRENT_DESKTOP", "DESKTOP_SESSION", "KDE_FULL_SESSION", "KDE_SESSION_UID", "KDE_SESSION_VERSION", "KDE_APPLICATIONS_AS_SCOPE", "AMD_DEBUG", "QT_QPA_PLATFORM"}) {
         command.push_back("--unset="s + name);
+      }
+      // Programs in this desktop belong to no login session, so polkit refuses
+      // what it grants only to one: blocking sleep and shutdown
+      // (systemd-inhibit) and holding a power profile (powerprofilesctl
+      // launch). CachyOS' game-performance, the usual wrapper in a game's
+      // launch options, needs both and exits before the game starts. Its
+      // stand-in runs the real one when polkit would allow it, and otherwise
+      // the game alone.
+      if (const auto compat = write_detached_compat(runtime->runtime_dir); !compat.empty()) {
+        const char *path = std::getenv("PATH");
+        const std::string inherited = path && *path ? path : "/usr/local/bin:/usr/bin:/bin";
+        // The desktop's command line is split on whitespace; a PATH holding
+        // any would stop the desktop from starting at all.
+        if (inherited.find_first_of(" \t\n\"'\\") == std::string::npos) {
+          command.push_back("PATH=" + compat + ':' + inherited);
+        }
       }
       command.insert(command.end(), {
                                       "XDG_RUNTIME_DIR=" + runtime->runtime_dir,

@@ -118,6 +118,8 @@ run `scripts/bump-version.sh <major|minor|patch>` — it moves everything under
   apply, and who decided, so Hestia can say when a host app overrides it.
 
 ### Changed
+- The package install messages and the libvirtualhid merge handoff are in
+  English; they were in Portuguese.
 - Record the modularization dependency/lifecycle baseline and enable existing
   host/package checks for the dedicated modularization workstream.
 - Use Hermes names for web/tray icon assets, stylesheet, restart/quit translation

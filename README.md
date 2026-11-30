@@ -386,7 +386,7 @@ curl -fsSL https://raw.githubusercontent.com/MrOz59/Hermes/main/scripts/install.
 ```
 
 It installs Hermes for Arch/CachyOS, Ubuntu 24.04/26.04 or Fedora 43/44/45
-(Fedora 45 packages are in the nightly builds; Hermes 0.7.0 has none), then
+(Fedora 45 packages start with Hermes 0.8.0), then
 offers the matching [Hermes-KMS](#installing-the-hermes-kms-driver)
 v0.4.1 driver from its published release assets, verified against SHA-256
 checksums. The Fedora driver packages are `noarch` DKMS packages with generic

@@ -1,6 +1,6 @@
 {
   "name": "hermes",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "scripts": {
     "build": "bun --bun vite build",
     "dev": "bun --bun vite build --watch",

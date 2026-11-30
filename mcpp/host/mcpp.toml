@@ -188,14 +188,12 @@ sources = ["../../src/platform/linux/cuda.cpp"]
 defines = ["HAVE_PYROWAVE"]
 sources = ["../../src/platform/linux/pyrowave.cpp"]
 
+# Hermes starts hermes-tray (mcpp/tray-app); the host itself links no GUI toolkit.
 [features.tray]
 
 [features.kwin]
 defines = ["HERMES_BUILD_KWIN_TRANSPORT"]
 sources = ["../../src/platform/linux/kwin_display.cpp", "../../src/platform/linux/input/kwin_input.cpp"]
-
-[feature-deps.tray]
-hermes-qt-tray = { path = "../tray" }
 
 [feature-deps.kwin]
 hermes-kwin-transport = { path = "../kwin-transport" }

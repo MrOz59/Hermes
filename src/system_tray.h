@@ -4,51 +4,42 @@
  */
 #pragma once
 
+// standard includes
+#include <cstdint>
+#include <string>
+
+// lib includes
+#include <nlohmann/json.hpp>
+
 /**
  * @brief Handles the system tray icon and notification system.
+ *
+ * The tray is drawn by hermes-tray, a program of its own that Hermes starts
+ * without its capabilities: a GUI toolkit loads plugins, themes and GTK
+ * modules that the user's session names, and none of that may run with
+ * CAP_SYS_ADMIN. Hermes only records what the tray shows - the icon, the
+ * running app, and the notifications - and hermes-tray reads it through the
+ * local API (/api/tray/status), the way the Game Mode console does.
  */
 namespace system_tray {
   /**
-   * @brief Callback for opening the UI from the system tray.
-   * @param item The tray menu item.
-   */
-  void tray_open_ui_cb([[maybe_unused]] struct tray_menu *item);
-
-
-  void tray_force_stop_cb(struct tray_menu *item);
-
-  /**
-   * @brief Callback for resetting display device configuration.
-   * @param item The tray menu item.
-   */
-
-  /**
-   * @brief Callback for restarting Sunshine from the system tray.
-   * @param item The tray menu item.
-   */
-  void tray_restart_cb([[maybe_unused]] struct tray_menu *item);
-
-  /**
-   * @brief Callback for exiting Sunshine from the system tray.
-   * @param item The tray menu item.
-   */
-  void tray_quit_cb([[maybe_unused]] struct tray_menu *item);
-
-  /**
-   * @brief Initializes the system tray without starting a loop.
-   * @return 0 if initialization was successful, non-zero otherwise.
+   * @brief Start hermes-tray, from the main thread.
+   *
+   * It is started from the main thread because the parent-death signal that
+   * ends it with Hermes fires when the thread that forked it exits.
+   * @return 0 if it started, non-zero otherwise.
    */
   int init_tray();
 
   /**
-   * @brief Processes a single tray event iteration.
-   * @return 0 if processing was successful, non-zero otherwise.
+   * @brief Notice that hermes-tray ended and start it again if it crashed, from the main thread.
+   * @return 0.
    */
   int process_tray_events();
 
   /**
-   * @brief Exit the system tray.
-   * @return 0 after exiting the system tray.
+   * @brief Stop hermes-tray, from the main thread.
+   * @return 0.
    */
   int end_tray();
 
@@ -70,8 +61,12 @@ namespace system_tray {
    */
   void update_tray_stopped(std::string app_name);
 
-  void
-  update_tray_launch_error(std::string app_name, int exit_code);
+  /**
+   * @brief Spawns a notification for an app that exited too soon. Clicking it ends the stream.
+   * @param app_name The application name.
+   * @param exit_code Its exit code.
+   */
+  void update_tray_launch_error(std::string app_name, int exit_code);
 
   /**
    * @brief Spawns a notification for a session that could not start at all.
@@ -89,18 +84,27 @@ namespace system_tray {
    */
   void update_tray_require_pin();
 
+  /**
+   * @brief Spawns a notification for a device that just paired.
+   * @param device_name The device's name.
+   */
   void update_tray_paired(std::string device_name);
 
-  void update_tray_client_connected(std::string client_name);
   /**
-   * @brief Initializes and runs the system tray in a separate thread.
-   * @return 0 if initialization was successful, non-zero otherwise.
+   * @brief Spawns a notification for a client that connected.
+   * @param client_name The client's name.
    */
-  int init_tray_threaded();
+  void update_tray_client_connected(std::string client_name);
 
   /**
-   * @brief Stops the threaded system tray and waits for the thread to finish.
-   * @return 0 after stopping the threaded tray.
+   * @brief What the tray shows, for /api/tray/status.
+   *
+   * The state (`icon`: idle, playing or pausing; `app`: the app the menu can
+   * force close, if any) and the notifications recorded after `after`, oldest
+   * first, each with its `seq`. `next` is the sequence number the next
+   * notification will get, and `instance` changes whenever Hermes starts.
+   * @param after The last notification the tray has already shown.
+   * @return The status object.
    */
-  int end_tray_threaded();
+  nlohmann::json status(std::uint64_t after);
 }  // namespace system_tray

@@ -2,7 +2,7 @@
 # Hermes - Game streaming server with virtual display support
 
 pkgname=hermes-streaming
-pkgver=0.7.0
+pkgver=0.8.0
 pkgrel=1
 pkgdesc="Self-hosted game streaming server with virtual display support"
 arch=('x86_64')
@@ -107,6 +107,17 @@ _mcpp_environment() {
     fi
 }
 
+# Copy the last mcpp build's result.json and resolution.json to $1. They live
+# in a directory per build configuration, and the next build in the same
+# configuration replaces them: hermes-tray is built in hermes-host's.
+_keep_mcpp_result() {
+    local result
+    result="$(jq -er '.data.result' target/.last-result.json)"
+    rm -rf -- "$1"
+    install -d -- "$1"
+    cp -- "${result}" "$(dirname -- "${result}")/resolution.json" "$1/"
+}
+
 prepare() {
     cd "${startdir}"
     if [[ ! -f third-party/moonlight-common-c/enet/include/enet/enet.h ]]; then
@@ -156,11 +167,16 @@ build() {
     fi
 
     mcpp build --offline --profile arch-package -p hermes-host --features "${features}"
-    jq -er '.data.result' target/.last-result.json > "${srcdir}/hermes-host-result.path"
+    _keep_mcpp_result "${srcdir}/mcpp-results/host"
+
+    # On its own: a build that spans two configurations names only one of them
+    # in .last-result.json, and hermes-tray's is not the other tools'.
+    mcpp build --offline --profile arch-package -p hermes-tray
+    _keep_mcpp_result "${srcdir}/mcpp-results/tray"
 
     mcpp build --offline --profile arch-package -p hermes-kms-card-broker \
       -p hermes-session-broker -p hermes-detached-session -p hermes-gamemode
-    jq -er '.data.result' target/.last-result.json > "${srcdir}/hermes-tools-result.path"
+    _keep_mcpp_result "${srcdir}/mcpp-results/tools"
 }
 
 package() {
@@ -170,8 +186,9 @@ package() {
     (
       trap 'rm -rf -- "${staging}"' EXIT
       packaging/linux/stage-install.sh --mcpp "${staging}/payload" \
-        --result "$(<"${srcdir}/hermes-host-result.path")" \
-        --result "$(<"${srcdir}/hermes-tools-result.path")" \
+        --result "${srcdir}/mcpp-results/host/result.json" \
+        --result "${srcdir}/mcpp-results/tray/result.json" \
+        --result "${srcdir}/mcpp-results/tools/result.json" \
         --pyrowave-prefix "${srcdir}/hermes-pyrowave-sdk/install" --libdir lib --tray
       cp -a "${staging}/payload/." "${pkgdir}/"
     )

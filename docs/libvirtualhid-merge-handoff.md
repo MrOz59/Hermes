@@ -1,297 +1,297 @@
-# Retomada: migração libvirtualhid antes do merge
+# Resuming: the libvirtualhid migration before the merge
 
-Checkpoint histórico de 25/10/2026, Australia/Sydney. Em 26/10/2026 o mantenedor
-incluiu libvirtualhid, PyroWave e isolamento Gamescope na meta do próximo release.
-A integração atual está em `release/october-integration`; veja
-[os critérios de promoção e a homologação restante](october-release-integration.md).
-Os resultados abaixo preservam a evidência das rodadas anteriores.
+Historical checkpoint from 25/10/2026, Australia/Sydney. On 26/10/2026 the maintainer
+added libvirtualhid, PyroWave and Gamescope isolation to the goals of the next release.
+The current integration is on `release/october-integration`; see
+[the promotion criteria and the remaining acceptance testing](october-release-integration.md).
+The results below keep the evidence from the earlier rounds.
 
-## Biblioteca promovida; homologação do Hermes
+## Library promoted; Hermes acceptance testing
 
-Com autorização do mantenedor, a `master` de `MrOz59/libvirtualhid` avançou
-de `38904f3f251c6387b4c77de54eb9ce2fc1e67bdf` para
-`14ee6c4717d32b678c2983bfa6c54019b944d421` por fast-forward em 25/10/2026.
-São os mesmos quatro commits já compilados e testados com GCC 13 e Clang 18,
-incluindo os quatro testes PlayStation experimentais aprovados; os dois skips
-dependentes de xpadneo/hid-playstation continuam registrados abaixo. A promoção
-dispara novamente a CI na `master`; não cria uma release da biblioteca.
+With the maintainer's authorization, `master` of `MrOz59/libvirtualhid` moved
+from `38904f3f251c6387b4c77de54eb9ce2fc1e67bdf` to
+`14ee6c4717d32b678c2983bfa6c54019b944d421` by fast-forward on 25/10/2026.
+These are the same four commits already built and tested with GCC 13 and Clang 18,
+including the four passing experimental PlayStation tests; the two skips that
+depend on xpadneo/hid-playstation are still recorded below. The promotion
+triggers CI on `master` again; it does not create a release of the library.
 
-O pin do Hermes já aponta para esse SHA e permanece fixo. A main do Hermes
-continua sem merge. O mantenedor dispõe de um DS4 e pode conseguir um DualSense
-emprestado; o [roteiro de homologação](libvirtualhid-experimental.md#manual-validation-with-a-ds4-and-dualsense)
-usa esse hardware para validar perfis PlayStation e Xbox, reconexão, rumble,
-duas sessões, instalação e reversão do pacote. O segundo cliente pode começar
-com teclado/mouse. Nenhum resultado manual é presumido pelo roteiro.
+Hermes' pin already points at that SHA and stays fixed. Hermes' main is
+still not merged. The maintainer has a DS4 and may be able to borrow a DualSense;
+the [acceptance test plan](libvirtualhid-experimental.md#manual-validation-with-a-ds4-and-dualsense)
+uses that hardware to validate the PlayStation and Xbox profiles, reconnection, rumble,
+two sessions, and installing and reverting the package. The second client can start
+with keyboard/mouse. The plan assumes no manual result.
 
-## Continuação: inicialização e liveness do broker
+## Continuation: broker startup and liveness
 
-Esta rodada mantém o pin da biblioteca em `14ee6c4` e corrige uma falha antes
-da validação com clientes reais: ENSURE podia demorar mais que os 15 s do
-cliente e bloquear STATUS de outras sessões. Uma falha de RPC era interpretada
-como sessão encerrada, derrubando streams durante o provisionamento de outro
-cliente ou um reinício do broker.
+This round keeps the library pin at `14ee6c4` and fixes a failure ahead of
+validation with real clients: ENSURE could take longer than the client's 15 s
+and block STATUS for other sessions. An RPC failure was read as a
+session that had ended, dropping streams while another client was being provisioned
+or the broker restarted.
 
-- O daemon aceita conexões sem bloquear e delega pedidos e reconciliação a
-  até 64 workers, reaped individualmente. Mutações continuam sob o mesmo lock
-  validado; contenção pode esperar até dois minutos, arquivo inseguro falha
-  imediatamente. Cada worker fecha o listener antes de executar comandos.
-- O cliente usa I/O não bloqueante e um prazo único para connect/send/receive,
-  inclusive backlog Unix cheio. Mutações têm 180 s; consultas continuam em 15 s.
-  Respostas incompletas e UIDs parcialmente numéricos são recusados.
-- `query_active` distingue ativo, inativo e indisponível. O monitor do stream
-  mantém a sessão quando não há confirmação de parada. O daemon consulta o
-  estado atual do systemd, sem copiar cache obsoleto entre workers.
-- A reconciliação periódica passa de 500 ms para 2 s; o hotplug síncrono via
-  udev continua imediato. A CI passa a compilar/testar o cliente RPC e o pool
-  separadamente do host e exercita o daemon real com mapa/socket privados,
-  sem criar contas nem dispositivos, antes dos testes com systemd.
+- The daemon accepts connections without blocking and hands requests and reconciliation to
+  up to 64 workers, reaped individually. Mutations stay under the same validated
+  lock; contention can wait up to two minutes, and an unsafe file fails
+  immediately. Each worker closes the listener before running commands.
+- The client uses non-blocking I/O and a single deadline for connect/send/receive,
+  including a full Unix backlog. Mutations get 180 s; queries stay at 15 s.
+  Incomplete responses and partly numeric UIDs are refused.
+- `query_active` tells active, inactive and unavailable apart. The stream monitor
+  keeps the session when there is no confirmation that it stopped. The daemon asks
+  systemd for the current state, without copying a stale cache between workers.
+- Periodic reconciliation goes from 500 ms to 2 s; synchronous hotplug through
+  udev stays immediate. CI now builds and tests the RPC client and the pool
+  separately from the host and exercises the real daemon with a private map/socket,
+  without creating accounts or devices, before the systemd tests.
 
-Validação de `6700e5c835c58e091958084de72fcbdd7f4a7b83`:
+Validation of `6700e5c835c58e091958084de72fcbdd7f4a7b83`:
 
-- [35 testes independentes de RPC, workers, locks e ACLs, sem skips; três checks
-  do daemon real e 58 checks com contas reais](https://github.com/MrOz59/Hermes/actions/runs/40157668651/job/121062412179).
-- [Build completo, 77 testes do Hermes e 176 da biblioteca](https://github.com/MrOz59/Hermes/actions/runs/40157668651/job/121062440390).
-- [32 testes de kernel e quatro de runtime/uinput](https://github.com/MrOz59/Hermes/actions/runs/40157668651/job/121065555329).
+- [35 standalone tests of RPC, workers, locks and ACLs, no skips; three checks
+  of the real daemon and 58 checks with real accounts](https://github.com/MrOz59/Hermes/actions/runs/40157668651/job/121062412179).
+- [Full build, 77 Hermes tests and 176 library tests](https://github.com/MrOz59/Hermes/actions/runs/40157668651/job/121062440390).
+- [32 kernel tests and four runtime/uinput tests](https://github.com/MrOz59/Hermes/actions/runs/40157668651/job/121065555329).
 
-Os ajustes posteriores do harness também verificam STATUS de uma sessão ativa
-enquanto ENSURE de outra aguarda o lock, e congelam o cgroup inteiro do broker
-para impedir que workers auxiliem o teste de hotplug. A política de artefatos
-tem testes próprios e compara também receita, imagem e flags do compilador;
-mudanças nesses campos ou execução manual exigem build novo.
+Later harness adjustments also check STATUS of an active session
+while another session's ENSURE waits for the lock, and freeze the broker's whole cgroup
+so workers can't help the hotplug test. The artifact policy
+has its own tests and also compares the recipe, image and compiler flags;
+changes to those fields, or a manual run, require a new build.
 
-Compilação local com warnings-as-errors e testes de processos/lock aprovados.
-Este ambiente nega sockets AF_UNIX; os testes de IPC executaram obrigatoriamente
-na CI, sem permitir skip. Hestia, jogos reais, o container de produção e os
-recursos dependentes de hid-playstation continuam pendentes. Os resultados
-seguintes preservam checkpoints anteriores.
+Local build with warnings-as-errors, and the process/lock tests passed.
+This environment denies AF_UNIX sockets; the IPC tests had to run
+in CI, with no skips allowed. Hestia, real games, the production container and the
+features that depend on hid-playstation are still pending. The results
+that follow keep earlier checkpoints.
 
-## Checkpoint anterior: ACLs automáticas e cache transacional
+## Earlier checkpoint: automatic ACLs and a transactional cache
 
-O lote atual implementa a tarefa de ACLs abaixo, anteriormente pendente. O
-Hermes fixa `14ee6c4717d32b678c2983bfa6c54019b944d421` da feature branch do
-nosso fork. Os hashes e resultados nas seções seguintes são históricos.
+The current batch implements the ACL task below, which was pending before.
+Hermes pins `14ee6c4717d32b678c2983bfa6c54019b944d421` of the feature branch of
+our fork. The hashes and results in the following sections are historical.
 
-- START valida e persiste cliente/conta/UID/seat antes de conceder acesso;
-  scopes só herdam o seat. Não há API de ACL aceitando caminho ou UID remoto.
-- O broker descobre somente char devices virtuais com phys e dev_t corretos,
-  revalida depois de abrir com O_NOFOLLOW e aplica ACL pelo fd. Máscaras ACL
-  não podem ampliar os direitos efetivos de outro usuário/grupo.
-- A regra 99-hermes-session-input aplica ACL via helper root antes do evento
-  udev chegar ao SDL/libinput, usando um lock curto separado das operações
-  demoradas de conta/systemd. Um loop de 500 ms reconcilia hotplug e reinícios.
-  STOP/PURGE e falhas de launch encerram as unidades gerenciadas antes de revogar; uma
-  falha retém o registro para retry e impede liberar a conta prematuramente.
-- O libvirtualhid só confirma cache após submit bem-sucedido. Sensores/touchpad
-  ativos com valores não finitos são rejeitados antes de conversões HID;
-  botões seguintes continuam funcionando. A normalização de eixos é mantida.
-- A CI ganha um job independente com o broker empacotado, systemd e duas
-  contas reais, incluindo event/hidraw, SDL inicializado antes dos devices,
-  hotplug, restart e revogação. SDL é identificado por seat no sysfs: seu nome
-  pode ser normalizado pela biblioteca e não é uma chave de identidade.
+- START validates and persists client/account/UID/seat before granting access;
+  scopes only inherit the seat. No ACL API accepts a remote path or UID.
+- The broker discovers only virtual char devices with the right phys and dev_t,
+  revalidates after opening with O_NOFOLLOW and applies the ACL through the fd. ACL masks
+  cannot widen another user's or group's effective rights.
+- The 99-hermes-session-input rule applies the ACL through a root helper before the
+  udev event reaches SDL/libinput, using a short lock separate from the slow
+  account/systemd operations. A 500 ms loop reconciles hotplug and restarts.
+  STOP/PURGE and launch failures end the managed units before revoking; a
+  failure keeps the record for a retry and stops the account from being released early.
+- libvirtualhid only commits its cache after a successful submit. Active sensors/touchpad
+  with non-finite values are rejected before HID conversion;
+  later buttons keep working. Axis normalization is kept.
+- CI gains a standalone job with the packaged broker, systemd and two
+  real accounts, covering event/hidraw, SDL started before the devices,
+  hotplug, restart and revocation. SDL is identified by seat in sysfs: its name
+  can be normalized by the library and is not an identity key.
 
-Validação local: biblioteca e exemplos compilados com warnings-as-errors;
-136 testes da biblioteca aprovados. Os testes puros de lease/identidade/ACL
-passaram; o teste que escreve uma ACL de UID real fica explicitamente pulado
-neste namespace, que mapeia apenas UID 0. Esse teste executou e passou na CI,
-sem skip. O broker compila isoladamente com -Werror.
+Local validation: library and examples built with warnings-as-errors;
+136 library tests passed. The pure lease/identity/ACL tests
+passed; the test that writes an ACL for a real UID is explicitly skipped
+in this namespace, which maps only UID 0. That test ran and passed in CI,
+without a skip. The broker builds on its own with -Werror.
 
-Validação remota concluída:
+Remote validation completed:
 
-- [Build completo de sunshine/broker/testes e 62 testes do Hermes + 176 da biblioteca](https://github.com/MrOz59/Hermes/actions/runs/40151792958/job/121044822644),
-  fontes em `8bef7dd19898dbf2e0cc469a7b7125b73d6d61dd`.
-- [58 checks do broker com contas reais](https://github.com/MrOz59/Hermes/actions/runs/40153673474/job/121050309949),
-  incluindo SDL iniciado antes dos controles e hotplug com o daemon pausado.
-- [32 testes do adapter/kernel e quatro de runtime/uinput](https://github.com/MrOz59/Hermes/actions/runs/40153673474/job/121050328653).
-  Todos os sete perfis passaram por 1000 lotes a 1000 Hz, sem SYN_DROPPED
-  nem teclas vazando para outro seat; o rumble Xbox funcionou sob UID sem
-  privilégios e sem hidraw.
-- [CI da biblioteca com GCC 13 e Clang 18](https://github.com/MrOz59/libvirtualhid/actions/runs/40136434143).
-  No GCC, 195/197 testes passaram; xpadneo e descoberta de filhos renomeados
-  com hid-playstation ficaram explicitamente pulados por falta dos drivers.
+- [Full build of sunshine/broker/tests, and 62 Hermes tests + 176 library tests](https://github.com/MrOz59/Hermes/actions/runs/40151792958/job/121044822644),
+  sources at `8bef7dd19898dbf2e0cc469a7b7125b73d6d61dd`.
+- [58 broker checks with real accounts](https://github.com/MrOz59/Hermes/actions/runs/40153673474/job/121050309949),
+  including SDL started before the controllers and hotplug with the daemon paused.
+- [32 adapter/kernel tests and four runtime/uinput tests](https://github.com/MrOz59/Hermes/actions/runs/40153673474/job/121050328653).
+  All seven profiles passed 1000 batches at 1000 Hz, with no SYN_DROPPED
+  and no keys leaking to another seat; Xbox rumble worked under an unprivileged
+  UID without hidraw.
+- [Library CI with GCC 13 and Clang 18](https://github.com/MrOz59/libvirtualhid/actions/runs/40136434143).
+  With GCC, 195/197 tests passed; xpadneo and the discovery of renamed children
+  with hid-playstation were explicitly skipped because the drivers were missing.
 
-O job de kernel usa um único udev para evitar disputas de chmod/chgrp entre
-Ubuntu e Arch. O runner Azure não inclui hid_nintendo: a CI o compila dos
-fontes upstream contra os headers do kernel em execução, sem retirar o teste
-de botões Switch. Mudanças somente no harness/notas reutilizam artefatos de
-um build aprovado após comparar todos os arquivos com o SHA compilado;
-mudanças de fontes, testes compilados, dependência ou CMake sempre recompilam.
+The kernel job uses a single udev to avoid chmod/chgrp races between
+Ubuntu and Arch. The Azure runner does not include hid_nintendo: CI builds it from
+the upstream sources against the running kernel's headers, without dropping the
+Switch button test. Changes to only the harness/notes reuse the artifacts of
+a passing build after comparing every file with the built SHA;
+changes to sources, compiled tests, dependencies or CMake always rebuild.
 
-A validação de um desktop transmitido com Hestia e jogos reais, dos recursos
-nativos dentro do container de produção e dos filhos específicos de
-hid-playstation continua pendente. As seções abaixo preservam o histórico.
+Validation of a desktop streamed to Hestia with real games, of the native
+features inside the production container, and of the hid-playstation-specific
+children is still pending. The sections below keep the history.
 
-## Continuação de 25/10: descoberta e estado de input
+## Continuation of 25/10: input discovery and state
 
-O Hermes agora fixa `923531ab41d440a2b564f596c191b476f226598e` da feature
-branch do nosso fork. As referências a `1831bc0` abaixo descrevem o checkpoint
-anterior e sua validação, preservados para contexto.
+Hermes now pins `923531ab41d440a2b564f596c191b476f226598e` of the feature
+branch of our fork. The references to `1831bc0` below describe the earlier
+checkpoint and its validation, kept for context.
 
-- A biblioteca identifica uinput pelo sysfs do próprio handle. UHID exige o
-  phys e o unique ID do controle, inclusive no desktop compartilhado. Isso
-  evita misturar controles de mesmo nome/seat, aceitar metadados incompletos
-  ou devolver nós de um handle fechado.
-- O adapter não reserva slots de touchpad para NaN/inf, confirma alterações
-  de ownership somente após envio bem-sucedido, permite release/cancel sem
-  coordenadas válidas e evita colisões dos IDs de 7 bits após wrap.
-- ENSURE/PURGE/START/STOP agora recusam mutações se não obtiverem um lock
-  exclusivo e seguro. O broker rejeita symlink, hard link, FIFO e arquivo
-  gravável por outro usuário/grupo, sem bloquear indefinidamente.
-- A CI da biblioteca passa a executar nessa feature branch, com GCC/Clang e
-  compilação adicional sem XTest. A CI do Hermes compila o broker e inclui
-  seus testes de lock junto aos testes de input. O checkpoint anterior falhou
-  antes dos testes de kernel porque o runner Azure não tinha o módulo UHID;
-  o workflow agora instala os módulos extras do kernel e compartilha o /dev
-  do guest descartável para enxergar também os dispositivos criados após
-  iniciar o container. Confirmar essa preparação na próxima execução da CI.
+- The library identifies uinput through the sysfs of its own handle. UHID requires the
+  controller's phys and unique ID, including on the shared desktop. This
+  avoids mixing up controllers with the same name/seat, accepting incomplete metadata
+  or returning nodes of a closed handle.
+- The adapter does not reserve touchpad slots for NaN/inf, commits ownership
+  changes only after a successful send, allows release/cancel without
+  valid coordinates and avoids collisions of the 7-bit IDs after wrapping.
+- ENSURE/PURGE/START/STOP now refuse mutations if they cannot get an exclusive,
+  safe lock. The broker rejects a symlink, hard link, FIFO or a file
+  writable by another user/group, without blocking indefinitely.
+- The library's CI now runs on that feature branch, with GCC/Clang and an
+  extra build without XTest. Hermes' CI builds the broker and includes
+  its lock tests alongside the input tests. The earlier checkpoint failed
+  before the kernel tests because the Azure runner lacked the UHID module;
+  the workflow now installs the kernel's extra modules and shares the disposable
+  guest's /dev so it also sees devices created after
+  the container starts. Confirm that setup in the next CI run.
 
-Validação local deste lote: biblioteca e exemplos compilados com GCC 13,
-XTest desabilitado e warnings-as-errors; 133 testes da biblioteca aprovados,
-incluindo 62 do backend Linux; 5 testes do adapter usando os fontes reais e
-runtime fake; 5 testes de lock aprovados; broker compilado com warnings-as-errors.
-O arquivo completo de testes do adapter também passou na verificação de sintaxe.
-Não foram executados aqui os testes com `/dev/uinput`, `/dev/uhid`, systemd ou
-clientes reais. A compilação completa do Hermes e os testes de kernel ficam
-para a CI; os resultados anteriores de VM não comprovam este novo lote.
+Local validation of this batch: library and examples built with GCC 13,
+XTest disabled and warnings-as-errors; 133 library tests passed,
+including 62 of the Linux backend; 5 adapter tests using the real sources and a
+fake runtime; 5 lock tests passed; broker built with warnings-as-errors.
+The adapter's full test file also passed a syntax check.
+The tests with `/dev/uinput`, `/dev/uhid`, systemd or
+real clients were not run here. The full Hermes build and the kernel tests are left
+to CI; the earlier VM results do not prove this new batch.
 
-**ACLs automáticas continuam pendentes.** Este lote corrige pré-requisitos de
-identidade/serialização; não concede acesso a nenhum dispositivo. A próxima
-tarefa autorizada continua sendo o broker registrar conta/UID/seat e conceder,
-revalidar e revogar ACLs por dispositivo, inclusive após hotplug/reinício.
+**Automatic ACLs are still pending.** This batch fixes identity/serialization
+prerequisites; it grants access to no device. The next
+authorized task is still for the broker to record account/UID/seat and grant,
+revalidate and revoke ACLs per device, including after hotplug/restart.
 
-## Repositórios e branches
+## Repositories and branches
 
 - Hermes: `https://github.com/MrOz59/Hermes.git`, branch
-  `experimental/libvirtualhid-input`. Este documento acompanha o commit de
-  checkpoint com as mudanças em andamento. A base anterior era `2aa2d4a1`.
+  `experimental/libvirtualhid-input`. This document goes with the checkpoint
+  commit holding the work in progress. The earlier base was `2aa2d4a1`.
 - libvirtualhid: `https://github.com/MrOz59/libvirtualhid.git`, branch
-  `feat/hermes-isolated-device-discovery`, commit publicado
+  `feat/hermes-isolated-device-discovery`, published commit
   `1831bc0d5b43b23ba694d397c8a9d4900186521c`.
-- O Hermes já fixa essa revisão da biblioteca em
-  `cmake/compile_definitions/linux.cmake`; não depende de override local.
-- A master da biblioteca recebeu anteriormente `38904f3` por autorização
-  explícita. A mudança nova `1831bc0` está **somente na feature branch**.
-- A main do Hermes inspecionada estava em `71c920fc`; era ancestral da feature,
-  sem conflitos. Reconsultar os heads remotos antes de uma futura revisão.
-- O checkout original desta máquina, `/home/ozzy/Projects/Apollo-Linux`, contém
-  mudanças do usuário na branch de Bazzite. Foi preservado. O trabalho desta
-  migração está no worktree `/home/ozzy/Projects/Hermes-libvirtualhid` e no clone
+- Hermes already pins that revision of the library in
+  `cmake/compile_definitions/linux.cmake`; it does not depend on a local override.
+- The library's master earlier received `38904f3` with explicit
+  authorization. The new change `1831bc0` is **only on the feature branch**.
+- The inspected Hermes main was at `71c920fc`; it was an ancestor of the feature,
+  with no conflicts. Check the remote heads again before a future review.
+- This machine's original checkout, `/home/ozzy/Projects/Apollo-Linux`, holds
+  the user's changes on the Bazzite branch. It was kept. The work of this
+  migration is in the worktree `/home/ozzy/Projects/Hermes-libvirtualhid` and in the clone
   `/home/ozzy/Projects/libvirtualhid-hermes`.
 
-## Bloqueios encontrados na revisão
+## Blockers found in the review
 
-1. Xbox nativo prefere UHID. Sem acesso do jogo a hidraw, o SDL reconhecia o
-   controle, mas perdia rumble básico, mesmo podendo abrir o event node. Isso
-   foi reproduzido em VM com UID sem privilégios e importa para o compose, que
-   intencionalmente não libera hidraw. Com uinput, rumble funcionava.
-2. A CI anterior do Hermes falhava em dois `LinuxRuntimeTest`: o container de
-   compilação não possuía `/dev/uinput` e `/dev/uhid`. O Hermes compilava e os
-   18 testes do adapter passavam; não era falha de compilação.
-3. As contas criadas pelo broker não pertencem a `input`. Os testes de seat
-   como root não provam acesso dos jogos sob esses UIDs. O broker ainda não
-   concede ACLs aos dispositivos da sessão.
+1. Native Xbox prefers UHID. Without the game having access to hidraw, SDL recognized the
+   controller but lost basic rumble, even though it could open the event node. This
+   was reproduced in a VM with an unprivileged UID and matters for the compose, which
+   deliberately does not expose hidraw. With uinput, rumble worked.
+2. Hermes' earlier CI failed two `LinuxRuntimeTest`s: the build
+   container had no `/dev/uinput` or `/dev/uhid`. Hermes built and the
+   18 adapter tests passed; it was not a build failure.
+3. The accounts the broker creates do not belong to `input`. Seat tests
+   as root do not prove the games' access under those UIDs. The broker does not
+   yet grant ACLs to the session's devices.
 
-## O que foi implementado neste checkpoint
+## What was implemented in this checkpoint
 
-### Biblioteca: validado e publicado
+### Library: validated and published
 
-`CreateGamepadOptions::prefer_input_events` permite escolher uinput para
-generic/Xbox mesmo com UHID disponível. Mantém família do controle e rumble
-evdev; o perfil efetivo deixa de anunciar trigger rumble e bateria. No Linux,
-PlayStation/Switch rejeitam esse pedido, pois não têm esse backend. O padrão
-da biblioteca continua inalterado; backends de outras plataformas podem
-ignorar a preferência, conforme a documentação da API.
+`CreateGamepadOptions::prefer_input_events` lets generic/Xbox choose uinput
+even when UHID is available. It keeps the controller family and evdev
+rumble; the effective profile stops advertising trigger rumble and battery. On Linux,
+PlayStation/Switch refuse this request, as they have no such backend. The library's
+default is unchanged; backends on other platforms may
+ignore the preference, as the API documentation says.
 
-Validação da revisão `1831bc0`:
+Validation of revision `1831bc0`:
 
-- Build GCC com warnings-as-errors e exemplos `gamepad_adapter` e
-  `keyboard_mouse_adapter` compilados. Os exemplos não foram executados no host.
-- Suíte completa em VM: **197 testes, 196 aprovados, 1 skip** por ausência de
-  xpadneo. Inclui rumble SDL de Xbox One/Series via uinput com UHID disponível,
-  ausência de hidraw e rejeição de perfis incompatíveis.
-- [CI GCC 13 e Clang 18 aprovada](https://github.com/MrOz59/libvirtualhid/actions/runs/40131803963).
+- GCC build with warnings-as-errors, and the `gamepad_adapter` and
+  `keyboard_mouse_adapter` examples built. The examples were not run on the host.
+- Full suite in a VM: **197 tests, 196 passed, 1 skip** for the missing
+  xpadneo. It includes SDL rumble of Xbox One/Series through uinput with UHID available,
+  no hidraw, and rejection of incompatible profiles.
+- [GCC 13 and Clang 18 CI passed](https://github.com/MrOz59/libvirtualhid/actions/runs/40131803963).
 
-### Hermes: compilado, testes novos ainda não executados
+### Hermes: built, new tests not yet run
 
-- Novo `linux_gamepad_backend = auto | native | uinput`, com UI/documentação.
-- `auto`: generic/Xbox usam eventos/uinput; PlayStation/Switch usam HID nativo.
-- `native`: deixa a biblioteca preferir HID nativo, preservando seus fallbacks.
-- `uinput`: seleção automática usa Xbox Series; seleção manual de
-  PlayStation/Switch é recusada e a UI avisa sobre o conflito.
-- A criação de controles passa `prefer_input_events` à biblioteca.
-- Novo consumidor SDL em `tests/consumers/linux_hid_rumble.cpp` e teste
-  `XboxEventProfiles/VirtualHidEventKernelTest.*`: processo separado, UID 65534,
-  grupos suplementares limpos, acesso ao próprio event node e negação do outro
-  seat, com rumble real chegando à fila correta do adapter.
-- **Esse teste ainda concede as ACLs manualmente com setfacl dentro da VM. Não
-  confundir isso com implementação do broker em produção.**
-- Workflow: unitários excluem os dois grupos dependentes de kernel; novo job
-  `kernel` recebe os binários, carrega módulos no runner descartável e roda os
-  testes reais em Arch/Docker privilegiado. Os smoke tests não foram apenas
-  suprimidos: estão previstos no segundo job.
-- O job novo e os testes novos do Hermes **ainda precisam ser executados**.
-  Conferir particularmente udev/hotplug dentro do container e o guard de VM.
+- New `linux_gamepad_backend = auto | native | uinput`, with UI/documentation.
+- `auto`: generic/Xbox use events/uinput; PlayStation/Switch use native HID.
+- `native`: lets the library prefer native HID, keeping its fallbacks.
+- `uinput`: automatic selection uses Xbox Series; manual selection of
+  PlayStation/Switch is refused and the UI warns about the conflict.
+- Creating controllers passes `prefer_input_events` to the library.
+- New SDL consumer in `tests/consumers/linux_hid_rumble.cpp` and test
+  `XboxEventProfiles/VirtualHidEventKernelTest.*`: a separate process, UID 65534,
+  supplementary groups cleared, access to its own event node and denial of the other
+  seat's, with real rumble reaching the adapter's right queue.
+- **That test still grants the ACLs by hand with setfacl inside the VM. Do not
+  mistake it for the broker's production implementation.**
+- Workflow: unit tests exclude the two kernel-dependent groups; a new `kernel`
+  job receives the binaries, loads modules on the disposable runner and runs the
+  real tests in privileged Arch/Docker. The smoke tests were not just
+  suppressed: they are scheduled in the second job.
+- The new job and Hermes' new tests **still need to be run**.
+  Check udev/hotplug inside the container and the VM guard in particular.
 
-Antes da pausa, o build local de `sunshine`, `test_sunshine` e do consumidor SDL
-terminou sem erros. A UI também compilou. Não houve tempo de rodar os testes
-desse novo estado antes do pedido de parada. Os resultados anteriores de
-**37 testes locais + 25 em VM** correspondem à base `2aa2d4a1`, não comprovam
-este checkpoint.
+Before the pause, the local build of `sunshine`, `test_sunshine` and the SDL consumer
+finished without errors. The UI built too. There was no time to run the tests
+of this new state before the request to stop. The earlier results of
+**37 local tests + 25 in a VM** correspond to base `2aa2d4a1` and do not prove
+this checkpoint.
 
-## Próxima tarefa: ACL no broker — autorizada, NÃO implementada
+## Next task: ACLs in the broker — authorized, NOT implemented
 
-O usuário respondeu explicitamente: **"Sim, implementar ACL por dispositivo e
-sessão"**. Pode alterar o broker privilegiado para essa finalidade, sem adicionar
-contas ao grupo input nem liberar todos os hidraw. Nenhum arquivo do broker foi
-alterado ainda. O trabalho parou na análise do desenho de segurança.
+The user answered explicitly: **"Yes, implement per-device, per-session
+ACLs"**. The privileged broker may be changed for that purpose, without adding
+accounts to the input group or exposing every hidraw. No broker file has been
+changed yet. Work stopped while analysing the security design.
 
-Pontos de integração já localizados:
+Integration points already located:
 
-- `tools/hermes-session-broker.cpp`: serviço root pequeno, serial, protocolo
-  por socket, autorização SO_PEERCRED + allow-file root-owned. START recebe
-  ambiente; STOP/PURGE encerram contas/unidades. Há lock de arquivo para
-  mutações de contas. Novas mutações de concessão/registro/revogação precisam
-  de serialização e falha fechada se não puderem adquirir o lock.
+- `tools/hermes-session-broker.cpp`: a small, serial root service, a socket
+  protocol, authorization by SO_PEERCRED + a root-owned allow file. START receives
+  the environment; STOP/PURGE end accounts/units. There is a file lock for
+  account mutations. New grant/record/revoke mutations need
+  serialization and must fail closed if they cannot get the lock.
 - `src_assets/linux/misc/hermes-session-broker.service`: ProtectSystem=strict;
-  ReadWritePaths=/etc /var/lib/hermes /run/hermes; capabilities limitadas a
-  CHOWN/FOWNER/DAC_OVERRIDE. Não ampliar para grupos ou dispositivos globais.
-- `src/process.cpp`: o ambiente do compositor já contém `XDG_SEAT` derivado de
-  `runtime.seat_id`. O START inicial é feito via session_broker::start; os apps
-  usam scopes ligados à unidade principal.
-- `src/platform/linux/session_broker.{h,cpp}`: cliente do protocolo.
-- `src/stream.cpp`: input::alloc recebe apenas o seat no caminho isolado.
-- `src/platform/linux/input/virtualhid_gamepad.cpp`: após criar um controle,
-  descobrir seus nós e pedir a concessão específica ao broker. Considerar
-  também os dispositivos de input criados no contexto e os filhos tardios.
+  ReadWritePaths=/etc /var/lib/hermes /run/hermes; capabilities limited to
+  CHOWN/FOWNER/DAC_OVERRIDE. Do not widen to global groups or devices.
+- `src/process.cpp`: the compositor's environment already has `XDG_SEAT` derived from
+  `runtime.seat_id`. The initial START goes through session_broker::start; the apps
+  use scopes tied to the main unit.
+- `src/platform/linux/session_broker.{h,cpp}`: the protocol client.
+- `src/stream.cpp`: input::alloc receives only the seat on the isolated path.
+- `src/platform/linux/input/virtualhid_gamepad.cpp`: after creating a controller,
+  discover its nodes and ask the broker for the specific grant. Also consider
+  the input devices created in the context and late children.
 
-Desenho a concluir e testar, não tomar como código existente:
+Design to finish and test, not to be taken as existing code:
 
-1. Registrar no START a associação cliente/conta/UID/seat validado, sem aceitar
-   UID ou caminhos arbitrários vindos do cliente. Recusar colisão entre seats.
-2. Conceder ACL apenas a char devices virtuais cujo sysfs comprove o phys/seat
-   exato. Para UHID, caminhar até o HID pai e verificar HID_PHYS; para uinput,
-   verificar phys. Recusar hardware físico, symlinks, caminhos fora das raízes
-   permitidas, travessia e outro seat. Uma ideia era pedir INPUT pelo seat e
-   deixar o broker descobrir os nós, sem receber caminhos/UIDs do solicitante.
-3. Evitar TOCTOU: abrir com O_NOFOLLOW/CLOEXEC, validar fstat e identidade sysfs;
-   alterar ACL pelo fd validado, não reabrir um pathname que pode ser reciclado.
-   Se usar setfacl externo com /proc/self/fd, preservar somente esse fd no
-   filho antes do exec e manter todos os demais CLOEXEC. Considerar dependência
-   de runtime `acl` nos pacotes. Não implementar via shell concatenado.
-4. Revogar no STOP, PURGE, falha de launch e reutilização do seat; lidar com
-   reinício do broker. Encerrar os processos antes da revogação: ACL não revoga
-   descritores já abertos. Não atingir nós de outra sessão ou reaproveitados.
-5. Testes de entradas maliciosas e conta/seat errado; teste real com dois UIDs,
-   incluindo rumble, hotplug, teardown e negação cruzada. Aproveitar o novo
-   consumidor SDL, substituindo a concessão manual pela integração real.
+1. Record at START the validated client/account/UID/seat association, without accepting
+   arbitrary UIDs or paths from the client. Refuse collisions between seats.
+2. Grant ACLs only to virtual char devices whose sysfs proves the exact
+   phys/seat. For UHID, walk up to the parent HID and check HID_PHYS; for uinput,
+   check phys. Refuse physical hardware, symlinks, paths outside the allowed
+   roots, traversal and other seats. One idea was to ask for INPUT by seat and
+   let the broker discover the nodes, without receiving paths/UIDs from the requester.
+3. Avoid TOCTOU: open with O_NOFOLLOW/CLOEXEC, validate fstat and sysfs identity;
+   change the ACL through the validated fd, not by reopening a pathname that may be recycled.
+   If an external setfacl with /proc/self/fd is used, keep only that fd in the
+   child before exec and keep every other one CLOEXEC. Consider a runtime
+   dependency on `acl` in the packages. Do not implement it through a concatenated shell.
+4. Revoke on STOP, PURGE, launch failure and seat reuse; handle a
+   broker restart. End the processes before revoking: an ACL does not revoke
+   descriptors already open. Do not touch another session's or recycled nodes.
+5. Tests with malicious input and the wrong account/seat; a real test with two UIDs,
+   including rumble, hotplug, teardown and cross denial. Use the new
+   SDL consumer, replacing the manual grant with the real integration.
 
-`scripts/session-broker-test.sh` contém um teste end-to-end do broker com contas
-e systemd reais. **Só executar em guest descartável**: instala unidades e mexe
-nas bases de contas do guest. Há detalhes de virtme-ng/shadow documentados nele.
+`scripts/session-broker-test.sh` holds an end-to-end test of the broker with real
+accounts and systemd. **Run it only in a disposable guest**: it installs units and changes
+the guest's account databases. virtme-ng/shadow details are documented in it.
 
-## Retomar em outra máquina
+## Resuming on another machine
 
-Os comandos abaixo registram a verificação no branch experimental da época.
-No checkout atual do Hermes, use o [guia de build com mcpp](building.md).
+The commands below record the check on the experimental branch of the time.
+In the current Hermes checkout, use the [mcpp build guide](building.md).
 
 ```bash
 git clone --recursive --branch experimental/libvirtualhid-input https://github.com/MrOz59/Hermes.git
@@ -302,23 +302,23 @@ cd build/tests
 ./test_sunshine --gtest_filter='VirtualHidInputTest.*:ConfigConsistencyTest.*:LocaleConsistencyTest.*:DirectDevicePort.*:HestiaCapabilitiesSchema.*'
 ```
 
-Para trabalhar também na biblioteca, clonar recursivamente a feature branch
-indicada acima, ler seu AGENTS.md e usar diretórios `cmake-build-*`.
+To work on the library too, clone the feature branch named above
+recursively, read its AGENTS.md and use `cmake-build-*` directories.
 
-Com udev ativo e root **somente dentro da VM descartável**:
+With udev running and root **only inside the disposable VM**:
 
 ```bash
-scripts/vm-isolated-input-test.sh /caminho/absoluto/Hermes/build/tests/test_sunshine
+scripts/vm-isolated-input-test.sh /absolute/path/Hermes/build/tests/test_sunshine
 ```
 
-Nesta máquina foi usado virtme-ng (`vng`), kernel
-`/usr/lib/modules/7.2.9-2-cachyos/vmlinuz`, memória **1G**, 2 CPUs e udevd iniciado
-explicitamente. Selecionar um kernel disponível na nova máquina; não copiar
-esse caminho cegamente. Os testes básicos usaram vng sem --systemd. O teste
-completo do broker exige systemd e ainda não foi rodado nesta etapa.
+This machine used virtme-ng (`vng`), kernel
+`/usr/lib/modules/7.2.9-2-cachyos/vmlinuz`, **1G** of memory, 2 CPUs and udevd started
+explicitly. Pick a kernel available on the new machine; do not copy
+that path blindly. The basic tests used vng without --systemd. The full broker
+test needs systemd and has not been run at this stage.
 
-Ao retomar, conferir a CI disparada pelo push do checkpoint. O objetivo segue
-sendo tornar o merge seguro; **não declarar a migração pronta só porque o
-build ou a concessão manual de ACL passaram**. Streaming Hestia ponta a ponta
-também continua como validação de integração pendente; não há caneta física,
-então usar os testes sintéticos.
+When resuming, check the CI triggered by the checkpoint push. The goal is still
+to make the merge safe; **do not declare the migration done just because the
+build or the manual ACL grant passed**. End-to-end Hestia streaming
+also remains pending integration validation; there is no physical pen,
+so use the synthetic tests.

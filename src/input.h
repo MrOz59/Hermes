@@ -16,6 +16,7 @@
 
 namespace input {
   struct input_t;
+  class gamepad_state_file_t;
 
   void print(void *input);
   void reset(std::shared_ptr<input_t> &input);
@@ -30,13 +31,15 @@ namespace input {
    * @param launch_gamepads Gamepads to plug in now (the client's gcmap).
    * @param wayland_socket Private KWin desktop to drive instead; empty for none.
    * @param client_id The paired client's id, which its virtual gamepads are identified by.
+   * @param gamepad_state Optional snapshot owned by the app's initiating stream.
    */
   std::shared_ptr<input_t> alloc(
     safe::mail_t mail,
     const std::string &session_tag = {},
     int launch_gamepads = 0,
     const std::string &wayland_socket = {},
-    const std::string &client_id = {}
+    const std::string &client_id = {},
+    std::shared_ptr<gamepad_state_file_t> gamepad_state = {}
   );
 
   /**

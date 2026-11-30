@@ -11,7 +11,7 @@ run `scripts/bump-version.sh <major|minor|patch>` — it moves everything under
 
 ## [Unreleased]
 
-## [0.8.0] - 2026-11-29
+## [0.8.0] - 2026-12-01
 
 ### Security
 These are the fixes for

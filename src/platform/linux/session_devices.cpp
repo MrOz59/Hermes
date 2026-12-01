@@ -199,6 +199,17 @@ namespace platf::session_devices {
       }
     }
 
+    // KWin reopens its card by the name libdrm reports (/dev/dri/cardN) to hand
+    // DRM lease clients a non-master descriptor (DrmGpu::createNonMasterFd).
+    // Inside the session that name must be the owner-only node as well: with
+    // the bound root-only host node the reopen fails, the lease's drm_fd is
+    // invalid, and every client binding the lease device, Xwayland included,
+    // is disconnected. Mount the private node over it; propagation is slave.
+    if (!options.hermes_kms_card.empty() && fs::is_directory("/dev/dri", ec)) {
+      add(op_t::bind, under("dri/" + fs::path {options.hermes_kms_card}.filename().string()),
+          under(fs::path {detached_kms_card_path}.filename().string()));
+    }
+
     // Filled by mirror() as the session's devices appear.
     add(op_t::mkdir, under("input"), {}, 0755);
     add(op_t::move, "/dev", staging);

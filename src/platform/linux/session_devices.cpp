@@ -6,6 +6,7 @@
 #include "session_lineage.h"
 
 // standard includes
+#include <algorithm>
 #include <cctype>
 #include <cerrno>
 #include <cstdio>
@@ -94,6 +95,24 @@ namespace platf::session_devices {
       cap_flag_value_t value = CAP_CLEAR;
       return cap_get_flag(caps, cap, CAP_PERMITTED, &value) == 0 && value == CAP_SET;
     }
+
+    std::optional<dev_t> hermes_session_card(const std::string &path) {
+      const fs::path node {path};
+      const auto name = node.filename().string();
+      struct stat info {};
+      if (node.parent_path() != "/dev/dri" || !name.starts_with("card") || name.size() <= 4 ||
+          !std::all_of(name.begin() + 4, name.end(), [](char c) { return c >= '0' && c <= '9'; }) ||
+          ::lstat(path.c_str(), &info) != 0 || !S_ISCHR(info.st_mode)) {
+        return std::nullopt;
+      }
+      const auto dev_number = std::to_string(major(info.st_rdev)) + ':' + std::to_string(minor(info.st_rdev));
+      std::ifstream role {fs::path {"/sys/dev/char"} / dev_number / "device/hermes_kms_role"};
+      std::string value;
+      if (!std::getline(role, value) || value != "session") {
+        return std::nullopt;
+      }
+      return info.st_rdev;
+    }
   }  // namespace
 
   plan_t::plan_t() = default;
@@ -116,6 +135,9 @@ namespace platf::session_devices {
     };
 
     if (!options.devices) {
+      if (!options.hermes_kms_card.empty()) {
+        return nullptr;
+      }
       if (options.sound && fs::is_directory("/dev/snd")) {
         add(op_t::tmpfs, "/dev/snd", {}, 0, 0, MS_NODEV);
       }
@@ -127,6 +149,17 @@ namespace platf::session_devices {
       return staging + "/" + name;
     };
     add(op_t::tmpfs, staging);
+
+    if (!options.hermes_kms_card.empty()) {
+      const auto card = hermes_session_card(options.hermes_kms_card);
+      if (!card) {
+        BOOST_LOG(error) << "Cannot expose invalid Hermes-KMS session card " << options.hermes_kms_card;
+        return nullptr;
+      }
+      // Create a private node outside the bound /dev/dri directory. KWin can
+      // open its own card directly with the session UID.
+      add(op_t::mknod, under(fs::path {detached_kms_card_path}.filename().string()), {}, 0600, *card);
+    }
 
     // Copies of the nodes anyone may use, and of those the user can already
     // open. Never the host's input, sound, USB, camera or storage devices.

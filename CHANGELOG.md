@@ -17,6 +17,7 @@ run `scripts/bump-version.sh <major|minor|patch>` — it moves everything under
 
 ### Fixed
 
+- Hermes no longer logs an error for each Hermes-KMS session card it can't open while looking for displays. Those cards are root-only until a session is given one, so the skip is logged at debug level (from PunkUnity).
 - Configure read-only Hermes-KMS host access for opt-in pre-login streaming, report known Secure Boot signing blockers, and refresh stale Fedora boot images after Hermes-KMS setup.
 
 ## [0.8.0] - 2026-12-01

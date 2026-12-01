@@ -66,6 +66,7 @@ namespace config {
     std::string hermes_kms_session_compositor;
     bool hermes_kms_detached_drm;
     std::string hermes_kms_detached_drm_preload;
+    std::string hermes_kms_detached_drm_launcher;
     std::string isolation_method;
 
     struct dd_t {

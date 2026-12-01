@@ -1741,8 +1741,16 @@ Quit the Detached desktop and start a fresh one to change its HDR setting.
 ### hermes_kms_detached_drm_preload
 
 Absolute path to the Hermes-KMS GPU pairing library used by the private KWin
-process. It defaults to `/usr/lib/hermes-kms/libhermes-kms-gpu-pair.so`.
+process. It defaults to `/usr/lib/hermes-kms/libhermes-kms-gpu-pair.so`, from
+Hermes-KMS's `hermes-kms-compositor` package.
 Set this to the built library's path when testing an unpackaged copy.
+
+### hermes_kms_detached_drm_launcher
+
+Absolute path to Hermes-KMS's `hermes-kms-kwin`, which starts the private KWin
+on the desktop's card with the GPU pairing library. It defaults to
+`/usr/lib/hermes-kms/hermes-kms-kwin`, from the same package. If the library or
+the launcher is missing, Hermes starts a Detached SDR desktop instead.
 
 ### isolation_method
 

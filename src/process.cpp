@@ -2341,7 +2341,7 @@ exec "$@"
       const auto systemctl = find_program("systemctl");
       const auto root = std::filesystem::path {runtime->runtime_dir};
 
-      const auto start_desktop = [&](const std::string &render = {}, const std::string &preload = {}) -> std::string {
+      const auto start_desktop = [&](const std::string &render = {}, const std::string &preload = {}, const std::string &launcher = {}) -> std::string {
         const bool drm = !render.empty();
         if (launch_was_cancelled()) {
           return "launch was cancelled";
@@ -2375,6 +2375,7 @@ exec "$@"
             render,
             platf::session_devices::detached_kms_card_path,
             preload,
+            launcher,
             launch_session->enable_hdr ? "hdr" : "sdr",
           });
         }
@@ -2498,13 +2499,22 @@ exec "$@"
         if (!private_devices || systemctl.empty()) {
           return "a private device namespace and a user scope are required";
         }
+        // Both come with Hermes-KMS (the hermes-kms-compositor package).
+        const auto usable = [](const std::string &path, int mode) {
+          std::error_code file_ec;
+          return std::filesystem::path {path}.is_absolute() &&
+                 path.find_first_of(": \t\n\"'\\") == std::string::npos &&
+                 std::filesystem::is_regular_file(path, file_ec) && ::access(path.c_str(), mode) == 0;
+        };
         const auto &preload = config::video.hermes_kms_detached_drm_preload;
-        std::error_code ec;
-        if (!std::filesystem::path {preload}.is_absolute() ||
-            preload.find_first_of(": \t\n\"'\\") != std::string::npos ||
-            !std::filesystem::is_regular_file(preload, ec) || ::access(preload.c_str(), R_OK) != 0) {
-          return "the configured Hermes-KMS GPU pairing library is unavailable";
+        if (!usable(preload, R_OK)) {
+          return "the Hermes-KMS GPU pairing library " + preload + " is unavailable (install hermes-kms-compositor)";
         }
+        const auto &launcher = config::video.hermes_kms_detached_drm_launcher;
+        if (!usable(launcher, X_OK)) {
+          return "the Hermes-KMS KWin launcher " + launcher + " is unavailable (install hermes-kms-compositor)";
+        }
+        std::error_code ec;
         const auto render = std::filesystem::canonical(real_render_node_path(), ec);
         // Never give KWin the primary node of the host GPU as a display.
         if (ec || render.parent_path() != "/dev/dri" || !render.filename().string().starts_with("renderD")) {
@@ -2527,7 +2537,7 @@ exec "$@"
         if (hdr && !VDISPLAY::hermesKmsReportsFrameColor(capture_fd)) {
           return "the driver does not report scanout colors (Hermes-KMS UAPI 14 is required for HDR)";
         }
-        if (auto failure = start_desktop(render.string(), preload); !failure.empty()) {
+        if (auto failure = start_desktop(render.string(), preload, launcher); !failure.empty()) {
           return failure;
         }
 

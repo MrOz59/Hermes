@@ -310,53 +310,6 @@ namespace {
     return value;
   }
 
-  // The wrapper resolves kwin_wayland on PATH. Give just that child the DRM
-  // environment and a copy without the installed executable's file capabilities,
-  // which otherwise make the dynamic loader ignore an absolute LD_PRELOAD.
-  void stage_drm_kwin(const fs::path &root, const std::string &render_node,
-                      const std::string &card_node, const std::string &preload) {
-    const auto installed = which("kwin_wayland");
-    const auto bin = root / "kwin-drm-bin";
-    fs::create_directory(bin);
-    // KWin's own Qt platform plugin loads only when the executable's path ends
-    // in "kwin_wayland" (plugins/qpa/main.cpp), so the copy keeps that name in
-    // a directory of its own; the launcher below shadows it on PATH.
-    fs::create_directory(bin / "real");
-    const auto real = bin / "real" / "kwin_wayland";
-    fs::remove(real);
-    // Write a new file using just the bytes. In particular, do not copy the
-    // security.capability attribute from the packaged KWin binary.
-    std::ifstream source {installed, std::ios::binary};
-    std::ofstream target {real, std::ios::binary};
-    target << source.rdbuf();
-    target.close();
-    if (!source || !target) {
-      throw std::runtime_error("Could not stage a capability-free KWin executable");
-    }
-    fs::permissions(real, fs::perms::owner_all);
-    write_private(bin / "kwin_wayland", R"(#!/bin/sh
-export PATH="$HERMES_DETACHED_WRAPPER_PATH"
-unset HERMES_DETACHED_WRAPPER_PATH
-export XDG_SESSION_ID=none
-export KWIN_DRM_DEVICES="$HERMES_DETACHED_DRM_DEVICES"
-export KWIN_RENDER_NODES="$HERMES_DETACHED_DRM_RENDER"
-export HERMES_KMS_PAIR_GPU="$HERMES_DETACHED_DRM_RENDER"
-export LD_PRELOAD="$HERMES_DETACHED_DRM_PRELOAD"
-unset HERMES_DETACHED_DRM_DEVICES HERMES_DETACHED_DRM_RENDER HERMES_DETACHED_DRM_PRELOAD
-exec "${0%/*}/real/kwin_wayland" "$@"
-)");
-    fs::permissions(bin / "kwin_wayland", fs::perms::owner_all);
-    auto path = env("PATH");
-    if (path.empty()) {
-      path = "/usr/local/bin:/usr/bin:/bin";
-    }
-    set("HERMES_DETACHED_WRAPPER_PATH", path);
-    set("HERMES_DETACHED_DRM_DEVICES", render_node + ':' + card_node);
-    set("HERMES_DETACHED_DRM_RENDER", render_node);
-    set("HERMES_DETACHED_DRM_PRELOAD", preload);
-    set("PATH", bin.string() + ':' + path);
-  }
-
   void enable_hdr() {
     const auto doctor = which("kscreen-doctor");
     platf::kwin::detached::enable_hdr([&](const std::vector<std::string> &arguments) {
@@ -627,10 +580,10 @@ int main(int argc, char **argv) {
       return 0;
     }
     const auto option = argc > 1 ? std::string_view {argv[1]} : std::string_view {};
-    const bool drm = option == "--bootstrap-kms" && argc == 10;
+    const bool drm = option == "--bootstrap-kms" && argc == 11;
     if (!drm && (option != "--bootstrap" || (argc != 5 && argc != 6))) {
       throw std::runtime_error("Usage: hermes-detached-session --bootstrap WIDTH HEIGHT HERMES_EXECUTABLE [REFRESH_MHZ]\n"
-                               "       hermes-detached-session --bootstrap-kms WIDTH HEIGHT HERMES_EXECUTABLE REFRESH_MHZ RENDER_NODE CARD_NODE PRELOAD hdr|sdr");
+                               "       hermes-detached-session --bootstrap-kms WIDTH HEIGHT HERMES_EXECUTABLE REFRESH_MHZ RENDER_NODE CARD_NODE PRELOAD LAUNCHER hdr|sdr");
     }
     const auto width = std::to_string(dimension(argv[2]));
     const auto height = std::to_string(dimension(argv[3]));
@@ -707,16 +660,25 @@ int main(int argc, char **argv) {
     set("XDG_CONFIG_DIRS", (root / "xdg").string() + ":" + config_home + ":" + config_dirs);
     set("HERMES_DETACHED_STAGE", "session");
     const auto self = fs::canonical("/proc/self/exe").string();
-    std::vector<std::string> args {which("kwin_wayland_wrapper")};
+    std::vector<std::string> args;
     if (drm) {
-      const std::string color = argv[9];
+      const std::string color = argv[10];
       if (color != "hdr" && color != "sdr") {
         throw std::runtime_error("Invalid private DRM output color mode");
       }
+      if (!fs::path {argv[9]}.is_absolute()) {
+        throw std::runtime_error("The Hermes-KMS KWin launcher path must be absolute");
+      }
       set("HERMES_DETACHED_DRM_COLOR", color);
-      stage_drm_kwin(root, argv[6], argv[7], argv[8]);
-      args.push_back("--drm");
+      // Hermes-KMS's launcher starts stock KWin on the card with the GPU
+      // pairing: a capability-free kwin_wayland copy in kwin-drm-bin that
+      // kwin_wayland_wrapper finds on PATH, with KWIN_DRM_DEVICES, the preload
+      // and KWin's no-logind session. The session stage below clears that
+      // environment again for Plasma.
+      args = {argv[9], "--card", argv[7], "--gpu", argv[6], "--dir", (root / "kwin-drm-bin").string(),
+              "--preload", argv[8], "--", which("kwin_wayland_wrapper"), "--drm"};
     } else {
+      args.push_back(which("kwin_wayland_wrapper"));
       args.insert(args.end(), {"--virtual", "--width", width, "--height", height, "--output-count", "1"});
     }
     args.insert(args.end(), {"--xwayland", "--no-lockscreen", "--exit-with-session", self});

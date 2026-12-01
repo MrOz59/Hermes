@@ -310,6 +310,50 @@ namespace {
     return value;
   }
 
+  // The wrapper resolves kwin_wayland on PATH. Give just that child the DRM
+  // environment and a copy without the installed executable's file capabilities,
+  // which otherwise make the dynamic loader ignore an absolute LD_PRELOAD.
+  void stage_drm_kwin(const fs::path &root, const std::string &render_node,
+                      const std::string &card_node, const std::string &preload) {
+    const auto installed = which("kwin_wayland");
+    const auto bin = root / "kwin-drm-bin";
+    fs::create_directory(bin);
+    const auto real = bin / "kwin-wayland-real";
+    fs::remove(real);
+    fs::copy_file(installed, real);
+    fs::permissions(real, fs::perms::owner_all);
+    write_private(bin / "kwin_wayland", R"(#!/bin/sh
+export PATH="$HERMES_DETACHED_WRAPPER_PATH"
+unset HERMES_DETACHED_WRAPPER_PATH
+export XDG_SESSION_ID=none
+export KWIN_DRM_DEVICES="$HERMES_DETACHED_DRM_DEVICES"
+export KWIN_RENDER_NODES="$HERMES_DETACHED_DRM_RENDER"
+export HERMES_KMS_PAIR_GPU="$HERMES_DETACHED_DRM_RENDER"
+export LD_PRELOAD="$HERMES_DETACHED_DRM_PRELOAD"
+unset HERMES_DETACHED_DRM_DEVICES HERMES_DETACHED_DRM_RENDER HERMES_DETACHED_DRM_PRELOAD
+exec "${0%/*}/kwin-wayland-real" "$@"
+)");
+    fs::permissions(bin / "kwin_wayland", fs::perms::owner_all);
+    auto path = env("PATH");
+    if (path.empty()) {
+      path = "/usr/local/bin:/usr/bin:/bin";
+    }
+    set("HERMES_DETACHED_WRAPPER_PATH", path);
+    set("HERMES_DETACHED_DRM_DEVICES", render_node + ':' + card_node);
+    set("HERMES_DETACHED_DRM_RENDER", render_node);
+    set("HERMES_DETACHED_DRM_PRELOAD", preload);
+    set("PATH", bin.string() + ':' + path);
+  }
+
+  void enable_hdr() {
+    const auto doctor = which("kscreen-doctor");
+    platf::kwin::detached::enable_hdr([&](const std::vector<std::string> &arguments) {
+      std::vector<std::string> command {doctor};
+      command.insert(command.end(), arguments.begin(), arguments.end());
+      return run(command, 1500ms, true);
+    });
+  }
+
   void configure_output(const fs::path &root, int width, int height, int refresh) {
     // Set only by the bootstrap that gives KWin private writable settings.
     // Refuse an old generation rather than modifying its shared output store.
@@ -329,7 +373,7 @@ namespace {
               << '@' << actual.refresh_mhz << " mHz" << std::endl;
   }
 
-  void configure_existing(const fs::path &root, int width, int height, int refresh) {
+  void configure_existing(const fs::path &root, int width, int height, int refresh, bool hdr) {
     set("XDG_RUNTIME_DIR", root.string());
     runtime_dir();
     if (root.parent_path() != fs::path {"/run/user"} / std::to_string(::getuid()) / "hermes/sessions") {
@@ -358,6 +402,9 @@ namespace {
       throw std::runtime_error("Refusing to configure an output on the shared user bus");
     }
     configure_output(root, width, height, refresh);
+    if (hdr) {
+      enable_hdr();
+    }
   }
 
   // Commands Hermes asks this desktop to run: launch/<name>, written whole by
@@ -461,6 +508,13 @@ namespace {
       restore("XDG_CACHE_HOME", "HERMES_DETACHED_CACHE_HOME");
       restore("XDG_CONFIG_HOME", "HERMES_DETACHED_CONFIG_HOME");
       restore("XDG_CONFIG_DIRS", "HERMES_DETACHED_CONFIG_DIRS");
+      const auto drm_color = env("HERMES_DETACHED_DRM_COLOR");
+      ::unsetenv("HERMES_DETACHED_DRM_COLOR");
+      if (!drm_color.empty()) {
+        for (const auto *name : {"XDG_SESSION_ID", "KWIN_DRM_DEVICES", "KWIN_RENDER_NODES", "HERMES_KMS_PAIR_GPU", "LD_PRELOAD"}) {
+          ::unsetenv(name);
+        }
+      }
       const int width = dimension(env("HERMES_DETACHED_WIDTH").c_str());
       const int height = dimension(env("HERMES_DETACHED_HEIGHT").c_str());
       const int refresh = refresh_rate(env("HERMES_DETACHED_REFRESH_MHZ"));
@@ -491,6 +545,10 @@ namespace {
           if (shell && session && !splash) {
             // Plasma startup must not silently replace the negotiated mode.
             configure_output(root, width, height, refresh);
+            if (drm_color == "hdr") {
+              report(root, "enabling HDR on the private DRM output");
+              enable_hdr();
+            }
             write_private(root / "ready.tmp", "WAYLAND_DISPLAY=" + socket + "\nDBUS_SESSION_BUS_ADDRESS=" + private_bus + "\n");
             fs::rename(root / "ready.tmp", root / "ready");
             report(root, "ready on " + socket);
@@ -527,9 +585,13 @@ int main(int argc, char **argv) {
   if (argc == 3 && std::string_view(argv[1]) == "--connect-wayland") {
     return platf::kwin::serve_wayland_peer(argv[2]);
   }
-  if (argc == 6 && std::string_view(argv[1]) == "--configure-output") {
+  if ((argc == 6 || argc == 7) && std::string_view(argv[1]) == "--configure-output") {
     try {
-      configure_existing(fs::path {argv[2]}, dimension(argv[3]), dimension(argv[4]), refresh_rate(argv[5]));
+      const bool hdr = argc == 7;
+      if (hdr && std::string_view(argv[6]) != "hdr") {
+        throw std::runtime_error("Invalid private output color mode");
+      }
+      configure_existing(fs::path {argv[2]}, dimension(argv[3]), dimension(argv[4]), refresh_rate(argv[5]), hdr);
       return 0;
     } catch (const std::exception &error) {
       std::cerr << "Detached mode change failed: " << error.what() << std::endl;
@@ -549,12 +611,15 @@ int main(int argc, char **argv) {
       supervise(root);
       return 0;
     }
-    if ((argc != 5 && argc != 6) || std::string(argv[1]) != "--bootstrap") {
-      throw std::runtime_error("Usage: hermes-detached-session --bootstrap WIDTH HEIGHT HERMES_EXECUTABLE [REFRESH_MHZ]");
+    const auto option = argc > 1 ? std::string_view {argv[1]} : std::string_view {};
+    const bool drm = option == "--bootstrap-kms" && argc == 10;
+    if (!drm && (option != "--bootstrap" || (argc != 5 && argc != 6))) {
+      throw std::runtime_error("Usage: hermes-detached-session --bootstrap WIDTH HEIGHT HERMES_EXECUTABLE [REFRESH_MHZ]\n"
+                               "       hermes-detached-session --bootstrap-kms WIDTH HEIGHT HERMES_EXECUTABLE REFRESH_MHZ RENDER_NODE CARD_NODE PRELOAD hdr|sdr");
     }
     const auto width = std::to_string(dimension(argv[2]));
     const auto height = std::to_string(dimension(argv[3]));
-    const auto refresh = std::to_string(argc == 6 ? refresh_rate(argv[5]) : 60000);
+    const auto refresh = std::to_string(argc >= 6 ? refresh_rate(argv[5]) : 60000);
     which("kscreen-doctor");
     set("HERMES_DETACHED_WIDTH", width);
     set("HERMES_DETACHED_HEIGHT", height);
@@ -627,7 +692,19 @@ int main(int argc, char **argv) {
     set("XDG_CONFIG_DIRS", (root / "xdg").string() + ":" + config_home + ":" + config_dirs);
     set("HERMES_DETACHED_STAGE", "session");
     const auto self = fs::canonical("/proc/self/exe").string();
-    std::vector<std::string> args {which("kwin_wayland_wrapper"), "--virtual", "--width", width, "--height", height, "--output-count", "1", "--xwayland", "--no-lockscreen", "--exit-with-session", self};
+    std::vector<std::string> args {which("kwin_wayland_wrapper")};
+    if (drm) {
+      const std::string color = argv[9];
+      if (color != "hdr" && color != "sdr") {
+        throw std::runtime_error("Invalid private DRM output color mode");
+      }
+      set("HERMES_DETACHED_DRM_COLOR", color);
+      stage_drm_kwin(root, argv[6], argv[7], argv[8]);
+      args.push_back("--drm");
+    } else {
+      args.insert(args.end(), {"--virtual", "--width", width, "--height", height, "--output-count", "1"});
+    }
+    args.insert(args.end(), {"--xwayland", "--no-lockscreen", "--exit-with-session", self});
     report(root, "starting KWin");
     std::vector<char *> words;
     for (auto &arg : args) {

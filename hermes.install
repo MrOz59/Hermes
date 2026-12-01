@@ -19,20 +19,20 @@ fix_asset_permissions() {
 }
 
 load_evdi() {
-    # Carregar módulo EVDI para virtual display
+    # Load the EVDI module for virtual displays
     echo "options evdi initial_device_count=1" > /etc/modprobe.d/hermes-evdi.conf
     modprobe -r evdi 2>/dev/null || true
     if ! modprobe evdi; then
-        echo "==> AVISO: o módulo EVDI não pôde ser carregado." >&2
-        echo "==> Displays virtuais permanecerão desativados até o EVDI ser corrigido." >&2
-        echo "==> Execute: dkms status" >&2
-        echo "==> Depois de atualizar um EVDI compatível com seu kernel, execute:" >&2
+        echo "==> WARNING: the EVDI module could not be loaded." >&2
+        echo "==> EVDI virtual displays stay off until EVDI is fixed." >&2
+        echo "==> Run: dkms status" >&2
+        echo "==> After updating to an EVDI that supports your kernel, run:" >&2
         echo "==>   sudo dkms autoinstall -k \$(uname -r)" >&2
         echo "==>   sudo modprobe evdi" >&2
         return 1
     fi
     
-    # Adicionar ao carregamento automático no boot
+    # Load it at boot
     if [ ! -f /etc/modules-load.d/evdi.conf ]; then
         echo "evdi" > /etc/modules-load.d/evdi.conf
     fi
@@ -43,20 +43,20 @@ post_install() {
     do_udev_reload
     fix_asset_permissions
     if ! load_evdi; then
-        echo "==> Hermes foi instalado, mas o display virtual EVDI não está pronto." >&2
-        echo "==> Abra Audio/Video no Hermes para ver o diagnóstico e os próximos passos." >&2
+        echo "==> Hermes is installed, but the EVDI virtual display is not ready." >&2
+        echo "==> Open Audio/Video in Hermes for the diagnosis and next steps." >&2
         return 0
     fi
 
     echo ""
     echo "╔══════════════════════════════════════════════════════════╗"
-    echo "║          Hermes instalado com sucesso!                   ║"
+    echo "║          Hermes installed successfully!                  ║"
     echo "╠══════════════════════════════════════════════════════════╣"
-    echo "║  • Virtual display (EVDI) configurado automaticamente    ║"
-    echo "║  • Capabilities para KMS capture configuradas            ║"
+    echo "║  • Virtual display (EVDI) set up automatically           ║"
+    echo "║  • Capabilities for KMS capture set                      ║"
     echo "║                                                          ║"
-    echo "║  Execute 'hermes' para iniciar o servidor                ║"
-    echo "║  Acesse https://localhost:47990 para configurar          ║"
+    echo "║  Run 'hermes' to start the server                        ║"
+    echo "║  Open https://localhost:47990 to configure it            ║"
     echo "╚══════════════════════════════════════════════════════════╝"
     echo ""
 }
@@ -66,24 +66,24 @@ post_upgrade() {
     do_udev_reload
     fix_asset_permissions
     if ! load_evdi; then
-        echo "==> Hermes foi atualizado, mas o display virtual EVDI não está pronto." >&2
-        echo "==> Abra Audio/Video no Hermes para ver o diagnóstico e os próximos passos." >&2
+        echo "==> Hermes is updated, but the EVDI virtual display is not ready." >&2
+        echo "==> Open Audio/Video in Hermes for the diagnosis and next steps." >&2
         return 0
     fi
 
     echo ""
-    echo "==> Hermes atualizado com sucesso!"
+    echo "==> Hermes updated successfully!"
     echo ""
-    echo "==> A configuração do Hermes agora fica em ~/.config/hermes"
-    echo "==> (hermes.conf e hermes_state.json), e não mais em ~/.config/sunshine,"
-    echo "==> que era compartilhado com o Apollo e o Sunshine. Na primeira"
-    echo "==> inicialização o Hermes copia a configuração antiga para o novo"
-    echo "==> diretório; o diretório original permanece para os outros hosts."
+    echo "==> Hermes' configuration now lives in ~/.config/hermes"
+    echo "==> (hermes.conf and hermes_state.json), no longer in ~/.config/sunshine,"
+    echo "==> which Apollo and Sunshine share. On first start Hermes copies the"
+    echo "==> old configuration to the new directory; the original stays for"
+    echo "==> the other hosts."
     echo ""
 }
 
 pre_remove() {
-    # Remover configuração de autoload do evdi se foi criada por nós
+    # Remove the EVDI autoload configuration if we created it
     if [ -f /etc/modules-load.d/evdi.conf ]; then
         rm -f /etc/modules-load.d/evdi.conf
     fi

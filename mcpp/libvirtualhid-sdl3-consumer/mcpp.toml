@@ -1,6 +1,6 @@
 [package]
 name = "hermes-libvirtualhid-sdl3-consumer"
-version = "0.7.0"
+version = "0.8.0"
 description = "SDL3 gamepad consumer for the pinned libvirtualhid tests"
 standard = "c++26"
 

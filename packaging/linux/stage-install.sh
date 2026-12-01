@@ -4,7 +4,7 @@ set -euo pipefail
 umask 022
 
 usage() {
-  printf '%s\n'     'usage: stage-install.sh --mcpp ROOT [--result FILE ... | --host FILE --assets DIR --version-header FILE]'     'Optional artifacts: --card-broker FILE --session-broker FILE --detached-session FILE --gamemode FILE'     'Optional payload settings: --tray --pyrowave-prefix DIR --libdir PATH'
+  printf '%s\n'     'usage: stage-install.sh --mcpp ROOT [--result FILE ... | --host FILE --assets DIR --version-header FILE]'     'Optional artifacts: --card-broker FILE --session-broker FILE --detached-session FILE --gamemode FILE --tray-app FILE'     'Optional payload settings: --tray --pyrowave-prefix DIR --libdir PATH'
 }
 
 fail() {
@@ -36,7 +36,7 @@ while (( $# )); do
   case "$option" in
     -h|--help) usage; exit ;;
     --tray) [[ $1 == --tray ]] || fail "invalid option: $1"; tray=true ;;
-    --result|--host|--assets|--version-header|--card-broker|--session-broker|--detached-session|--gamemode|--pyrowave-prefix|--libdir)
+    --result|--host|--assets|--version-header|--card-broker|--session-broker|--detached-session|--gamemode|--tray-app|--pyrowave-prefix|--libdir)
       if [[ $1 == *=* ]]; then
         value=${1#*=}
       else
@@ -110,6 +110,7 @@ if (( ${#results[@]} )); then
   options[session-broker]=${artifacts[hermes-session-broker]-}
   options[detached-session]=${artifacts[hermes-detached-session]-}
   options[gamemode]=${artifacts[hermes-gamemode]-}
+  options[tray-app]=${artifacts[hermes-tray]-}
 fi
 
 host=${options[host]-}
@@ -117,6 +118,11 @@ assets=${options[assets]-}
 version_header=${options[version-header]-}
 [[ -n $host && -n $assets && -n $version_header ]] ||
   fail 'pass --result or supply --host, --assets and --version-header'
+# Hermes draws no tray itself: a --tray payload without hermes-tray would ship
+# the tray's icons and nothing to show them.
+if $tray && [[ -z ${options[tray-app]-} ]]; then
+  fail '--tray needs hermes-tray: pass its mcpp result or --tray-app FILE'
+fi
 LC_ALL=C grep -aPq '/usr/share/hermes\x00' -- "$host" || fail 'build hermes-host with the package-assets feature'
 for file in apps.json web/index.html session-compositors/weston.conf; do
   [[ -f $assets/$file ]] || fail "missing runtime asset $file in $assets"
@@ -286,6 +292,10 @@ if [[ -n ${options[gamemode]-} ]]; then
   render "desktop/$desktop" "$share/applications/$desktop"
 fi
 if $tray; then
+  # Hermes starts hermes-tray without its capabilities; it must have none of its own.
+  if [[ -n ${options[tray-app]-} ]]; then
+    install -m 755 -- "${options[tray-app]}" "$binaries/hermes-tray"
+  fi
   install -Dm 644 -- "$brand_icon" "$icons/status/hermes-tray.svg"
   for name in hermes-playing.svg hermes-pausing.svg hermes-locked.svg; do
     install -m 644 -- "$repo/src_assets/common/assets/web/public/images/$name" "$icons/status/$name"
@@ -296,6 +306,7 @@ for name in 60-hermes.rules 74-hermes-session-acl.rules 99-hermes-session-input.
   install -Dm 644 -- "$misc/$name" "$udev/$name"
 done
 install -Dm 644 -- "$misc/10-hermes-session-deny.rules" "$share/polkit-1/rules.d/10-hermes-session-deny.rules"
+install -Dm 644 -- "$misc/11-hermes-detached-allow.rules" "$share/polkit-1/rules.d/11-hermes-detached-allow.rules"
 install -Dm 644 -- "$misc/hermes-sysusers.conf" "$sysusers/hermes.conf"
 for name in 60-hermes.conf 61-hermes-evdi.conf; do
   install -Dm 644 -- "$misc/$name" "$modules/$name"
@@ -335,6 +346,7 @@ mv -nT -- "$root" "$destination"
 
 for path in \
   usr/bin/hermes-gamemode \
+  usr/bin/hermes-tray \
   "usr/share/applications/$fqdn.GameMode.desktop" \
   usr/share/icons/hicolor/scalable/status/hermes-tray.svg
 do

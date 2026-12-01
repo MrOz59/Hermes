@@ -605,10 +605,24 @@ jobs:
             tools+=(-p hermes-detached-session)
           fi
 
+          # Keep each build's result.json and resolution.json. They live in a
+          # directory per build configuration, and the next build in the same
+          # configuration replaces them: hermes-tray is built in hermes-host's.
+          keep_result() {
+            local result
+            result="$(jq -er '.data.result | strings | select(length > 0)' target/.last-result.json)"
+            rm -rf "target/mcpp-results/$1"
+            mkdir -p "target/mcpp-results/$1"
+            cp -- "$result" "$(dirname -- "$result")/resolution.json" "target/mcpp-results/$1/"
+          }
           "$MCPP_HOME/bin/mcpp" build --offline --release -p hermes-host --features "$features"
-          host_result="$(jq -er '.data.result | strings | select(length > 0)' target/.last-result.json)"
-          echo "HERMES_HOST_RESULT=${host_result}" >> "$GITHUB_ENV"
+          keep_result host
+          # On its own: a build that spans two configurations names only one of
+          # them in .last-result.json, and hermes-tray's is not the other tools'.
+          "$MCPP_HOME/bin/mcpp" build --offline --release -p hermes-tray
+          keep_result tray
           "$MCPP_HOME/bin/mcpp" build --offline --release "${tools[@]}"
+          keep_result tools
 
       - name: Create DEB Package
         shell: bash
@@ -623,7 +637,9 @@ jobs:
           # all (#52).
           LIBDIR="lib/$(dpkg-architecture -qDEB_HOST_MULTIARCH)"
           packaging/linux/stage-install.sh --mcpp "${PKGDIR}" \
-            --result "$HERMES_HOST_RESULT" --result target/.last-result.json \
+            --result target/mcpp-results/host/result.json \
+            --result target/mcpp-results/tray/result.json \
+            --result target/mcpp-results/tools/result.json \
             --libdir "$LIBDIR" --tray > /dev/null
           mkdir -p ${PKGDIR}/DEBIAN
 
@@ -874,16 +890,32 @@ jobs:
             features+=,kwin
             tools+=(-p hermes-detached-session)
           fi
+          # Keep each build's result.json and resolution.json. They live in a
+          # directory per build configuration, and the next build in the same
+          # configuration replaces them: hermes-tray is built in hermes-host's.
+          keep_result() {
+            local result
+            result="$(jq -er '.data.result | strings | select(length > 0)' target/.last-result.json)"
+            rm -rf "target/mcpp-results/$1"
+            mkdir -p "target/mcpp-results/$1"
+            cp -- "$result" "$(dirname -- "$result")/resolution.json" "target/mcpp-results/$1/"
+          }
           "$MCPP_HOME/bin/mcpp" build --offline --release -p hermes-host --features "$features"
-          host_result="$(jq -er '.data.result | strings | select(length > 0)' target/.last-result.json)"
-          echo "HERMES_HOST_RESULT=${host_result}" >> "$GITHUB_ENV"
+          keep_result host
+          # On its own: a build that spans two configurations names only one of
+          # them in .last-result.json, and hermes-tray's is not the other tools'.
+          "$MCPP_HOME/bin/mcpp" build --offline --release -p hermes-tray
+          keep_result tray
           "$MCPP_HOME/bin/mcpp" build --offline --release "${tools[@]}"
+          keep_result tools
 
       - name: Create RPM Package
         id: rpm
         run: |
           packaging/linux/stage-install.sh --mcpp target/hermes-payload \
-            --result "$HERMES_HOST_RESULT" --result target/.last-result.json \
+            --result target/mcpp-results/host/result.json \
+            --result target/mcpp-results/tray/result.json \
+            --result target/mcpp-results/tools/result.json \
             --libdir "$(rpm --eval '%{_lib}')" --tray > /dev/null
           artifact="$(packaging/linux/rpm/build-rpm.sh)"
           printf 'path=%s\n' "$artifact" >> "$GITHUB_OUTPUT"

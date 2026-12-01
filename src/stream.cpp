@@ -5,11 +5,14 @@
 
 // standard includes
 #include <csignal>
+#include <cstring>
 #include <fstream>
 #include <future>
 #include <iomanip>
+#include <optional>
 #include <queue>
 #include <system_error>
+#include <utility>
 
 // lib includes
 #include <boost/endian/arithmetic.hpp>
@@ -575,6 +578,132 @@ namespace stream {
 
   static auto broadcast = safe::make_shared<broadcast_ctx_t>(start_broadcast, end_broadcast);
 
+  /**
+   * @brief Split a received control packet into its type and payload.
+   *
+   * The type is the packet's first two bytes, so a shorter packet has none.
+   * @return The type and the bytes after it, or `std::nullopt` for a runt.
+   */
+  std::optional<std::pair<std::uint16_t, std::string_view>> parse_control_packet(const std::uint8_t *data, std::size_t size) {
+    if (data == nullptr || size < sizeof(std::uint16_t)) {
+      return std::nullopt;
+    }
+
+    std::uint16_t type;
+    std::memcpy(&type, data, sizeof(type));
+    return std::pair {type, std::string_view {reinterpret_cast<const char *>(data) + sizeof(type), size - sizeof(type)}};
+  }
+
+  /**
+   * @brief An encrypted control message: its sequence number and tagged cipher.
+   */
+  struct encrypted_control_t {
+    std::uint32_t seq;
+    std::string_view tagged_cipher;
+  };
+
+  /**
+   * @brief Read an encrypted control message from the payload after its type.
+   *
+   * The header's length counts the sequence number, the 16-byte GCM tag and
+   * the encrypted type and length; the client writes it, so it must also fit
+   * in the bytes that actually arrived.
+   * @return The message, or `std::nullopt` when it is too short or claims
+   *         more bytes than were received.
+   */
+  std::optional<encrypted_control_t> parse_encrypted_control(std::string_view payload) {
+    constexpr std::size_t header_size = sizeof(control_encrypted_t) - sizeof(control_encrypted_t::encryptedHeaderType);
+    if (payload.size() < header_size) {
+      return std::nullopt;
+    }
+
+    std::uint16_t length;
+    std::uint32_t seq;
+    std::memcpy(&length, payload.data(), sizeof(length));
+    std::memcpy(&seq, payload.data() + sizeof(length), sizeof(seq));
+    length = util::endian::little(length);
+
+    constexpr std::size_t minimum = sizeof(seq) + crypto::cipher::tag_size + sizeof(std::uint16_t) * 2;
+    if (length < minimum || length - sizeof(seq) > payload.size() - header_size) {
+      return std::nullopt;
+    }
+
+    return encrypted_control_t {util::endian::little(seq), payload.substr(header_size, length - sizeof(seq))};
+  }
+
+  /**
+   * @brief Read the tagged cipher of a legacy input message.
+   *
+   * Before the encrypted control stream, input arrived as a big-endian 32-bit
+   * length and that many bytes of tagged cipher; the length must fit in what
+   * arrived.
+   * @return The tagged cipher, or `std::nullopt` when it doesn't fit.
+   */
+  std::optional<std::string_view> parse_legacy_input(std::string_view payload) {
+    std::int32_t length;
+    if (payload.size() < sizeof(length)) {
+      return std::nullopt;
+    }
+
+    std::memcpy(&length, payload.data(), sizeof(length));
+    length = util::endian::big(length);
+    if (length < 0 || static_cast<std::size_t>(length) > payload.size() - sizeof(length)) {
+      return std::nullopt;
+    }
+
+    return payload.substr(sizeof(length), static_cast<std::size_t>(length));
+  }
+
+  /**
+   * @brief The loss statistics a client reports, in the order it sends them.
+   */
+  struct loss_stats_t {
+    std::int32_t count;  ///< Packets lost since the last report.
+    std::int32_t interval_ms;  ///< Milliseconds since the last report.
+    std::int32_t reserved;  ///< Unused.
+    std::int32_t last_good_frame;  ///< The last frame the client decoded.
+  };
+
+  /**
+   * @brief Read the loss statistics at the start of an IDX_LOSS_STATS payload.
+   * @return The statistics, or `std::nullopt` when fewer bytes arrived.
+   */
+  std::optional<loss_stats_t> parse_loss_stats(std::string_view payload) {
+    if (payload.size() < sizeof(loss_stats_t)) {
+      return std::nullopt;
+    }
+
+    loss_stats_t stats;
+    std::memcpy(&stats, payload.data(), sizeof(stats));
+    return stats;
+  }
+
+  /**
+   * @brief Read the first and last frame of an IDX_INVALIDATE_REF_FRAMES payload.
+   * @return The frame range, or `std::nullopt` when fewer bytes arrived.
+   */
+  std::optional<std::pair<std::int64_t, std::int64_t>> parse_invalidate_ref_frames(std::string_view payload) {
+    std::int64_t frames[2];
+    if (payload.size() < sizeof(frames)) {
+      return std::nullopt;
+    }
+
+    std::memcpy(frames, payload.data(), sizeof(frames));
+    return std::pair {frames[0], frames[1]};
+  }
+
+  /**
+   * @brief Read the command index of an IDX_EXEC_SERVER_CMD payload.
+   * @return The index, or `std::nullopt` for an empty payload.
+   */
+  std::optional<std::uint8_t> parse_server_cmd(std::string_view payload) {
+    if (payload.empty()) {
+      return std::nullopt;
+    }
+
+    return static_cast<std::uint8_t>(payload.front());
+  }
+
   session_t *control_server_t::get_session(const net::peer_t peer, uint32_t connect_data) {
     {
       // Fast path - look up existing session by peer
@@ -685,10 +814,11 @@ namespace stream {
               log_client_silence(*session, *silence);
             }
 
-            auto type = *(std::uint16_t *) packet->data;
-            std::string_view payload {(char *) packet->data + sizeof(type), packet->dataLength - sizeof(type)};
-
-            call(type, session, payload, false);
+            if (const auto message = parse_control_packet(packet->data, packet->dataLength)) {
+              call(message->first, session, message->second, false);
+            } else {
+              BOOST_LOG(warning) << "Control: dropping a packet too short for its type"sv;
+            }
           }
           break;
         case ENET_EVENT_TYPE_CONNECT:
@@ -1069,11 +1199,15 @@ namespace stream {
     });
 
     server->map(packetTypes[IDX_LOSS_STATS], [&](session_t *session, const std::string_view &payload) {
-      int32_t *stats = (int32_t *) payload.data();
-      auto count = stats[0];
-      std::chrono::milliseconds t {stats[1]};
+      const auto stats = parse_loss_stats(payload);
+      if (!stats) {
+        BOOST_LOG(warning) << "Control: loss statistics shorter than their fields"sv;
+        return;
+      }
+      auto count = stats->count;
+      std::chrono::milliseconds t {stats->interval_ms};
 
-      auto lastGoodFrame = stats[3];
+      auto lastGoodFrame = stats->last_good_frame;
 
       BOOST_LOG(verbose)
         << "type [IDX_LOSS_STATS]"sv << std::endl
@@ -1092,9 +1226,13 @@ namespace stream {
     });
 
     server->map(packetTypes[IDX_INVALIDATE_REF_FRAMES], [&](session_t *session, const std::string_view &payload) {
-      auto frames = (std::int64_t *) payload.data();
-      auto firstFrame = frames[0];
-      auto lastFrame = frames[1];
+      const auto frames = parse_invalidate_ref_frames(payload);
+      if (!frames) {
+        BOOST_LOG(warning) << "Control: reference frame invalidation shorter than its frame range"sv;
+        return;
+      }
+      auto firstFrame = frames->first;
+      auto lastFrame = frames->second;
 
       BOOST_LOG(debug)
         << "type [IDX_INVALIDATE_REF_FRAMES]"sv << std::endl
@@ -1109,8 +1247,13 @@ namespace stream {
     server->map(packetTypes[IDX_INPUT_DATA], [&](session_t *session, const std::string_view &payload) {
       BOOST_LOG(debug) << "type [IDX_INPUT_DATA]"sv;
 
-      auto tagged_cipher_length = util::endian::big(*(int32_t *) payload.data());
-      std::string_view tagged_cipher {payload.data() + sizeof(tagged_cipher_length), (size_t) tagged_cipher_length};
+      const auto message = parse_legacy_input(payload);
+      if (!message) {
+        BOOST_LOG(warning) << "Control: input with a length beyond the bytes received"sv;
+        return;
+      }
+      const auto tagged_cipher = *message;
+      const auto tagged_cipher_length = tagged_cipher.size();
 
       std::vector<uint8_t> plaintext;
 
@@ -1140,7 +1283,12 @@ namespace stream {
         return;
       }
 
-      uint8_t cmdIndex = *(uint8_t*)payload.data();
+      const auto parsedIndex = parse_server_cmd(payload);
+      if (!parsedIndex) {
+        BOOST_LOG(warning) << "Control: server command without its index"sv;
+        return;
+      }
+      const uint8_t cmdIndex = *parsedIndex;
 
       if (cmdIndex < config::sunshine.server_cmds.size()) {
         const auto& cmd = config::sunshine.server_cmds[cmdIndex];
@@ -1186,18 +1334,14 @@ namespace stream {
     server->map(packetTypes[IDX_ENCRYPTED], [server](session_t *session, const std::string_view &payload) {
       BOOST_LOG(verbose) << "type [IDX_ENCRYPTED]"sv;
 
-      auto header = (control_encrypted_p) (payload.data() - 2);
-
-      auto length = util::endian::little(header->length);
-      auto seq = util::endian::little(header->seq);
-
-      if (length < (16 + 4 + 4)) {
-        BOOST_LOG(warning) << "Control: Runt packet"sv;
+      const auto message = parse_encrypted_control(payload);
+      if (!message) {
+        BOOST_LOG(warning) << "Control: Runt packet, or a length beyond the bytes received"sv;
         return;
       }
 
-      auto tagged_cipher_length = length - 4;
-      std::string_view tagged_cipher {(char *) header->payload(), (size_t) tagged_cipher_length};
+      const auto seq = message->seq;
+      const auto tagged_cipher = message->tagged_cipher;
 
       auto &cipher = session->control.cipher;
       auto &iv = session->control.incoming_iv;

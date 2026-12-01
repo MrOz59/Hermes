@@ -1315,6 +1315,79 @@ namespace proc {
     }
 
     /**
+     * @brief The client and app variables populate_session_environment()
+     * sets, as NAME=value, for a command started inside a detached desktop.
+     *
+     * Only these: the desktop has its own display, audio and runtime
+     * directory, and the rest of that environment describes an isolated
+     * Gamescope session.
+     */
+    std::vector<std::string> detached_client_assignments(
+      const ctx_t &app,
+      const rtsp_stream::launch_session_t &session,
+      const isolated_runtime_t &runtime
+    ) {
+      boost::process::v1::environment env;
+      populate_session_environment(env, app, session, runtime);
+      std::vector<std::string> assignments;
+      for (const auto &entry : env) {
+        const auto name = entry.get_name();
+        for (const std::string_view prefix : {"HERMES_CLIENT_", "HERMES_APP_", "APOLLO_CLIENT_", "APOLLO_APP_", "SUNSHINE_CLIENT_", "SUNSHINE_APP_"}) {
+          if (name.starts_with(prefix)) {
+            assignments.push_back(name + '=' + entry.to_string());
+            break;
+          }
+        }
+      }
+      return assignments;
+    }
+
+    /**
+     * @brief Write the stand-ins a detached desktop puts ahead of the host's
+     * programs, and return their directory, or nothing when they could not be
+     * written.
+     *
+     * game-performance: CachyOS' wrapper runs the game under systemd-inhibit
+     * and powerprofilesctl, which polkit allows only inside a login session.
+     * The stand-in asks polkit first (pkcheck, no prompt) and runs the real
+     * wrapper when both would be allowed, so a host that grants them keeps its
+     * power profile; otherwise it starts the game without the wrapper and says
+     * so on stderr, where Steam's log keeps it.
+     */
+    std::string write_detached_compat(const std::string &runtime_dir) {
+      const auto directory = std::filesystem::path {runtime_dir} / "compat";
+      std::error_code ec;
+      std::filesystem::create_directories(directory, ec);
+      const auto script = directory / "game-performance";
+      {
+        std::ofstream stream {script, std::ios::binary | std::ios::trunc};
+        stream << R"(#!/bin/sh
+# Hermes detached desktop stand-in for CachyOS game-performance.
+here=$(dirname "$0")
+real=$(PATH=$(printf '%s\n' "$PATH" | tr ':' '\n' | grep -vxF "$here" | paste -sd: -) command -v game-performance)
+allowed() { pkcheck --action-id "$1" --process $$ >/dev/null 2>&1; }
+if [ -n "$real" ] && allowed org.freedesktop.UPower.PowerProfiles.hold-profile &&
+  { [ -n "$GAME_PERFORMANCE_SCREENSAVER_ON" ] ||
+    { allowed org.freedesktop.login1.inhibit-block-sleep && allowed org.freedesktop.login1.inhibit-block-shutdown; }; }; then
+  exec "$real" "$@"
+fi
+echo "hermes: game-performance needs a login session for its sleep block and power profile; starting the game without it" >&2
+exec "$@"
+)";
+        if (!stream.flush()) {
+          return {};
+        }
+      }
+      std::filesystem::permissions(script, std::filesystem::perms::owner_all | std::filesystem::perms::group_read | std::filesystem::perms::group_exec | std::filesystem::perms::others_read | std::filesystem::perms::others_exec, ec);
+      if (ec) {
+        return {};
+      }
+      const auto result = directory.string();
+      // run_command splits the desktop's command line on whitespace.
+      return result.find_first_of(" \t\n\"'\\") == std::string::npos ? result : std::string {};
+    }
+
+    /**
      * @brief Have a detached desktop start one command.
      *
      * Its session supervisor starts it, so it gets the desktop's environment,
@@ -1322,10 +1395,22 @@ namespace proc {
      * desktop. The request is a file in the desktop's runtime directory: the
      * working directory and the arguments, each ended by a NUL.
      */
-    bool start_in_detached_desktop(const isolated_runtime_t &runtime, const ctx_t &app, const std::string &command, const std::string &name) {
-      const auto arguments = boost::program_options::split_unix(command);
+    bool start_in_detached_desktop(
+      const isolated_runtime_t &runtime,
+      const ctx_t &app,
+      const std::string &command,
+      const std::string &name,
+      const std::vector<std::string> &assignments = {}
+    ) {
+      auto arguments = boost::program_options::split_unix(command);
       if (arguments.empty()) {
         return false;
+      }
+      // The desktop's environment is its own, so what Hermes tells a launched
+      // command about the client goes in front of it, through env(1).
+      if (!assignments.empty()) {
+        arguments.insert(arguments.begin(), assignments.begin(), assignments.end());
+        arguments.insert(arguments.begin(), "env");
       }
       std::string request = app.working_dir;
       request += '\0';
@@ -2191,6 +2276,22 @@ namespace proc {
       for (const auto *name : {"DISPLAY", "WAYLAND_DISPLAY", "WAYLAND_SOCKET", "XAUTHORITY", "DBUS_SESSION_BUS_ADDRESS", "SESSION_MANAGER", "XDG_SESSION_ID", "XDG_SEAT", "XDG_VTNR", "XDG_SESSION_DESKTOP", "XDG_CURRENT_DESKTOP", "DESKTOP_SESSION", "KDE_FULL_SESSION", "KDE_SESSION_UID", "KDE_SESSION_VERSION", "KDE_APPLICATIONS_AS_SCOPE", "AMD_DEBUG", "QT_QPA_PLATFORM"}) {
         command.push_back("--unset="s + name);
       }
+      // Programs in this desktop belong to no login session, so polkit refuses
+      // what it grants only to one: blocking sleep and shutdown
+      // (systemd-inhibit) and holding a power profile (powerprofilesctl
+      // launch). CachyOS' game-performance, the usual wrapper in a game's
+      // launch options, needs both and exits before the game starts. Its
+      // stand-in runs the real one when polkit would allow it, and otherwise
+      // the game alone.
+      if (const auto compat = write_detached_compat(runtime->runtime_dir); !compat.empty()) {
+        const char *path = std::getenv("PATH");
+        const std::string inherited = path && *path ? path : "/usr/local/bin:/usr/bin:/bin";
+        // The desktop's command line is split on whitespace; a PATH holding
+        // any would stop the desktop from starting at all.
+        if (inherited.find_first_of(" \t\n\"'\\") == std::string::npos) {
+          command.push_back("PATH=" + compat + ':' + inherited);
+        }
+      }
       command.insert(command.end(), {
                                       "XDG_RUNTIME_DIR=" + runtime->runtime_dir,
                                       "XDG_SESSION_TYPE=wayland",
@@ -2321,11 +2422,17 @@ namespace proc {
       // The app's command and detached commands run inside the desktop, as
       // if started from its menu. A command that does not start leaves the
       // desktop up, as it would at the machine.
+      //
+      // They get the client's size, refresh rate and name, as commands on the
+      // host desktop and in isolated Gamescope sessions do. Without them
+      // hermes-gamescope-launch fell back to 1280x800 and Gamescope, full
+      // screen on a wider client, showed a 16:10 picture between black bars.
+      const auto client_assignments = detached_client_assignments(app, *launch_session, *runtime);
       if (!app.cmd.empty()) {
-        start_in_detached_desktop(*runtime, app, app.cmd, "0-app");
+        start_in_detached_desktop(*runtime, app, app.cmd, "0-app", client_assignments);
       }
       for (size_t index = 0; index < app.detached.size(); ++index) {
-        start_in_detached_desktop(*runtime, app, app.detached[index], "1-detached-" + std::to_string(index));
+        start_in_detached_desktop(*runtime, app, app.detached[index], "1-detached-" + std::to_string(index), client_assignments);
       }
 
       launch_session->isolated_session = true;
@@ -3618,10 +3725,24 @@ namespace proc {
           // asked to be kept away from, so the launch fails here.
           if (!VDISPLAY::activateVirtualDisplayOutput(vdisplayName)) {
             const char *backend_label = VDISPLAY::isHermesKmsDisplay(vdisplayName) ? "Hermes-KMS" : "EVDI";
-            BOOST_LOG(error) << "The compositor did not activate the " << backend_label
-                             << " output; refusing physical-display fallback for a virtual-display session.";
-            launch_session->launch_error_message =
-              "Virtual display setup failed. Physical display fallback was not attempted.";
+            if (VDISPLAY::graphicalSessionPresent() == false) {
+              // This app joins the host's desktop (its layout is extend,
+              // mirror, primary or exclusive), and nobody is logged into one.
+              // Say that, rather than a display failure the user cannot act on.
+              BOOST_LOG(error) << "Nobody is logged into a desktop on this host, and the login screen did not "
+                                  "take the "
+                               << backend_label << " output; [" << _app.name
+                               << "] runs on the host desktop, so it cannot start until someone logs in. "
+                                  "Detached apps run a desktop of their own and need no login.";
+              launch_session->launch_error_message =
+                "Nobody is logged into the host's desktop, which this app runs on. Log in first, "
+                "or use a Detached app.";
+            } else {
+              BOOST_LOG(error) << "The compositor did not activate the " << backend_label
+                               << " output; refusing physical-display fallback for a virtual-display session.";
+              launch_session->launch_error_message =
+                "Virtual display setup failed. Physical display fallback was not attempted.";
+            }
             return 503;
           }
 

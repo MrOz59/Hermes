@@ -1,0 +1,33 @@
+[package]
+name = "hermes-tray"
+description = "Hermes' system tray icon, drawn outside the streaming host"
+license = "GPL-3.0-only"
+# The tray's C API initializes a flexible array member, a GNU extension.
+standard = "gnu++26"
+
+[build]
+sources = []
+cxx_runtime = "host-coupled"
+include_dirs = [
+    "../../.toolchain/json-include",
+    "../../third-party/tray/src",
+]
+include_dirs_after = [
+    "../../.toolchain/fedora/usr/include",
+    "../../.toolchain/fedora/usr/include/qt6",
+    "../../.toolchain/fedora/usr/include/qt6/QtCore",
+    "../../.toolchain/fedora/usr/include/qt6/QtGui",
+]
+cxxflags = ["-fPIC", "-Wall", "-Wno-sign-compare", "-pthread"]
+ldflags = [
+    "-pthread",
+    "-L../../.toolchain/fedora/usr/lib64",
+    "-lcurl",
+]
+
+[dependencies]
+hermes-qt-tray = { path = "../tray" }
+
+[targets.hermes-tray]
+kind = "bin"
+main = "../../tools/hermes-tray.cpp"

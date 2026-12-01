@@ -170,6 +170,22 @@ namespace nvhttp {
      * @brief used as a security measure to prevent out of order calls
      */
     PAIR_PHASE last_phase = PAIR_PHASE::NONE;
+
+    /// Unguessable identifier the Web UI names when it submits this request's PIN.
+    std::string request_id = {};
+    /// Address the request came from, shown beside it so the user can tell requests apart.
+    std::string address = {};
+    /// When the request began waiting for its PIN.
+    std::chrono::steady_clock::time_point pin_requested_at = {};
+  };
+
+  /**
+   * @brief A pairing request waiting for a PIN, as the Web UI lists it.
+   */
+  struct pending_pair_t {
+    std::string request_id;  ///< Identifier to submit the PIN for.
+    std::string name;  ///< Device name the client reported (untrusted).
+    std::string address;  ///< Address the request came from.
   };
 
   /**
@@ -245,18 +261,58 @@ namespace nvhttp {
    * "does somebody need to type a PIN right now", not "has anyone ever tried
    * to pair".
    */
-  std::optional<std::string> pending_pair_client();
+  std::optional<pending_pair_t> pending_pair_client();
 
   /**
-   * @brief Compare the user supplied pin to the Moonlight pin.
+   * @brief Every pairing request waiting for a PIN, oldest first is not guaranteed.
+   */
+  std::vector<pending_pair_t> pending_pair_requests();
+
+  /**
+   * @brief How long a request waiting for its PIN keeps other addresses from replacing or cancelling it.
+   *
+   * Long enough to read the PIN and type it in the Web UI; short enough that
+   * a device that gave up does not keep every other one from pairing.
+   */
+  inline constexpr std::chrono::seconds pin_request_hold {120};
+
+  /**
+   * @brief Whether a request waiting for its PIN keeps a request from `address` away.
+   * @param waiting_address The address the waiting request came from.
+   * @param waiting_since When it began waiting.
+   * @param address The address of the request that would replace or cancel it.
+   * @param now The current time.
+   * @return `true` while the waiting request is recent and from another address.
+   */
+  bool holds_pin_request(const std::string &waiting_address, std::chrono::steady_clock::time_point waiting_since, const std::string &address, std::chrono::steady_clock::time_point now);
+
+  /**
+   * @brief Whether a new pairing request must wait because another device is mid-request.
+   *
+   * Moonlight-based clients send the same uniqueid, so a second request with
+   * it would replace the first. A request still waiting for its PIN is only
+   * replaced from the address it came from (the same device retrying) for
+   * pin_request_hold, so nobody else on the network can swap their request in
+   * for one the user is about to approve. The unauthenticated /unpair obeys the
+   * same rule, or anyone could cancel the request and then send theirs.
+   * @param unique_id The new request's client ID.
+   * @param address The new request's address.
+   * @return `true` when the new request must be refused.
+   */
+  bool pairing_request_conflicts(const std::string &unique_id, const std::string &address);
+
+  /**
+   * @brief Submit the user's PIN to one waiting pairing request.
    * @param pin The user supplied pin.
    * @param name The user supplied name.
-   * @return `true` if the pin is correct, `false` otherwise.
+   * @param request_id The waiting request the PIN is for, from pending_pair_requests().
+   * @return `true` when the PIN was handed to that request; whether it was
+   *         right is settled by the client's challenge that follows.
    * @examples
-   * bool pin_status = nvhttp::pin("1234", "laptop");
+   * bool pin_status = nvhttp::pin("1234", "laptop", request.request_id);
    * @examples_end
    */
-  bool pin(std::string pin, std::string name);
+  bool pin(std::string pin, std::string name, const std::string &request_id);
 
   std::string request_otp(const std::string& passphrase, const std::string& deviceName);
 

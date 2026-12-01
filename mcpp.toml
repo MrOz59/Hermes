@@ -5,6 +5,7 @@ members = [
     "mcpp/session-broker",
     "mcpp/detached-session",
     "mcpp/gamemode",
+    "mcpp/tray-app",
     "tests/network_lifecycle",
     "tests/display_restore",
     "tests/posix_fixtures",
@@ -12,7 +13,7 @@ members = [
 
 [workspace.package]
 mcpp = ">=2026.11.20.1"
-version = "0.7.0"
+version = "0.8.0"
 license = "GPL-3.0-only"
 
 [workspace.target.x86_64-linux-gnu]

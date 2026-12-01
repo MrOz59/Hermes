@@ -16,7 +16,7 @@ set -euo pipefail
 
 HERMES_REPO="MrOz59/Hermes"
 KMS_REPO="MrOz59/Hermes-KMS"
-KMS_RELEASE="v0.4.1"  # Stable release matching Hermes 0.7.0 and current nightlies / UAPI 14
+KMS_RELEASE="v0.4.1"  # Stable release matching Hermes 0.8.0 and current nightlies / UAPI 14
 GAMESCOPE_REPO="MrOz59/gamescope"
 GAMESCOPE_BRANCH="hermes"
 GAMESCOPE_RELEASE="hermes-nightly"
@@ -980,8 +980,9 @@ hermes_supports_isolation_method() {
   if [ -n "$binary" ] && [ -r "$binary" ] && grep -aqF 'isolation_method' "$binary"; then
     return 0
   fi
-  # A dry run has installed nothing yet: go by the channel it would install.
-  [ "$DRY_RUN" = 1 ] && [ "$CHANNEL" = nightly ]
+  # A dry run has installed nothing yet: every channel installs a Hermes that
+  # has it (0.8.0 and later, or a nightly).
+  [ "$DRY_RUN" = 1 ]
 }
 
 kwin_virtual_entries() {

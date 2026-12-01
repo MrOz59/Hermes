@@ -29,7 +29,7 @@ namespace platf::session_devices {
     /// No /dev/snd; the session's audio server is its only way to sound.
     bool sound {};
     /// Primary node of the session card this compositor is allowed to open.
-    std::string hermes_kms_card;
+    std::string hermes_kms_card {};
   };
 
   inline constexpr char detached_kms_card_path[] = "/dev/hermes-kms-card";

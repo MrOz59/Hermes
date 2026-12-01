@@ -320,7 +320,15 @@ namespace {
     fs::create_directory(bin);
     const auto real = bin / "kwin-wayland-real";
     fs::remove(real);
-    fs::copy_file(installed, real);
+    // Write a new file using just the bytes. In particular, do not copy the
+    // security.capability attribute from the packaged KWin binary.
+    std::ifstream source {installed, std::ios::binary};
+    std::ofstream target {real, std::ios::binary};
+    target << source.rdbuf();
+    target.close();
+    if (!source || !target) {
+      throw std::runtime_error("Could not stage a capability-free KWin executable");
+    }
     fs::permissions(real, fs::perms::owner_all);
     write_private(bin / "kwin_wayland", R"(#!/bin/sh
 export PATH="$HERMES_DETACHED_WRAPPER_PATH"
@@ -518,8 +526,10 @@ exec "${0%/*}/kwin-wayland-real" "$@"
       const int width = dimension(env("HERMES_DETACHED_WIDTH").c_str());
       const int height = dimension(env("HERMES_DETACHED_HEIGHT").c_str());
       const int refresh = refresh_rate(env("HERMES_DETACHED_REFRESH_MHZ"));
-      report(root, "applying the requested private output mode");
-      configure_output(root, width, height, refresh);
+      if (drm_color.empty()) {
+        report(root, "applying the requested private output mode");
+        configure_output(root, width, height, refresh);
+      }
       ::unsetenv("HERMES_DETACHED_WIDTH");
       ::unsetenv("HERMES_DETACHED_HEIGHT");
       ::unsetenv("HERMES_DETACHED_REFRESH_MHZ");
@@ -543,7 +553,8 @@ exec "${0%/*}/kwin-wayland-real" "$@"
           const bool session = owns("org.kde.ksmserver");
           const bool splash = owns("org.kde.KSplash");
           if (shell && session && !splash) {
-            // Plasma startup must not silently replace the negotiated mode.
+            // DRM mode verification waits for Plasma to draw. KWin can try
+            // an undersized cursor-only primary plane while the scene is empty.
             configure_output(root, width, height, refresh);
             if (drm_color == "hdr") {
               report(root, "enabling HDR on the private DRM output");

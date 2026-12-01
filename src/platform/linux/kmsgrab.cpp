@@ -23,6 +23,7 @@
 #include <sys/capability.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
+#include <sys/sysmacros.h>
 #include <xf86drm.h>
 #include <xf86drmMode.h>
 
@@ -746,6 +747,24 @@ namespace platf {
     }
 #endif
 
+    // Hermes-KMS session cards stay root-only until a session is given one, so
+    // probing every card finds them unreadable by design.
+    static bool hermes_kms_session_card(const char *path) {
+      struct stat info {};
+      if (::stat(path, &info) != 0 || !S_ISCHR(info.st_mode)) {
+        return false;
+      }
+      const auto role_path = "/sys/dev/char/" + std::to_string(major(info.st_rdev)) + ':' + std::to_string(minor(info.st_rdev)) + "/device/hermes_kms_role";
+      std::FILE *role = std::fopen(role_path.c_str(), "re");
+      if (!role) {
+        return false;
+      }
+      char value[16] {};
+      const bool session = std::fgets(value, sizeof(value), role) && std::string_view {value}.starts_with("session");
+      std::fclose(role);
+      return session;
+    }
+
     class card_t {
     public:
       using connector_interal_t = util::safe_ptr<drmModeConnector, drmModeFreeConnector>;
@@ -755,7 +774,12 @@ namespace platf {
         fd.el = platf::open_drm_node(path, O_RDWR);
 
         if (fd.el < 0) {
-          BOOST_LOG(error) << "Couldn't open: "sv << path << ": "sv << strerror(errno);
+          const int open_errno = errno;
+          if (open_errno == EACCES && hermes_kms_session_card(path)) {
+            BOOST_LOG(debug) << "Skipping Hermes-KMS session card "sv << path << " (not assigned to this process)"sv;
+          } else {
+            BOOST_LOG(error) << "Couldn't open: "sv << path << ": "sv << strerror(open_errno);
+          }
           return -1;
         }
 

@@ -318,7 +318,11 @@ namespace {
     const auto installed = which("kwin_wayland");
     const auto bin = root / "kwin-drm-bin";
     fs::create_directory(bin);
-    const auto real = bin / "kwin-wayland-real";
+    // KWin's own Qt platform plugin loads only when the executable's path ends
+    // in "kwin_wayland" (plugins/qpa/main.cpp), so the copy keeps that name in
+    // a directory of its own; the launcher below shadows it on PATH.
+    fs::create_directory(bin / "real");
+    const auto real = bin / "real" / "kwin_wayland";
     fs::remove(real);
     // Write a new file using just the bytes. In particular, do not copy the
     // security.capability attribute from the packaged KWin binary.
@@ -339,7 +343,7 @@ export KWIN_RENDER_NODES="$HERMES_DETACHED_DRM_RENDER"
 export HERMES_KMS_PAIR_GPU="$HERMES_DETACHED_DRM_RENDER"
 export LD_PRELOAD="$HERMES_DETACHED_DRM_PRELOAD"
 unset HERMES_DETACHED_DRM_DEVICES HERMES_DETACHED_DRM_RENDER HERMES_DETACHED_DRM_PRELOAD
-exec "${0%/*}/kwin-wayland-real" "$@"
+exec "${0%/*}/real/kwin_wayland" "$@"
 )");
     fs::permissions(bin / "kwin_wayland", fs::perms::owner_all);
     auto path = env("PATH");

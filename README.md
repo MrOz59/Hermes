@@ -392,10 +392,13 @@ v0.4.1 driver from its published release assets, verified against SHA-256
 checksums. The Fedora driver packages are `noarch` DKMS packages with generic
 dependencies, so a Fedora release without its own build uses the checksummed
 package of another Fedora release; elsewhere, where no native driver package
-is available, it offers a **separate, opt-in** source build from the pinned
-release tag. Kernel headers must match the running kernel. Immutable ostree
-systems (such as Bazzite) require the documented image-based driver setup
-instead.
+is available, it offers a source build from the pinned release tag. The
+installer also offers an **experimental, opt-in build from Hermes-KMS `main`**
+even when a release package is available. It prints the exact commit used.
+Switching an existing package-managed driver to this source build requires
+removing its core and optional broker packages through the package manager
+first. Kernel headers must match the running kernel. Immutable ostree systems
+(such as Bazzite) require the documented image-based driver setup instead.
 
 The installer explains the **two isolation methods** for independent
 sessions, both experimental:
@@ -449,8 +452,8 @@ an hour per address; export `GITHUB_TOKEN` (or `GH_TOKEN`) to use your own
 quota instead.
 
 Run as your normal user, not root. Use `--nightly`
-for a rolling Hermes build (the driver stays pinned to 0.4.1), `--dry-run`
-to preview actions, or `--help` to review options. To install manually:
+for a rolling Hermes build (the default driver is still the pinned release),
+`--dry-run` to preview actions, or `--help` to review options. To install manually:
 
 Every push to `main` refreshes the rolling **nightly** prerelease, and a tagged
 version publishes a normal release, both at
@@ -511,8 +514,10 @@ Only components that were already installed are considered: the Hermes host,
 Hermes-KMS (pinned to its compatible v0.4.1 release), the patched Gamescope,
 and optionally EVDI. If Hermes-KMS is present but DKMS is missing for the
 current kernel, the updater offers an **opt-in repair** using the registered
-driver source. It never enables new independent-session modes, modifies the
-chosen virtual-display backend or configures pre-login streaming.
+driver source. For a driver installed from `main` by the installer, rerun the
+interactive installer and select that source option to update it. The updater
+never enables new independent-session modes, modifies the chosen virtual-display
+backend or configures pre-login streaming.
 
 Builds after 0.7.0 choose how isolated sessions run with `isolation_method`,
 which defaults to `gamescope`. If isolated sessions are enabled but Hermes'

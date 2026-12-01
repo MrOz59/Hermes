@@ -11,6 +11,10 @@ run `scripts/bump-version.sh <major|minor|patch>` — it moves everything under
 
 ## [Unreleased]
 
+### Added
+
+- Offer an opt-in Hermes-KMS build from upstream `main` while keeping the published driver release as the installer default.
+
 ### Fixed
 
 - Configure read-only Hermes-KMS host access for opt-in pre-login streaming, report known Secure Boot signing blockers, and refresh stale Fedora boot images after Hermes-KMS setup.

@@ -780,4 +780,102 @@ for scenario in matching no-driver refreshed wrong-options missing-driver failed
   )
 done
 
+# The stable package remains the default even when main source is available.
+# Selecting main bypasses the release lookup instead of falling back to it.
+for scenario in package main tag already-main; do
+  (
+    DRY_RUN=1
+    distro=fedora
+    distro_version=45
+    events="$workdir/kms-route-$scenario"
+    : >"$events"
+    ask() {
+      case "$1" in
+        'Install Hermes-KMS?' | 'Make Hermes-KMS Hermes'*) return 0 ;;
+        'Build Hermes-KMS from upstream main (experimental)?') [ "$scenario" = main ] ;;
+        'Build Hermes-KMS from its stable release tag?') [ "$scenario" = tag ] ;;
+        *) return 1 ;;
+      esac
+    }
+    keep_installed_kms_main() { [ "$scenario" = already-main ]; }
+    installed_package_version() { return 1; }
+    pkg_install() { :; }
+    release_assets() {
+      printf 'release\n' >>"$events"
+      if [ "$scenario" = package ]; then
+        printf '%s\n' 'https://example.test/hermes-kms-dkms-0.4.1-1.fc45.noarch.rpm'
+      fi
+    }
+    download_checked_kms() { printf 'checksum\n' >>"$events"; }
+    install_local_package() { printf 'package\n' >>"$events"; }
+    run() { printf '%s\n' "$*" >>"$events"; }
+    as_root() { printf '%s\n' "$*" >>"$events"; }
+    set_config() { :; }
+    install_kms >/dev/null 2>&1
+    case "$scenario" in
+      package) [ "$(cat "$events")" = $'release\nchecksum\npackage' ] ;;
+      main | tag)
+        ref=$KMS_DEVELOPMENT_BRANCH
+        if [ "$scenario" = tag ]; then ref=$KMS_RELEASE; fi
+        grep -Fq -- "--branch $ref " "$events"
+        grep -Fq 'dkms-install' "$events"
+        ! grep -Fxq 'package' "$events"
+        if [ "$scenario" = main ]; then ! grep -Fxq 'release' "$events"; fi
+        ;;
+      already-main) [ ! -s "$events" ] ;;
+    esac
+  )
+done
+
+(
+  DRY_RUN=0
+  distro=ubuntu
+  installed_package_version() { printf '0.4.1-1\n'; }
+  pkg_install() { exit 91; }
+  run() { exit 92; }
+  ! install_kms_from_source main >/dev/null 2>&1
+)
+
+(
+  DRY_RUN=0
+  distro=ubuntu
+  workdir="$workdir/kms-development"
+  source_dir="$workdir/Hermes-KMS"
+  expected_commit=0123456789abcdef0123456789abcdef01234567
+  installed_package_version() { return 1; }
+  pkg_install() { :; }
+  run() {
+    [ "$1" = git ] && [ "$2" = clone ]
+    mkdir -p "$source_dir/kernel/hermes-kms"
+    cat >"$source_dir/kernel/hermes-kms/hermes_kms.c" <<'EOF'
+#define HERMES_KMS_DRIVER_MAJOR 0
+#define HERMES_KMS_DRIVER_MINOR 5
+#define HERMES_KMS_DRIVER_PATCH 2
+EOF
+  }
+  git() { printf '%s\n' "$expected_commit"; }
+  as_root() {
+    [ "$*" = "make -C $source_dir dkms-install" ]
+    mkdir -p "$workdir/usr-src/hermes-kms-0.5.2"
+    cp -r "$source_dir/kernel" "$workdir/usr-src/hermes-kms-0.5.2/"
+  }
+  install_kms_from_source main >/dev/null
+  [ "$kms_expected_version:$broker_from_source:$kms_source_dir" = "0.5.2:1:$source_dir" ]
+  dkms() { printf 'hermes-kms/0.5.2, %s, x86_64: installed\n' "$(uname -r)"; }
+  verify_kms_installed >/dev/null
+  # The implementation was loaded from install.sh at the top of the file.
+  # shellcheck disable=SC2218
+  provenance=$(kms_main_provenance "$workdir/usr-src")
+  [ "$provenance" = "0.5.2 $expected_commit" ]
+
+  # The updater must stop before the release lookup even if main and the
+  # stable source tag advertise the same DKMS version.
+  kms_main_provenance() { printf '0.4.1 %s\n' "$expected_commit"; }
+  dkms() { printf 'hermes-kms/0.4.1, %s, x86_64: installed\n' "$(uname -r)"; }
+  kms_installed_version() { exit 93; }
+  release_assets() { exit 94; }
+  update_kms >/dev/null
+  [ "$kms_ready" = 1 ]
+)
+
 echo "Installer offline helper tests passed."

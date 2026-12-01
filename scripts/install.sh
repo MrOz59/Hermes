@@ -17,6 +17,7 @@ set -euo pipefail
 HERMES_REPO="MrOz59/Hermes"
 KMS_REPO="MrOz59/Hermes-KMS"
 KMS_RELEASE="v0.4.1"  # Stable release matching Hermes 0.8.0 and current nightlies / UAPI 14
+KMS_DEVELOPMENT_BRANCH="main"
 GAMESCOPE_REPO="MrOz59/gamescope"
 GAMESCOPE_BRANCH="hermes"
 GAMESCOPE_RELEASE="hermes-nightly"
@@ -50,6 +51,7 @@ updated_kms=0
 updated_gamescope=0
 updated_evdi=0
 kms_source_dir=""
+kms_expected_version="${KMS_RELEASE#v}"
 notes=()
 
 # ---------------------------------------------------------------------------
@@ -127,7 +129,7 @@ Installs or updates Hermes and its existing ecosystem components.
 Options:
   --update    update installed Hermes and existing components only
   --nightly   install the rolling nightly build of main instead of the
-              latest release (Hermes-KMS remains pinned to ${KMS_RELEASE})
+              latest release (the default Hermes-KMS release is ${KMS_RELEASE})
   --yes       take the default answer to every question (optional pieces
               that default to no stay off)
   --dry-run   show what would run without changing anything
@@ -402,13 +404,14 @@ has_kms_installed() {
   [ "$DRY_RUN" = 0 ] || return 1
   command -v dkms >/dev/null 2>&1 || return 1
   dkms status -m hermes-kms 2>/dev/null | awk -F '[/,:]' \
-    -v expected_version="${KMS_RELEASE#v}" -v expected_kernel="$(uname -r)" -v family="$distro" '
+    -v expected_version="$kms_expected_version" -v expected_kernel="$(uname -r)" \
+    -v family="$distro" -v source="$broker_from_source" '
     $1 == "hermes-kms" {
       # Arch -git packages use 0.4.1.rN.gSHA; other packages use 0.4.1.
       expected_prefix = expected_version
       gsub(/[.]/, "[.]", expected_prefix)
       version_ok = $2 == expected_version ||
-                   (family == "arch" && $2 ~ ("^" expected_prefix "[.]r[0-9]+[.]g[0-9a-fA-F]+$"))
+                   (source == 0 && family == "arch" && $2 ~ ("^" expected_prefix "[.]r[0-9]+[.]g[0-9a-fA-F]+$"))
       kernel = $3
       state = $NF
       gsub(/^[[:space:]]+|[[:space:]]+$/, "", kernel)
@@ -421,11 +424,11 @@ has_kms_installed() {
 verify_kms_installed() {
   [ "$DRY_RUN" = 1 ] && return 0
   if ! has_kms_installed; then
-    warn "DKMS does not report hermes-kms ${KMS_RELEASE#v} installed for $(uname -r)."
+    warn "DKMS does not report hermes-kms $kms_expected_version installed for $(uname -r)."
     warn "Inspect: dkms status -m hermes-kms"
     return 1
   fi
-  ok "Hermes-KMS DKMS ${KMS_RELEASE#v} installed for $(uname -r)."
+  ok "Hermes-KMS DKMS $kms_expected_version installed for $(uname -r)."
 }
 
 # Report a known blocker without asking the kernel to load a graphics driver.
@@ -473,8 +476,8 @@ kms_runtime_diagnostics() {
   if command -v modinfo >/dev/null 2>&1; then
     local mod_version
     mod_version=$(modinfo -F version hermes_kms 2>/dev/null || true)
-    if [ -n "$mod_version" ] && [ "$mod_version" != "${KMS_RELEASE#v}" ]; then
-      warn "Module on disk reports $mod_version (expected ${KMS_RELEASE#v})."
+    if [ -n "$mod_version" ] && [ "$mod_version" != "$kms_expected_version" ]; then
+      warn "Module on disk reports $mod_version (expected $kms_expected_version)."
     fi
   fi
   local signing_problem
@@ -643,6 +646,82 @@ kms_base_version() {
   fi
 }
 
+# The upstream source Makefile copies kernel/ into the registered DKMS source
+# tree. Keep provenance there so a same-version package update cannot replace
+# a development build just because the release and main use the same version.
+kms_main_provenance() {
+  local source_root=${1:-/usr/src} marker source version commit
+  for marker in "$source_root"/hermes-kms-*/kernel/.hermes-installer-main; do
+    [ -f "$marker" ] || continue
+    source=${marker%/kernel/.hermes-installer-main}
+    version=${source##*/hermes-kms-}
+    if [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] &&
+      read -r commit <"$marker" && [[ "$commit" =~ ^[0-9a-f]{40}$ ]]; then
+      printf '%s %s\n' "$version" "$commit"
+      return 0
+    fi
+  done
+  return 1
+}
+
+kms_source_version() {
+  awk '$1 == "#define" {
+    if ($2 == "HERMES_KMS_DRIVER_MAJOR" && $3 ~ /^[0-9]+$/) major = $3
+    if ($2 == "HERMES_KMS_DRIVER_MINOR" && $3 ~ /^[0-9]+$/) minor = $3
+    if ($2 == "HERMES_KMS_DRIVER_PATCH" && $3 ~ /^[0-9]+$/) patch = $3
+  }
+  END {
+    if (major == "" || minor == "" || patch == "") exit 1
+    printf "%s.%s.%s\n", major, minor, patch
+  }' "$1/kernel/hermes-kms/hermes_kms.c"
+}
+
+keep_installed_kms_main() {
+  local provenance commit
+  provenance=$(kms_main_provenance) || return 1
+  read -r kms_expected_version commit <<<"$provenance"
+  broker_from_source=1
+  info "Keeping Hermes-KMS $kms_expected_version from $KMS_DEVELOPMENT_BRANCH commit $commit. Choose the development source build again to refresh it."
+  if has_kms_installed; then
+    kms_ready=1
+  else
+    notes+=("The development Hermes-KMS build is not installed for $(uname -r); rebuild the selected source before testing.")
+  fi
+}
+
+can_install_kms_from_source() {
+  if [ -n "$(installed_package_version "$(kms_core_package_name)" || true)" ] ||
+     [ -n "$(installed_package_version "$(kms_broker_package_name)" || true)" ]; then
+    warn "Hermes-KMS is package-managed. Remove its core and broker packages through your package manager before choosing an unmanaged source build."
+    return 1
+  fi
+}
+
+install_kms_from_source() {
+  local ref=$1 src="${workdir}/Hermes-KMS" commit
+  can_install_kms_from_source || return 1
+  pkg_install git || return 1
+  run git clone --depth 1 --single-branch --branch "$ref" "https://github.com/${KMS_REPO}.git" "$src" || return 1
+  if [ "$ref" = "$KMS_DEVELOPMENT_BRANCH" ] && [ "$DRY_RUN" = 0 ]; then
+    commit=$(git -C "$src" rev-parse --verify HEAD) || die "Cannot identify the cloned Hermes-KMS commit."
+    [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || die "Invalid Hermes-KMS commit ID."
+    kms_expected_version=$(kms_source_version "$src") || die "Cannot determine the Hermes-KMS source version."
+    info "Building Hermes-KMS $kms_expected_version from $ref commit $commit."
+    printf '%s\n' "$commit" >"$src/kernel/.hermes-installer-main" || return 1
+  fi
+
+  # The broker, when requested, is installed from this same checkout.
+  kms_source_dir="$src"
+  broker_from_source=1
+  if ! as_root make -C "$src" dkms-install; then
+    if has_kms_installed; then
+      warn "DKMS reports the driver installed, but the source install did not finish."
+      kms_runtime_diagnostics
+    fi
+    return 1
+  fi
+}
+
 # ---------------------------------------------------------------------------
 # Steps
 
@@ -704,14 +783,15 @@ install_hermes() {
 
 install_kms() {
   step "Hermes-KMS virtual display driver"
-  explain <<'EOF'
+  explain <<EOF
 Hermes-KMS provides virtual displays with zero-copy capture. It is needed for
 independent sessions and streaming the login screen; EVDI is an alternative for
-basic streaming. We use the published Hermes-KMS 0.4.1 release, which Hermes
-0.7.0 and the current nightlies both support, rather than cloning a changing
-main branch. This kernel module uses DKMS.
+basic streaming. The published Hermes-KMS ${KMS_RELEASE} release is the default.
+You can instead build the current ${KMS_DEVELOPMENT_BRANCH} branch with DKMS.
+Development changes may require a newer Hermes and can break compatibility.
 EOF
   if ! ask "Install Hermes-KMS?" y; then
+    keep_installed_kms_main && return 0
     if has_kms_installed; then
       kms_ready=1
       info "Using the installed Hermes-KMS module."
@@ -719,7 +799,18 @@ EOF
     return 0
   fi
 
-  local headers assets url file src
+  local headers assets url file from_main=0
+  if ask "Build Hermes-KMS from upstream ${KMS_DEVELOPMENT_BRANCH} (experimental)?" n; then
+    if ! can_install_kms_from_source; then
+      if has_kms_installed; then kms_ready=1; fi
+      notes+=("Kept the installed Hermes-KMS packages; the requested development build was skipped.")
+      return 0
+    fi
+    from_main=1
+  elif keep_installed_kms_main; then
+    return 0
+  fi
+
   headers=$(kernel_headers_package)
   case "$distro" in
     arch) pkg_install base-devel dkms "$headers" ;;
@@ -731,30 +822,34 @@ EOF
     return 0
   fi
 
-  assets=$(release_assets "$KMS_REPO" "$KMS_RELEASE") ||
-    die "Cannot read Hermes-KMS ${KMS_RELEASE} release metadata."
-  url=$(kms_package_url "$assets" core)
-  if [ -n "$url" ]; then
-    file="${workdir}/$(url_basename "$url")"
-    download_checked_kms "$assets" "$url" "$file"
-    install_local_package "$file"
+  if [ "$from_main" = 1 ]; then
+    if ! install_kms_from_source "$KMS_DEVELOPMENT_BRANCH"; then
+      notes+=("The requested Hermes-KMS development build was not installed successfully.")
+      return 0
+    fi
   else
-    warn "No matching ${KMS_RELEASE} driver package for ${distro} ${distro_version}."
-    explain <<'EOF'
+    assets=$(release_assets "$KMS_REPO" "$KMS_RELEASE") ||
+      die "Cannot read Hermes-KMS ${KMS_RELEASE} release metadata."
+    url=$(kms_package_url "$assets" core)
+    if [ -n "$url" ]; then
+      file="${workdir}/$(url_basename "$url")"
+      download_checked_kms "$assets" "$url" "$file"
+      install_local_package "$file"
+    else
+      warn "No matching ${KMS_RELEASE} driver package for ${distro} ${distro_version}."
+      explain <<'EOF'
 You can build this exact stable release tag via DKMS instead. This avoids
 fetching unreviewed changes from the moving development branch.
 EOF
-    if ! ask "Build Hermes-KMS from its stable release tag?" n; then
-      notes+=("Hermes-KMS was not installed; check the driver's release packages for your distribution.")
-      return 0
+      if ! ask "Build Hermes-KMS from its stable release tag?" n; then
+        notes+=("Hermes-KMS was not installed; check the driver's release packages for your distribution.")
+        return 0
+      fi
+      if ! install_kms_from_source "$KMS_RELEASE"; then
+        notes+=("The requested Hermes-KMS release source build was not installed successfully.")
+        return 0
+      fi
     fi
-    pkg_install git
-    src="${workdir}/Hermes-KMS"
-    run git clone --depth 1 --branch "$KMS_RELEASE" "https://github.com/${KMS_REPO}.git" "$src"
-    # Install only core module/udev files; brokers stay explicitly optional.
-    as_root make -C "$src" dkms-install
-    kms_source_dir="$src"
-    broker_from_source=1
   fi
 
   if ! verify_kms_installed; then
@@ -1646,6 +1741,7 @@ update_hermes() {
 # downgrade a newer driver just because Hermes itself was updated.
 update_kms() {
   step "Update existing Hermes-KMS"
+  keep_installed_kms_main && return 0
   local current core_version relation headers assets url broker_url
   local core_file broker_file broker_version native_version src
   current=$(kms_installed_version || true)

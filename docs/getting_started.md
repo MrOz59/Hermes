@@ -278,12 +278,12 @@ something on it is missing. What can be left is outside Hermes:
 2. **Input devices without a session.** Before login the seat belongs to the
    greeter, so the per-session grant to `/dev/uinput` does not reach Hermes:
    `sudo usermod -aG input $USER`, then reboot.
-3. **The virtual display without a session.** Hermes-KMS is the only virtual
-   display this has been run with, so set `virtual_display_backend =
-   hermes_kms`. `sudo /usr/lib/hermes-kms/hermes-kms-setup configure --user
-   auto` gives your user its device regardless of who is logged in; the helper
-   comes with the driver's optional broker (`hermes-kms-seatd-git`, or
-   `sudo make INSTALL_BROKER=1 dkms-install` from a clone).
+3. **The virtual display without a session.** Set `virtual_display_backend =
+   hermes_kms`. The account running Hermes needs read-only access to the
+   host render node before logind grants access to the active seat. The
+   installer's opt-in pre-login step grants that access through a dedicated
+   system group. Reboot so the user manager receives the new supplementary
+   group. The optional private-seat broker is for separate session cards.
 
 `hermes --prelogin disable` goes back to starting Hermes with the graphical
 session, and turns lingering off again if `enable` was what turned it on. A

@@ -11,6 +11,14 @@ run `scripts/bump-version.sh <major|minor|patch>` — it moves everything under
 
 ## [Unreleased]
 
+### Added
+
+- Offer an opt-in Hermes-KMS build from upstream `main` while keeping the published driver release as the installer default.
+
+### Fixed
+
+- Configure read-only Hermes-KMS host access for opt-in pre-login streaming, report known Secure Boot signing blockers, and refresh stale Fedora boot images after Hermes-KMS setup.
+
 ## [0.8.0] - 2026-12-01
 
 ### Security
@@ -158,6 +166,13 @@ Every earlier release is affected, and so is every nightly built before it.
   gamepad, so a game reading that gamepad as well got every press twice; with
   this on, games see Steam Input's controller alone. A game run without Steam
   Input then has no controller.
+- An app that runs in an isolated session on a Hermes-KMS card (Gamescope,
+  or an isolated KWin desktop) gets an SDR monitor when the client asks for
+  SDR. The session card advertised HDR whenever Hermes-KMS was loaded with
+  `hdr_enable`, so Gamescope with Steam turned HDR on even with the client's
+  HDR off. Hermes now connects that output with Hermes-KMS's SDR-only flag
+  (uapi 15); with an older Hermes-KMS it connects the output as before and
+  logs that it could not.
 - Per-app "Force this Virtual Display setting" (`force-virtual-display`).
   Hestia's "Use Virtual Display" now does what it says: its on or off wins
   over the app's "Create a Virtual Display" (formerly "Always create"), which

@@ -197,6 +197,9 @@ namespace config {
     false,  // hermes_kms_isolated_sessions
     "auto"s,  // gamescope_backend
     "plasma"s,  // hermes_kms_session_compositor
+    false,  // hermes_kms_detached_drm
+    "/usr/lib/hermes-kms/libhermes-kms-gpu-pair.so"s,  // hermes_kms_detached_drm_preload
+    "/usr/lib/hermes-kms/hermes-kms-kwin"s,  // hermes_kms_detached_drm_launcher
     "gamescope"s,  // isolation_method
 
     {
@@ -919,6 +922,9 @@ namespace config {
     // labwc are the profiles Hermes ships as opt-in fallbacks, and any other
     // name is a profile the administrator dropped in themselves.
     string_f(vars, "hermes_kms_session_compositor", video.hermes_kms_session_compositor);
+    bool_f(vars, "hermes_kms_detached_drm", video.hermes_kms_detached_drm);
+    string_f(vars, "hermes_kms_detached_drm_preload", video.hermes_kms_detached_drm_preload);
+    string_f(vars, "hermes_kms_detached_drm_launcher", video.hermes_kms_detached_drm_launcher);
     string_restricted_f(vars, "isolation_method", video.isolation_method, {"gamescope"sv, "kwin_virtual"sv});
 
     generic_f(vars, "dd_configuration_option", video.dd.configuration_option, dd::config_option_from_view);

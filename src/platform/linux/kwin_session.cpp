@@ -45,6 +45,13 @@ namespace platf::kwin {
       bool removed {};
     };
 
+    impl_t(bool capture, bool input):
+        capture_requested {capture},
+        input_requested {input} {
+    }
+
+    const bool capture_requested;
+    const bool input_requested;
     mutable std::mutex mutex;
     wl_display *display {};
     wl_registry *registry {};
@@ -210,10 +217,11 @@ namespace platf::kwin {
         };
         wl_output_add_listener(monitor->proxy, &listener, monitor.get());
         self.monitors.emplace_back(std::move(monitor));
-      } else if (std::strcmp(interface, "org_kde_kwin_fake_input") == 0 && version >= 5 && !self.input) {
+      } else if (self.input_requested && std::strcmp(interface, "org_kde_kwin_fake_input") == 0 && version >= 5 && !self.input) {
+        // Binding fake input adds an input device in KWin even before authentication.
         self.input_global = name;
         self.input = static_cast<org_kde_kwin_fake_input *>(wl_registry_bind(registry, name, &org_kde_kwin_fake_input_interface, std::min(version, 6u)));
-      } else if (std::strcmp(interface, "zkde_screencast_unstable_v1") == 0 && version >= 6 && !self.capture) {
+      } else if (self.capture_requested && std::strcmp(interface, "zkde_screencast_unstable_v1") == 0 && version >= 6 && !self.capture) {
         self.capture_global = name;
         // Object serials avoid reconnecting to a recycled PipeWire node ID.
         self.capture = static_cast<zkde_screencast_unstable_v1 *>(wl_registry_bind(registry, name, &zkde_screencast_unstable_v1_interface, 6));
@@ -243,7 +251,7 @@ namespace platf::kwin {
 
   std::unique_ptr<connection_t> connection_t::open(const endpoint_t &endpoint, bool capture, bool input, std::string &error) {
     error.clear();
-    auto state = std::make_unique<impl_t>();
+    auto state = std::make_unique<impl_t>(capture, input);
     // Keep the helper alive until KWin has resolved the peer executable and
     // authorized the registry. The accepted socket retains its peer identity
     // when handed to this capability-bearing process through SCM_RIGHTS.

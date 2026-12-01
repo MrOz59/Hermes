@@ -636,4 +636,148 @@ fi
 [ ! -e "$workdir/nightly-after-api-failure" ]
 [ ! -e "$workdir/asked-after-api-failure" ]
 
+# Pre-login setup is optional and stages only a read-only host render rule.
+(
+  DRY_RUN=1
+  ASSUME_YES=1
+  kms_ready=1
+  as_root() { touch "$workdir/unexpected-prelogin-command"; }
+  setup_prelogin >/dev/null
+  [ "$did_prelogin" = 0 ]
+  [ ! -e "$workdir/99-hermes-kms-prelogin-access.rules" ]
+
+  configure_prelogin_render_access >/dev/null
+  rule="$workdir/99-hermes-kms-prelogin-access.rules"
+  [ "$(grep -c '^ACTION' "$rule")" -eq 2 ]
+  [ "$(grep -c 'ATTRS{hermes_kms_access_uid}=="", GROUP:="hermes-kms-prelogin", MODE:="0640"$' "$rule")" -eq 2 ]
+  grep -Fq 'ATTRS{hermes_kms_role}=="host"' "$rule"
+  grep -Fq 'DEVPATH=="*/platform/hermes-kms/drm/renderD*", ATTRS{hermes_kms_role}=="general"' "$rule"
+)
+[ ! -e "$workdir/unexpected-prelogin-command" ]
+
+# The pre-login CLI returns 1 when a valid enable is pending a reboot. Keep
+# going only when systemd confirms that the boot unit and lingering are set.
+for scenario in ready pending failed signing-blocked; do
+  (
+    kms_ready=1
+    did_prelogin=0
+    need_reboot=0
+    notes=()
+    XDG_CONFIG_HOME="$workdir/prelogin-$scenario"
+    actions="$workdir/prelogin-actions-$scenario"
+    ask() { return 0; }
+    kms_secure_boot_problem() {
+      [ "$scenario" = signing-blocked ] || return 1
+      printf '%s\n' 'The installed driver is unsigned.'
+    }
+    configure_prelogin_render_access() { printf '%s\n' access >> "$actions"; }
+    refresh_kms_boot_image() { printf '%s\n' initramfs >> "$actions"; }
+    hermes() {
+      case "$1" in
+        --help) printf '%s\n' '--prelogin' ;;
+        --prelogin)
+          printf '%s\n' enable >> "$actions"
+          [ "$scenario" = ready ]
+          ;;
+      esac
+    }
+    systemctl() {
+      case "$*" in
+        '--user is-enabled --quiet hermes.service') [ "$scenario" = pending ] ;;
+        '--user cat hermes.service') printf '%s\n' 'WantedBy=default.target' ;;
+        *) return 1 ;;
+      esac
+    }
+    loginctl() { printf '%s\n' yes; }
+    as_root() { printf '%s\n' input >> "$actions"; }
+    setup_prelogin > /dev/null 2>&1
+    if [ "$scenario" = signing-blocked ]; then
+      [ ! -e "$actions" ]
+      [ "$did_prelogin" = 0 ]
+      [ "${#notes[@]}" -eq 1 ]
+      exit 0
+    fi
+    [ "$(head -n2 "$actions")" = $'access\ninitramfs' ]
+    [ "$(tail -n1 "$actions")" = enable ]
+    [ "$(config_value virtual_display_backend)" = hermes_kms ]
+    if [ "$scenario" = failed ]; then
+      [ "$did_prelogin" = 0 ]
+      [ "${#notes[@]}" -eq 1 ]
+    else
+      [ "$did_prelogin" = 1 ]
+      [ "$need_reboot" = 1 ]
+    fi
+  )
+done
+
+(
+  mokutil() { printf '%s\n' 'SecureBoot enabled'; }
+  modinfo() {
+    case "$2" in
+      filename) printf '%s\n' /test/hermes_kms.ko ;;
+      signer) return 0 ;;
+    esac
+  }
+  signing_problem=$(kms_secure_boot_problem)
+  grep -Fq 'installed Hermes-KMS module is unsigned' <<<"$signing_problem"
+  DRY_RUN=1
+  ! kms_secure_boot_problem
+)
+
+# Use temp files as stand-ins for the boot images. The working image must
+# survive a failed build or a replacement without the expected options.
+for scenario in matching no-driver refreshed wrong-options missing-driver failed-build; do
+  (
+    boot="$workdir/boot-$scenario"
+    mkdir -p "$boot"
+    image="$boot/initramfs-test.img"
+    options="$boot/hermes-kms.conf"
+    printf '%s\n' 'options hermes_kms session_devices=4' >"$options"
+    printf '%s\n' 'old options' >"$image"
+    if [ "$scenario" = matching ]; then
+      cp -- "$options" "$image"
+    fi
+    sudo() {
+      case "$1 $2 $3" in
+        'mktemp -d --') shift; command mktemp "$@" ;;
+        "lsinitrd -f $options") cat -- "$4" ;;
+        "lsinitrd $image ")
+          if [ "$scenario" != no-driver ]; then
+            printf '%s\n' 'usr/lib/modules/test/extra/hermes_kms.ko.xz'
+          fi
+          ;;
+        lsinitrd*)
+          if [ "$scenario" != missing-driver ]; then
+            printf '%s\n' 'usr/lib/modules/test/extra/hermes_kms.ko.xz'
+          fi
+          ;;
+        *) return 1 ;;
+      esac
+    }
+    as_root() {
+      case "$1" in
+        dracut)
+          touch "$boot/built"
+          case "$scenario" in
+            failed-build) return 1 ;;
+            wrong-options) printf '%s\n' 'wrong options' >"$3" ;;
+            *) cp -- "$options" "$3" ;;
+          esac
+          ;;
+        chown | chcon) return 0 ;;
+        chmod | mv | rm) command "$@" ;;
+        *) return 1 ;;
+      esac
+    }
+    result=0
+    refresh_fedora_kms_image test "$image" "$options" >/dev/null 2>&1 || result=$?
+    case "$scenario" in
+      matching | no-driver) [ "$result" = 0 ] && [ ! -e "$boot/built" ] ;;
+      refreshed) [ "$result" = 0 ] && [ -e "$boot/built" ] && cmp -s -- "$options" "$image" ;;
+      *) [ "$result" = 1 ] && [ -e "$boot/built" ] && grep -Fxq 'old options' "$image" ;;
+    esac
+    ! compgen -G "$boot/.hermes-kms-initramfs.*" >/dev/null
+  )
+done
+
 echo "Installer offline helper tests passed."

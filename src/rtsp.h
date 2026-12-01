@@ -81,6 +81,8 @@ namespace rtsp_stream {
     std::string isolated_seat_id;
     std::string drm_device_path;
     std::string wayland_display;
+    /// Private Wayland endpoint for KWin input, including a DRM-captured desktop.
+    std::string kwin_input_socket;
     std::string kwin_wayland_socket;
     std::string kwin_pipewire_socket;
     uint32_t scale_factor;

@@ -30,6 +30,7 @@
 #include <utility>
 #include <vector>
 
+  #include <drm_fourcc.h>
   #include <fcntl.h>
   #include <poll.h>
   #include <signal.h>
@@ -241,11 +242,11 @@ namespace proc {
       std::string assets_dir;
       std::optional<platf::session_broker::account_t> account;
       std::string unit;
-      // A detached desktop runs as the user's own transient systemd unit, and
-      // Hermes reaches it only through these two explicit sockets.
+      // A detached desktop runs as the user's own transient systemd unit.
       bool user_unit {false};
       std::string kwin_wayland_socket;
       std::string kwin_pipewire_socket;
+      std::optional<bool> detached_drm_hdr;  ///< Set for a DRM desktop with a fixed EDID for this generation.
       std::string audio_sink;
       std::string mic_source;  ///< Empty where the client's microphone is not streamed.
       std::unique_ptr<platf::session_audio::server_t> audio_server;  ///< Where the session has its own.
@@ -1273,10 +1274,76 @@ namespace proc {
       return {};
     }
 
-    void stop_user_unit(const std::string &unit) {
-      if (const auto systemctl = find_program("systemctl"); !systemctl.empty()) {
-        run_program({systemctl, "--user", "stop", unit}, 30s);
+    bool stop_user_unit(const std::string &unit) {
+      const auto systemctl = find_program("systemctl");
+      // A collected scope can disappear before we get to stop it. systemctl
+      // reports that as LSB status 4. A bus error does not establish cleanup.
+      return !systemctl.empty() &&
+             (run_program({systemctl, "--user", "--quiet", "stop", unit}, 30s) == 0 ||
+              run_program({systemctl, "--user", "--quiet", "is-active", unit}, 5s) == 4);
+    }
+
+    bool stop_detached_unit(isolated_runtime_t &runtime) {
+      // Mode changes finish before this generation's compositor is stopped.
+      std::lock_guard<std::mutex> lock(runtime.process_mutex);
+      const bool stopped = runtime.unit.empty() || stop_user_unit(runtime.unit);
+      if (runtime.process.valid()) {
+        std::error_code wait_ec;
+        if (runtime.process.running(wait_ec)) {
+          runtime.process.terminate(wait_ec);
+        }
+        runtime.process.wait(wait_ec);
+        runtime.process = boost::process::v1::child {};
       }
+      return stopped;
+    }
+
+    void clear_isolated_devices(isolated_runtime_t &runtime) {
+      runtime.device_mirror.reset();
+      runtime.namespace_pid = 0;
+      if (!runtime.isolated_seat_flag.empty()) {
+        std::error_code flag_ec;
+        std::filesystem::remove(runtime.isolated_seat_flag, flag_ec);
+        runtime.isolated_seat_flag.clear();
+      }
+    }
+
+    void set_detached_stream_endpoints(const isolated_runtime_t &runtime, rtsp_stream::launch_session_t &launch) {
+      launch.kwin_input_socket = runtime.kwin_wayland_socket;
+      launch.wayland_display = runtime.kwin_wayland_socket;
+      launch.kwin_wayland_socket = runtime.detached_drm_hdr.has_value() ? "" : runtime.kwin_wayland_socket;
+      launch.kwin_pipewire_socket = runtime.detached_drm_hdr.has_value() ? "" : runtime.kwin_pipewire_socket;
+    }
+
+    bool detached_scanout_ready(int capture_fd, int width, int height, bool hdr) {
+      int actual_width, actual_height;
+      if (!VDISPLAY::hermesKmsCaptureSize(capture_fd, actual_width, actual_height) ||
+          actual_width != width || actual_height != height) {
+        return false;
+      }
+      if (!hdr) {
+        return true;
+      }
+      VDISPLAY::hermes_kms::color_t color;
+      uint32_t fourcc;
+      return VDISPLAY::hermesKmsCaptureColor(capture_fd, color, fourcc) && color.pq() &&
+             (fourcc == DRM_FORMAT_XRGB2101010 || fourcc == DRM_FORMAT_ARGB2101010 ||
+              fourcc == DRM_FORMAT_XBGR2101010 || fourcc == DRM_FORMAT_ABGR2101010);
+    }
+
+    bool wait_for_detached_scanout(int capture_fd, int width, int height, bool hdr, const std::atomic<bool> &cancelled) {
+      const auto deadline = std::chrono::steady_clock::now() + 3s;
+      while (!cancelled.load(std::memory_order_relaxed)) {
+        if (detached_scanout_ready(capture_fd, width, height, hdr)) {
+          return true;
+        }
+        const auto now = std::chrono::steady_clock::now();
+        if (now >= deadline) {
+          break;
+        }
+        std::this_thread::sleep_until(std::min(deadline, now + 50ms));
+      }
+      return false;
     }
 
     // Isolated launches probe encoders while another may be doing the same;
@@ -1520,22 +1587,7 @@ exec "$@"
       BOOST_LOG(info) << "[IsolatedSession] Stopping " << runtime->runtime_id
                       << " for client " << runtime->client_name;
       if (runtime->user_unit) {
-        // Mode changes finish before this generation's compositor is stopped.
-        std::lock_guard<std::mutex> lock(runtime->process_mutex);
-        // Stopping the unit takes everything the desktop started with it.
-        if (!runtime->unit.empty()) {
-          stop_user_unit(runtime->unit);
-          runtime->unit.clear();
-        }
-        // The unit's first process is this one's child: reap it.
-        if (runtime->process.valid()) {
-          std::error_code wait_ec;
-          if (runtime->process.running(wait_ec)) {
-            runtime->process.terminate(wait_ec);
-          }
-          runtime->process.wait(wait_ec);
-          runtime->process = boost::process::v1::child {};
-        }
+        stop_detached_unit(*runtime);
       } else if (!runtime->unit.empty()) {
         // Stopping the unit takes the whole session with it: systemd kills the
         // cgroup, so a game that outlived its compositor goes too, which a
@@ -1599,13 +1651,7 @@ exec "$@"
         platf::forget_private_kwin_input(runtime->kwin_wayland_socket);
       }
 #endif
-      runtime->device_mirror.reset();
-      runtime->namespace_pid = 0;
-      if (!runtime->isolated_seat_flag.empty()) {
-        std::error_code flag_ec;
-        std::filesystem::remove(runtime->isolated_seat_flag, flag_ec);
-        runtime->isolated_seat_flag.clear();
-      }
+      clear_isolated_devices(*runtime);
       for (const int display : runtime->held_x_displays) {
         ::unlink(x_lock_path(display).c_str());
       }
@@ -2158,10 +2204,8 @@ exec "$@"
     // A detached desktop is stock KWin on a virtual output of its own, run as
     // this same user in a transient unit of the user's own systemd manager:
     // same uid, same home, same files, a private D-Bus and runtime directory.
-    // It has no DRM device, so it can neither wake nor rearrange a physical
-    // monitor, and no libinput, so the keyboard and mouse at the machine never
-    // reach it. Hermes captures it and drives its input over two explicit
-    // sockets, and never falls back to the host desktop.
+    // The DRM route opens only its assigned virtual card. Both routes use
+    // a private KWin input socket and capture the private desktop.
     if (runtime->profile == "desktop" && config::video.hermes_kms_session_compositor == "plasma") {
       if (!app.prep_cmds.empty()) {
         // They exist to rearrange the host's displays for a stream, which is
@@ -2234,17 +2278,11 @@ exec "$@"
       const int height = static_cast<int>(launch_session->height ? launch_session->height : 1080);
       runtime->user_unit = true;
       runtime->unit = detached_unit_name(runtime->runtime_id);
-      // The desktop's own PipeWire carries both its sound and KWin's
-      // screencast. It knows no hardware, so nothing played in the desktop
-      // can reach the host's outputs, whatever output an app asks for.
+      // Private PipeWire always carries audio. It also carries the screencast
+      // when the desktop uses KWin's virtual backend.
       runtime->kwin_pipewire_socket = runtime->audio_server->pipewire_remote();
-      // Runtime ids restart with Hermes, so an earlier instance may have left
-      // a unit of this name behind, and its status files with it.
+      // Runtime ids restart with Hermes. Retire any scope from an earlier instance.
       stop_user_unit(runtime->unit);
-      for (const auto *stale : {"ready", "failure", "status"}) {
-        std::error_code remove_ec;
-        std::filesystem::remove(std::filesystem::path {runtime->runtime_dir} / stale, remove_ec);
-      }
 
       // Hermes starts the desktop itself, in a mount namespace with a private
       // /dev where it can (isolate-devices, as for isolated Gamescope
@@ -2254,7 +2292,7 @@ exec "$@"
       // the namespace stays and the desktop keeps a cgroup of its own. It
       // reaches that manager over the host's bus; env then sets the desktop's
       // own environment for everything below it.
-      std::vector<std::string> command {
+      std::vector<std::string> user_scope {
         systemd_run,
         "--user",
         "--scope",
@@ -2266,15 +2304,16 @@ exec "$@"
       if (const auto owner = own_service_unit(); !owner.empty()) {
         // Stopping Hermes stops every desktop it started. PartOf= would also
         // restart one alongside Hermes, bringing up a desktop nobody asked for.
-        command.push_back("--property=StopPropagatedFrom=" + owner);
+        user_scope.push_back("--property=StopPropagatedFrom=" + owner);
       }
-      command.insert(command.end(), {"--", "env"});
+      user_scope.push_back("--");
+      std::vector<std::string> session_command {"env"};
       // The user manager carries the host desktop's session variables once
       // Plasma has imported them; none of them may leak into this one. Nor
       // may what Hermes sets on itself: AMD_DEBUG for its own encoder, and
       // the tray's QT_QPA_PLATFORM=minimal when it found no display.
-      for (const auto *name : {"DISPLAY", "WAYLAND_DISPLAY", "WAYLAND_SOCKET", "XAUTHORITY", "DBUS_SESSION_BUS_ADDRESS", "SESSION_MANAGER", "XDG_SESSION_ID", "XDG_SEAT", "XDG_VTNR", "XDG_SESSION_DESKTOP", "XDG_CURRENT_DESKTOP", "DESKTOP_SESSION", "KDE_FULL_SESSION", "KDE_SESSION_UID", "KDE_SESSION_VERSION", "KDE_APPLICATIONS_AS_SCOPE", "AMD_DEBUG", "QT_QPA_PLATFORM"}) {
-        command.push_back("--unset="s + name);
+      for (const auto *name : {"DISPLAY", "WAYLAND_DISPLAY", "WAYLAND_SOCKET", "XAUTHORITY", "DBUS_SESSION_BUS_ADDRESS", "SESSION_MANAGER", "XDG_SESSION_ID", "XDG_SEAT", "XDG_VTNR", "XDG_SESSION_DESKTOP", "XDG_CURRENT_DESKTOP", "DESKTOP_SESSION", "KDE_FULL_SESSION", "KDE_SESSION_UID", "KDE_SESSION_VERSION", "KDE_APPLICATIONS_AS_SCOPE", "AMD_DEBUG", "QT_QPA_PLATFORM", "HERMES_DETACHED_STAGE", "HERMES_DETACHED_DRM_COLOR"}) {
+        session_command.push_back("--unset="s + name);
       }
       // Programs in this desktop belong to no login session, so polkit refuses
       // what it grants only to one: blocking sleep and shutdown
@@ -2289,135 +2328,265 @@ exec "$@"
         // The desktop's command line is split on whitespace; a PATH holding
         // any would stop the desktop from starting at all.
         if (inherited.find_first_of(" \t\n\"'\\") == std::string::npos) {
-          command.push_back("PATH=" + compat + ':' + inherited);
+          session_command.push_back("PATH=" + compat + ':' + inherited);
         }
       }
-      command.insert(command.end(), {
-                                      "XDG_RUNTIME_DIR=" + runtime->runtime_dir,
-                                      "XDG_SESSION_TYPE=wayland",
-                                      "PULSE_SERVER=" + runtime->audio_server->pulse_server(),
-                                      "PIPEWIRE_REMOTE=" + runtime->kwin_pipewire_socket,
-                                      dbus_run_session,
-                                      "--",
-                                      session_tool,
-                                      "--bootstrap",
-                                      std::to_string(width),
-                                      std::to_string(height),
-                                      self.string(),
-                                      std::to_string(launch_session->fps ? launch_session->fps : 60000),
-                                    });
-      // run_command takes one command line; refuse what would not survive it.
-      std::string command_line;
-      for (const auto &argument : command) {
-        if (argument.empty() || argument.find_first_of(" \t\n\"'\\") != std::string::npos) {
-          return plasma_failed("cannot start: an argument contains whitespace or quotes (" + argument + ")");
-        }
-        command_line += (command_line.empty() ? "" : " ") + argument;
-      }
-
-      const auto devices = platf::session_devices::available() ?
-                             platf::session_devices::options_t {true, true} :
-                             platf::session_devices::options_t {};
-      std::unique_ptr<platf::session_devices::plan_t> plan;
-      if (devices.devices) {
-        const auto staging = std::filesystem::path {runtime->runtime_dir} / "dev";
-        std::error_code staging_ec;
-        std::filesystem::create_directories(staging, staging_ec);
-        plan = platf::session_devices::plan_t::isolate(staging.string(), devices);
-      } else {
-        BOOST_LOG(warning) << "[IsolatedSession] Hermes lacks CAP_SYS_ADMIN and CAP_MKNOD; detached desktop "
-                           << runtime->runtime_id << " sees the host's devices.";
-      }
-
-      BOOST_LOG(info) << "[IsolatedSession] Starting detached desktop " << runtime->runtime_id
-                      << " (" << width << 'x' << height << ") in user unit " << runtime->unit;
-      {
-        std::lock_guard<std::mutex> lock(runtime->process_mutex);
-        std::error_code launch_ec;
-        boost::filesystem::path working_dir {runtime->runtime_dir};
-        runtime->process = platf::session_devices::run_command(
-          plan.get(),
-          command_line,
-          working_dir,
-          boost::this_process::environment(),
-          nullptr,
-          launch_ec,
-          nullptr
-        );
-        if (launch_ec) {
-          return plasma_failed("could not be started: " + launch_ec.message());
-        }
-        if (plan) {
-          runtime->namespace_pid = runtime->process.id();
-          BOOST_LOG(info) << "[IsolatedSession] Detached desktop " << runtime->runtime_id
-                          << " has a private /dev: host input and sound devices hidden.";
-        }
-      }
-      if (runtime->namespace_pid) {
-        // The client's gamepads carry this tag. udev keeps devices so tagged
-        // off every seat and closed to the user's processes (60-hermes.rules);
-        // Hermes gives the desktop its own copies of their nodes instead.
-        // Without it, gamepads are refused rather than shown to the host.
-        const auto tag = "hermes-detached-" + runtime->runtime_id;
-        // For 60-hermes.rules, as for isolated Gamescope sessions: the
-        // desktop's mount namespace and Hermes' pid, so that the Steam Input
-        // pads a Steam in this desktop makes are kept off the host too.
-        runtime->isolated_seat_flag = (std::filesystem::path {host_runtime_dir()} / "hermes" / "isolated" / tag).string();
-        std::error_code flag_ec;
-        std::filesystem::create_directories(std::filesystem::path {runtime->isolated_seat_flag}.parent_path(), flag_ec);
-        std::ofstream {runtime->isolated_seat_flag}
-          << std::filesystem::read_symlink("/proc/" + std::to_string(runtime->namespace_pid) + "/ns/mnt", flag_ec).string()
-          << ' ' << ::getpid() << '\n';
-        runtime->device_mirror = platf::session_devices::mirror(runtime->namespace_pid, tag, config::input.isolated_hide_hid_gamepads);
-        if (runtime->device_mirror) {
-          runtime->seat_id = tag;
-        } else {
-          BOOST_LOG(warning) << "[IsolatedSession] Detached desktop " << runtime->runtime_id
-                             << " gets no gamepads: its private /dev cannot be given devices.";
-        }
-      }
-
-      const auto root = std::filesystem::path {runtime->runtime_dir};
-      const auto deadline = std::chrono::steady_clock::now() + 60s;
-      auto next_unit_check = std::chrono::steady_clock::now() + 1s;
+      session_command.insert(session_command.end(), {
+        "XDG_RUNTIME_DIR=" + runtime->runtime_dir,
+        "XDG_SESSION_TYPE=wayland",
+        "PULSE_SERVER=" + runtime->audio_server->pulse_server(),
+        "PIPEWIRE_REMOTE=" + runtime->kwin_pipewire_socket,
+        dbus_run_session,
+        "--",
+        session_tool,
+      });
+      const bool private_devices = platf::session_devices::available();
       const auto systemctl = find_program("systemctl");
-      for (;;) {
+      const auto root = std::filesystem::path {runtime->runtime_dir};
+
+      const auto start_desktop = [&](const std::string &render = {}, const std::string &preload = {}, const std::string &launcher = {}) -> std::string {
+        const bool drm = !render.empty();
         if (launch_was_cancelled()) {
-          return 503;
+          return "launch was cancelled";
         }
-        std::error_code ec;
-        if (std::filesystem::exists(root / "failure", ec)) {
-          return plasma_failed(
-            "failed to start (" + read_small_file(root / "failure") + "; journalctl --user -u " +
-            runtime->unit + ")"
-          );
-        }
-        if (detached_desktop_alive(*runtime)) {
-          break;
-        }
-        const auto now = std::chrono::steady_clock::now();
-        if (now >= next_unit_check) {
-          next_unit_check = now + 1s;
-          if (!systemctl.empty() &&
-              run_program({systemctl, "--user", "--quiet", "is-active", runtime->unit}, 5s) != 0) {
-            return plasma_failed(
-              "exited while starting (last stage: " + read_small_file(root / "status") +
-              "; journalctl --user -u " + runtime->unit + ")"
-            );
+        for (const auto *stale : {"ready", "failure", "status"}) {
+          std::error_code remove_ec;
+          std::filesystem::remove(root / stale, remove_ec);
+          if (remove_ec) {
+            return "could not clear the previous desktop's startup status: " + remove_ec.message();
           }
         }
-        if (now >= deadline) {
-          return plasma_failed(
-            "was not ready within 60 seconds (last stage: " + read_small_file(root / "status") +
-            "; journalctl --user -u " + runtime->unit + ")"
-          );
-        }
-        std::this_thread::sleep_for(100ms);
-      }
 
-      runtime->kwin_wayland_socket = detached_wayland_socket(runtime->runtime_dir);
-      BOOST_LOG(info) << "[IsolatedSession] Detached desktop " << runtime->runtime_id
-                      << " is up on " << runtime->kwin_wayland_socket;
+        auto command = user_scope;
+        if (drm) {
+          // A scope keeps the child's inherited output streams. Connect KWin
+          // to the journal explicitly so a failed test run can be diagnosed.
+          if (const auto journal = find_program("systemd-cat"); !journal.empty()) {
+            command.insert(command.end(), {journal, "--identifier=hermes-detached-kms", "--"});
+          }
+        }
+        command.insert(command.end(), session_command.begin(), session_command.end());
+        command.insert(command.end(), {
+          drm ? "--bootstrap-kms" : "--bootstrap",
+          std::to_string(width),
+          std::to_string(height),
+          self.string(),
+          std::to_string(launch_session->fps ? launch_session->fps : 60000),
+        });
+        if (drm) {
+          command.insert(command.end(), {
+            render,
+            platf::session_devices::detached_kms_card_path,
+            preload,
+            launcher,
+            launch_session->enable_hdr ? "hdr" : "sdr",
+          });
+        }
+        // run_command takes one command line; refuse what would not survive it.
+        std::string command_line;
+        for (const auto &argument : command) {
+          if (argument.empty() || argument.find_first_of(" \t\n\"'\\") != std::string::npos) {
+            return "cannot start: an argument contains whitespace or quotes (" + argument + ")";
+          }
+          command_line += (command_line.empty() ? "" : " ") + argument;
+        }
+
+        auto devices = platf::session_devices::options_t {private_devices, private_devices};
+        if (drm) {
+          devices.hermes_kms_card = runtime->drm_device_path;
+        }
+        std::unique_ptr<platf::session_devices::plan_t> plan;
+        if (devices.devices) {
+          const auto staging = std::filesystem::path {runtime->runtime_dir} / "dev";
+          std::error_code staging_ec;
+          std::filesystem::create_directories(staging, staging_ec);
+          plan = platf::session_devices::plan_t::isolate(staging.string(), devices);
+        } else {
+          BOOST_LOG(warning) << "[IsolatedSession] Hermes lacks CAP_SYS_ADMIN and CAP_MKNOD; detached desktop "
+                             << runtime->runtime_id << " sees the host's devices.";
+        }
+
+        if (drm && !plan) {
+          return "could not prepare a private /dev for the assigned Hermes-KMS card";
+        }
+
+        BOOST_LOG(info) << "[IsolatedSession] Starting detached desktop " << runtime->runtime_id
+                        << " (" << width << 'x' << height << ") in user unit " << runtime->unit
+                        << " using " << (drm ? runtime->display_name : "KWin virtual output");
+        {
+          std::lock_guard<std::mutex> lock(runtime->process_mutex);
+          std::error_code launch_ec;
+          boost::filesystem::path working_dir {runtime->runtime_dir};
+          runtime->process = platf::session_devices::run_command(
+            plan.get(),
+            command_line,
+            working_dir,
+            boost::this_process::environment(),
+            nullptr,
+            launch_ec,
+            nullptr
+          );
+          if (launch_ec) {
+            return "could not be started: " + launch_ec.message();
+          }
+          if (plan) {
+            runtime->namespace_pid = runtime->process.id();
+            BOOST_LOG(info) << "[IsolatedSession] Detached desktop " << runtime->runtime_id
+                            << " has a private /dev: host input and sound devices hidden.";
+          }
+        }
+        if (runtime->namespace_pid) {
+          // The client's gamepads carry this tag. udev keeps devices so tagged
+          // off every seat and closed to the user's processes (60-hermes.rules);
+          // Hermes gives the desktop its own copies of their nodes instead.
+          // Without it, gamepads are refused rather than shown to the host.
+          const auto tag = "hermes-detached-" + runtime->runtime_id;
+          // For 60-hermes.rules, as for isolated Gamescope sessions: the
+          // desktop's mount namespace and Hermes' pid, so that the Steam Input
+          // pads a Steam in this desktop makes are kept off the host too.
+          runtime->isolated_seat_flag = (std::filesystem::path {host_runtime_dir()} / "hermes" / "isolated" / tag).string();
+          std::error_code flag_ec;
+          std::filesystem::create_directories(std::filesystem::path {runtime->isolated_seat_flag}.parent_path(), flag_ec);
+          std::ofstream {runtime->isolated_seat_flag}
+            << std::filesystem::read_symlink("/proc/" + std::to_string(runtime->namespace_pid) + "/ns/mnt", flag_ec).string()
+            << ' ' << ::getpid() << '\n';
+          runtime->device_mirror = platf::session_devices::mirror(runtime->namespace_pid, tag, config::input.isolated_hide_hid_gamepads);
+          if (runtime->device_mirror) {
+            runtime->seat_id = tag;
+          } else {
+            BOOST_LOG(warning) << "[IsolatedSession] Detached desktop " << runtime->runtime_id
+                               << " gets no gamepads: its private /dev cannot be given devices.";
+          }
+        }
+
+        const auto deadline = std::chrono::steady_clock::now() + 60s;
+        auto next_unit_check = std::chrono::steady_clock::now() + 1s;
+        for (;;) {
+          if (launch_was_cancelled()) {
+            return "launch was cancelled";
+          }
+          std::error_code ec;
+          if (std::filesystem::exists(root / "failure", ec)) {
+            return "failed to start (" + read_small_file(root / "failure") + "; journalctl --user -u " +
+                   runtime->unit + ")";
+          }
+          if (detached_desktop_alive(*runtime)) {
+            break;
+          }
+          const auto now = std::chrono::steady_clock::now();
+          if (now >= next_unit_check) {
+            next_unit_check = now + 1s;
+            if (!systemctl.empty() &&
+                run_program({systemctl, "--user", "--quiet", "is-active", runtime->unit}, 5s) != 0) {
+              return "exited while starting (last stage: " + read_small_file(root / "status") +
+                     "; journalctl --user -u " + runtime->unit + ")";
+            }
+          }
+          if (now >= deadline) {
+            return "was not ready within 60 seconds (last stage: " + read_small_file(root / "status") +
+                   "; journalctl --user -u " + runtime->unit + ")";
+          }
+          std::this_thread::sleep_for(100ms);
+        }
+
+        runtime->kwin_wayland_socket = detached_wayland_socket(runtime->runtime_dir);
+        if (runtime->kwin_wayland_socket.empty()) {
+          return "exited before its private Wayland socket could be assigned";
+        }
+        BOOST_LOG(info) << "[IsolatedSession] Detached desktop " << runtime->runtime_id
+                        << " is up on " << runtime->kwin_wayland_socket;
+        return {};
+      };
+
+      const auto start_drm_desktop = [&]() -> std::string {
+        if (!private_devices || systemctl.empty()) {
+          return "a private device namespace and a user scope are required";
+        }
+        // Both come with Hermes-KMS (the hermes-kms-compositor package).
+        const auto usable = [](const std::string &path, int mode) {
+          std::error_code file_ec;
+          return std::filesystem::path {path}.is_absolute() &&
+                 path.find_first_of(": \t\n\"'\\") == std::string::npos &&
+                 std::filesystem::is_regular_file(path, file_ec) && ::access(path.c_str(), mode) == 0;
+        };
+        const auto &preload = config::video.hermes_kms_detached_drm_preload;
+        if (!usable(preload, R_OK)) {
+          return "the Hermes-KMS GPU pairing library " + preload + " is unavailable (install hermes-kms-compositor)";
+        }
+        const auto &launcher = config::video.hermes_kms_detached_drm_launcher;
+        if (!usable(launcher, X_OK)) {
+          return "the Hermes-KMS KWin launcher " + launcher + " is unavailable (install hermes-kms-compositor)";
+        }
+        std::error_code ec;
+        const auto render = std::filesystem::canonical(real_render_node_path(), ec);
+        // Never give KWin the primary node of the host GPU as a display.
+        if (ec || render.parent_path() != "/dev/dri" || !render.filename().string().starts_with("renderD")) {
+          return "no usable real GPU render node was found";
+        }
+        if (prepare_session_virtual_display(launch_session, false, &app, std::nullopt, true) != 0 ||
+            launch_session->drm_device_path.empty()) {
+          return "no independent Hermes-KMS card could be assigned";
+        }
+        runtime->display_name = launch_session->display_name;
+        runtime->display_guid = launch_session->display_guid;
+        runtime->drm_device_path = launch_session->drm_device_path;
+
+        const int capture_fd = VDISPLAY::hermesKmsOpenCapture(runtime->display_name);
+        if (capture_fd < 0) {
+          return "the assigned card could not be opened for capture";
+        }
+        auto close_capture = util::fail_guard([capture_fd]() { ::close(capture_fd); });
+        const bool hdr = launch_session->enable_hdr;
+        if (hdr && !VDISPLAY::hermesKmsReportsFrameColor(capture_fd)) {
+          return "the driver does not report scanout colors (Hermes-KMS UAPI 14 is required for HDR)";
+        }
+        if (auto failure = start_desktop(render.string(), preload, launcher); !failure.empty()) {
+          return failure;
+        }
+
+        if (!wait_for_detached_scanout(capture_fd, width, height, hdr, *launch_cancelled)) {
+          return hdr ? "the card did not present 10-bit BT.2020/PQ at the requested size" :
+                       "the card did not present an exportable frame at the requested size";
+        }
+        runtime->detached_drm_hdr = hdr;
+        BOOST_LOG(info) << "[IsolatedSession] Detached Hermes-KMS scanout on " << runtime->display_name
+                        << " verified at " << width << 'x' << height << (hdr ? " in 10-bit BT.2020/PQ." : " in SDR.");
+        return {};
+      };
+
+      if (config::video.hermes_kms_detached_drm) {
+        if (const auto failure = start_drm_desktop(); !failure.empty()) {
+          if (launch_was_cancelled()) {
+            return 503;
+          }
+          BOOST_LOG(warning) << "[IsolatedSession] Detached Hermes-KMS unavailable: " << failure
+                             << ". Trying the Detached SDR desktop.";
+          if (runtime->process.valid() && !stop_detached_unit(*runtime)) {
+            return plasma_failed("could not shut down the failed DRM desktop");
+          }
+          clear_isolated_devices(*runtime);
+          runtime->seat_id.clear();
+          if (!runtime->display_name.empty() && !VDISPLAY::removeVirtualDisplay(runtime->display_guid)) {
+            return plasma_failed("could not release the failed DRM desktop's display");
+          }
+          runtime->display_name.clear();
+          runtime->drm_device_path.clear();
+          runtime->display_guid = {};
+          launch_session->display_name.clear();
+          launch_session->drm_device_path.clear();
+          launch_session->display_guid = {};
+          launch_session->session_virtual_display_cleanup_pending = false;
+          launch_session->session_scoped_virtual_display = false;
+          if (launch_was_cancelled()) {
+            return 503;
+          }
+        }
+      }
+      if (!runtime->detached_drm_hdr.has_value()) {
+        if (const auto failure = start_desktop(); !failure.empty()) {
+          return plasma_failed(failure);
+        }
+      }
 
       // The app's command and detached commands run inside the desktop, as
       // if started from its menu. A command that does not start leaves the
@@ -2440,9 +2609,7 @@ exec "$@"
       launch_session->isolated_session_profile = runtime->profile;
       launch_session->isolated_runtime_id = runtime->runtime_id;
       launch_session->isolated_seat_id = runtime->seat_id;
-      launch_session->wayland_display = runtime->kwin_wayland_socket;
-      launch_session->kwin_wayland_socket = runtime->kwin_wayland_socket;
-      launch_session->kwin_pipewire_socket = runtime->kwin_pipewire_socket;
+      set_detached_stream_endpoints(*runtime, *launch_session);
       launch_session->virtual_display = true;
 
       {
@@ -3436,14 +3603,32 @@ exec "$@"
       if (runtime->stopping.load()) {
         return false;
       }
+      if (runtime->detached_drm_hdr.has_value() && *runtime->detached_drm_hdr != launch_session->enable_hdr) {
+        launch_session->launch_error_message = "Start a fresh Detached desktop to change HDR on its virtual monitor.";
+        return false;
+      }
       const auto helper = find_detached_session_tool();
       const int width = static_cast<int>(launch_session->width ? launch_session->width : 1920);
       const int height = static_cast<int>(launch_session->height ? launch_session->height : 1080);
       const int refresh = launch_session->fps ? launch_session->fps : 60000;
-      if (helper.empty() || run_program({helper, "--configure-output", runtime->runtime_dir, std::to_string(width), std::to_string(height), std::to_string(refresh)}, 8s) != 0) {
+      std::vector<std::string> command {helper, "--configure-output", runtime->runtime_dir, std::to_string(width), std::to_string(height), std::to_string(refresh)};
+      const bool hdr = runtime->detached_drm_hdr.value_or(false);
+      if (hdr) {
+        command.emplace_back("hdr");
+      }
+      if (helper.empty() || run_program(command, 10s) != 0) {
         launch_session->launch_error_message = "Could not apply the requested Detached display mode; see the Hermes log";
         BOOST_LOG(error) << "[IsolatedSession] " << launch_session->launch_error_message;
         return false;
+      }
+      if (runtime->detached_drm_hdr.has_value()) {
+        const int fd = VDISPLAY::hermesKmsOpenCapture(runtime->display_name);
+        auto close_capture = util::fail_guard([fd]() { if (fd >= 0) { ::close(fd); } });
+        if (fd < 0 || !wait_for_detached_scanout(fd, width, height, hdr, runtime->stopping)) {
+          launch_session->launch_error_message = "The Detached Hermes-KMS display did not present the requested mode.";
+          BOOST_LOG(error) << "[IsolatedSession] " << launch_session->launch_error_message;
+          return false;
+        }
       }
     }
     std::lock_guard<std::mutex> lock(isolated_runtimes_mutex);
@@ -3466,8 +3651,9 @@ exec "$@"
     launch_session->display_guid = runtime->display_guid;
     launch_session->drm_device_path = runtime->drm_device_path;
     launch_session->wayland_display = runtime->wayland_display;
-    launch_session->kwin_wayland_socket = runtime->kwin_wayland_socket;
-    launch_session->kwin_pipewire_socket = runtime->kwin_pipewire_socket;
+    if (runtime->user_unit) {
+      set_detached_stream_endpoints(*runtime, *launch_session);
+    }
     if (!runtime->app.allow_client_commands) {
       launch_session->client_do_cmds.clear();
       launch_session->client_undo_cmds.clear();

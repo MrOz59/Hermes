@@ -464,6 +464,7 @@ namespace stream {
     bool isolated_session {false};
     std::string isolated_runtime_id;
     std::string isolated_seat_id;
+    std::string kwin_input_socket;
     bool session_scoped_virtual_display {false};
     std::string display_name;
     uuid_util::uuid_t display_guid {};
@@ -2657,7 +2658,7 @@ namespace stream {
           session.mail,
           session.isolated_session ? session.isolated_seat_id : std::string {},
           session.isolated_session ? session.config.gcmap.value_or(0) : 0,
-          monitor.kwin_wayland_socket,
+          session.kwin_input_socket,
           session.device_uuid
         );
       } catch (const std::exception &error) {
@@ -2752,6 +2753,9 @@ namespace stream {
       session->isolated_runtime_owner_id = launch_session.isolated_runtime_owner_id;
       session->isolated_runtime_id = launch_session.isolated_runtime_id;
       session->isolated_seat_id = launch_session.isolated_seat_id;
+      session->kwin_input_socket = launch_session.kwin_input_socket.empty() ?
+                                     launch_session.kwin_wayland_socket :
+                                     launch_session.kwin_input_socket;
       session->session_scoped_virtual_display = launch_session.session_scoped_virtual_display;
       session->display_name = launch_session.display_name;
       session->display_guid = launch_session.display_guid;

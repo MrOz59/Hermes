@@ -44,6 +44,13 @@ namespace {
       });
     }
 
+    void apply_hdr() {
+      dm::enable_hdr([&](const std::vector<std::string> &args) {
+        require(args.size() == 1 || args.size() == 2, "Unexpected argument count");
+        return run(args.size() == 1 ? args.at(0) : args.at(0) + ' ' + args.at(1));
+      });
+    }
+
     void complete() {
       require(next == steps.size(), "Expected command was not executed");
     }
@@ -62,6 +69,24 @@ namespace {
   const auto low = output("1").dump();
   const auto both = output("1", true).dump();
   const auto high = output("2", true).dump();
+
+  TEST(DetachedMode, HdrAndWideColorGamutAreAppliedTogetherAndVerified) {
+    auto active = output("1");
+    active["outputs"][0]["hdr"] = true;
+    active["outputs"][0]["wcg"] = true;
+    script_t s {{{"-j", low}, {"output.1.hdr.enable output.1.wcg.enable", ""}, {"-j", active.dump()}}};
+    s.apply_hdr();
+    s.complete();
+  }
+
+  TEST(DetachedMode, SuccessfulHdrCommandWithoutReadbackIsRejected) {
+    script_t s {{{"-j", low}, {"output.1.hdr.enable output.1.wcg.enable", ""}, {"-j", low}}};
+    rejects([&] {
+      s.apply_hdr();
+    },
+            "did not enable HDR");
+    s.complete();
+  }
 
   TEST(DetachedMode, Mode60HzRequiresNoMutation) {
     script_t s {{{"-j", low}}};

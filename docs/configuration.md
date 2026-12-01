@@ -1722,6 +1722,36 @@ up to 0.3.2 marked two and the larger won.
   </tbody>
 </table>
 
+### hermes_kms_detached_drm
+
+Try the experimental KWin DRM backend for each new Detached Plasma desktop.
+This requires `virtual_display_backend = hermes_kms`,
+`hermes_kms_isolated_sessions = enabled`, and
+`hermes_kms_session_compositor = plasma`. Start the same Detached app tile.
+
+The desktop draws on the host GPU and presents to its own Hermes-KMS card.
+Hermes captures that card and keeps input on the private KWin socket. For HDR,
+the card must expose HDR and a driver that reports the color of each captured
+frame (Hermes-KMS UAPI 14). If DRM startup or scanout verification fails,
+Hermes cleans up the attempt and starts a Detached SDR desktop.
+
+The default is `disabled`. Use `hermes_kms_detached_drm = enabled` to try it.
+Quit the Detached desktop and start a fresh one to change its HDR setting.
+
+### hermes_kms_detached_drm_preload
+
+Absolute path to the Hermes-KMS GPU pairing library used by the private KWin
+process. It defaults to `/usr/lib/hermes-kms/libhermes-kms-gpu-pair.so`, from
+Hermes-KMS's `hermes-kms-compositor` package.
+Set this to the built library's path when testing an unpackaged copy.
+
+### hermes_kms_detached_drm_launcher
+
+Absolute path to Hermes-KMS's `hermes-kms-kwin`, which starts the private KWin
+on the desktop's card with the GPU pairing library. It defaults to
+`/usr/lib/hermes-kms/hermes-kms-kwin`, from the same package. If the library or
+the launcher is missing, Hermes starts a Detached SDR desktop instead.
+
 ### isolation_method
 
 <table>

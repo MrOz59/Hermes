@@ -34,6 +34,8 @@ namespace platf::kwin::detached {
     std::string id;
     std::string current;
     std::vector<advertised_mode_t> modes;
+    bool hdr {};
+    bool wide_color_gamut {};
   };
 
   inline bool matches(mode_t actual, mode_t requested) {
@@ -57,6 +59,8 @@ namespace platf::kwin::detached {
     }
     result.id = std::to_string(id);
     result.current = entry.at("currentModeId").get<std::string>();
+    result.hdr = entry.value("hdr", false);
+    result.wide_color_gamut = entry.value("wcg", false);
     for (const auto &mode : entry.at("modes")) {
       const auto mode_id = mode.at("id").get<std::string>();
       if (mode_id.empty() || !std::all_of(mode_id.begin(), mode_id.end(), [](unsigned char c) {
@@ -80,6 +84,20 @@ namespace platf::kwin::detached {
       throw std::runtime_error("Private output has no advertised current mode");
     }
     return result;
+  }
+
+  template<class Run>
+  void enable_hdr(Run run) {
+    const auto before = parse_output(run({"-j"}));
+    if (before.hdr && before.wide_color_gamut) {
+      return;
+    }
+    const auto output = "output." + before.id;
+    run({output + ".hdr.enable", output + ".wcg.enable"});
+    const auto after = parse_output(run({"-j"}));
+    if (after.id != before.id || after.name != before.name || !after.hdr || !after.wide_color_gamut) {
+      throw std::runtime_error("Private KWin did not enable HDR and wide color gamut on the selected output");
+    }
   }
 
   template<class Run>

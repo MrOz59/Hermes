@@ -3,15 +3,20 @@
  * @brief Test src/httpcommon.*.
  */
 // test imports
+#include "../helpers/posix_fixture.h"
 #include "../tests_common.h"
 
 // standard imports
 #include <filesystem>
 #include <fstream>
+#include <iterator>
+#include <string_view>
+#include <thread>
 
 // lib imports
 #include <curl/curl.h>
 #include <nlohmann/json.hpp>
+#include <Simple-Web-Server/server_http.hpp>
 
 // local imports
 #include <src/httpcommon.h>
@@ -50,30 +55,60 @@ INSTANTIATE_TEST_SUITE_P(
   )
 );
 
-struct DownloadFileTest: testing::TestWithParam<std::tuple<std::string, std::string>> {};
+struct DownloadFileTest: testing::TestWithParam<std::tuple<std::string_view, bool>> {};
 
-TEST_P(DownloadFileTest, Run) {
-  const auto &[url, filename] = GetParam();
-  const std::string test_dir = platf::appdata().string() + "/tests/";
-  std::string path = test_dir + filename;
-  ASSERT_TRUE(http::download_file(url, path, CURL_SSLVERSION_TLSv1_0));
+TEST_P(DownloadFileTest, PublishesOnlyCompleteResponses) {
+  const auto &[reply, succeeds] = GetParam();
+  fixture::temporary_directory directory {"hermes-download-test"};
+  const auto cover = directory.path / "cover.png";
+
+  SimpleWeb::Server<SimpleWeb::HTTP> server;
+  server.config.address = "127.0.0.1";
+  server.config.port = 0;
+  server.config.thread_pool_size = 0;
+  server.resource["^/cover$"]["GET"] = [reply](auto response, auto) {
+    *response << reply;
+    response->close_connection_after_response = true;
+  };
+  server.resource["^/image$"]["GET"] = [](auto response, auto) {
+    response->write("replacement");
+  };
+  unsigned short port = 0;
+  server.start([&port](unsigned short bound_port) {
+    port = bound_port;
+  });
+  server.io_service->poll_one();
+  ASSERT_NE(port, 0);
+  std::jthread serve([&server]() {
+    server.io_service->run();
+  });
+  auto stop = util::fail_guard([&server]() {
+    server.stop();
+  });
+
+  const auto url = "http://127.0.0.1:" + std::to_string(port) + "/cover";
+  EXPECT_EQ(http::download_file(url, cover.string()), succeeds);
+  EXPECT_EQ(std::filesystem::exists(cover), succeeds);
+  EXPECT_EQ(std::filesystem::is_empty(directory.path), !succeeds);
+
+  std::ofstream {cover, std::ios::binary} << "original";
+  EXPECT_EQ(http::download_file(url, cover.string()), succeeds);
+  std::ifstream in {cover, std::ios::binary};
+  const std::string contents {std::istreambuf_iterator<char> {in}, std::istreambuf_iterator<char> {}};
+  EXPECT_EQ(contents, succeeds ? "replacement" : "original");
+  EXPECT_EQ(std::distance(std::filesystem::directory_iterator {directory.path}, std::filesystem::directory_iterator {}), 1);
 }
-
-#ifdef HERMES_BUILD_FLATPAK
-// requires running `bun run --cwd src_assets/common/assets/web serve` prior to running the tests
-constexpr const char *URL_1 = "http://0.0.0.0:3000/hello.txt";
-constexpr const char *URL_2 = "http://0.0.0.0:3000/hello-redirect.txt";
-#else
-constexpr const char *URL_1 = "https://httpbin.org/base64/aGVsbG8h";
-constexpr const char *URL_2 = "https://httpbin.org/redirect-to?url=/base64/aGVsbG8h";
-#endif
 
 INSTANTIATE_TEST_SUITE_P(
   DownloadFileTests,
   DownloadFileTest,
   testing::Values(
-    std::make_tuple(URL_1, "hello.txt"),
-    std::make_tuple(URL_2, "hello-redirect.txt")
+    std::make_tuple("HTTP/1.1 200 OK\r\nContent-Length: 11\r\n\r\nreplacement", true),
+    std::make_tuple("HTTP/1.1 302 Found\r\nLocation: /image\r\nContent-Length: 8\r\n\r\nredirect", false),
+    std::make_tuple("HTTP/1.1 404 Not Found\r\nContent-Length: 7\r\n\r\nmissing", false),
+    std::make_tuple("HTTP/1.1 206 Partial Content\r\nContent-Range: bytes 0-6/11\r\nContent-Length: 7\r\n\r\npartial", false),
+    std::make_tuple("HTTP/1.1 200 OK\r\nContent-Length: 11\r\n\r\npartial", false),
+    std::make_tuple("HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n", false)
   )
 );
 

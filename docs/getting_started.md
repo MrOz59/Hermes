@@ -282,12 +282,23 @@ something on it is missing. What can be left is outside Hermes:
    hermes_kms`. The account running Hermes needs read-only access to the
    host render node before logind grants access to the active seat. The
    installer's opt-in pre-login step grants that access through a dedicated
-   system group. Reboot so the user manager receives the new supplementary
-   group. The optional private-seat broker is for separate session cards.
+   system group. For an existing installation, run the following from a Hermes
+   source checkout as the account running Hermes. The script uses sudo for the
+   group and udev rule.
+
+   ```bash
+   bash scripts/install.sh --prelogin-access
+   ```
+
+   Reboot so the user manager receives the new supplementary group. Run
+   `hermes --prelogin status` and check that the host render node is ready. The
+   optional private-seat broker configures separate session cards.
 
 `hermes --prelogin disable` goes back to starting Hermes with the graphical
 session, and turns lingering off again if `enable` was what turned it on. A
 unit of your own in `~/.config/systemd/user` is never replaced or removed.
+The host render grant is managed separately. To revoke it, have an administrator
+remove the account from `hermes-kms-prelogin`, then reboot.
 
 **Limits**
 

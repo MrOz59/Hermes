@@ -82,6 +82,7 @@
   #include "platform/linux/detached_scope.h"
   #include "platform/linux/session_devices.h"
   #include "platform/linux/session_bus.h"
+  #include "platform/linux/wallet_bus.h"
   #include "platform/linux/virtual_display.h"
   #include <sys/stat.h>
   #include <unistd.h>
@@ -1455,6 +1456,56 @@ exec "$@"
     }
 
     /**
+     * @brief Write the bus configuration that keeps a detached desktop on the
+     * host's wallet daemon, and return its path, or nothing when the desktop
+     * should get a plain private bus.
+     *
+     * See wallet_bus.h: the desktop's bus would otherwise start a second,
+     * locked wallet daemon on the host's wallet files.
+     */
+    std::string write_detached_wallet_bus(const std::string &runtime_dir, const std::string &session_tool) {
+      const char *host_bus = std::getenv("DBUS_SESSION_BUS_ADDRESS");
+      if (!host_bus || !*host_bus) {
+        return {};
+      }
+      std::string base;
+      for (const auto *candidate : {"/usr/share/dbus-1/session.conf", "/etc/dbus-1/session.conf"}) {
+        if (std::error_code ec; std::filesystem::is_regular_file(candidate, ec)) {
+          base = candidate;
+          break;
+        }
+      }
+      const auto directory = std::filesystem::path {runtime_dir} / "wallet-bus";
+      const auto services = directory / "services";
+      const auto config = platf::wallet_bus::bus_config(services.string(), base);
+      if (base.empty() || !config) {
+        BOOST_LOG(warning) << "[IsolatedSession] Detached desktops will start their own wallet daemon: no usable session bus configuration";
+        return {};
+      }
+      std::error_code ec;
+      std::filesystem::create_directories(services, ec);
+      const auto write = [](const std::filesystem::path &path, const std::string &contents) {
+        std::ofstream stream {path, std::ios::binary | std::ios::trunc};
+        stream << contents;
+        return static_cast<bool>(stream.flush());
+      };
+      for (const auto name : platf::wallet_bus::names) {
+        const auto file = platf::wallet_bus::service_file(name, session_tool, host_bus);
+        if (!file || !write(services / (std::string {name} + ".service"), *file)) {
+          BOOST_LOG(warning) << "[IsolatedSession] Detached desktops will start their own wallet daemon: could not prepare " << name;
+          return {};
+        }
+      }
+      const auto path = directory / "session.conf";
+      if (!write(path, *config)) {
+        return {};
+      }
+      const auto result = path.string();
+      // run_command splits the desktop's command line on whitespace.
+      return result.find_first_of(" \t\n\"'\\") == std::string::npos ? result : std::string {};
+    }
+
+    /**
      * @brief Have a detached desktop start one command.
      *
      * Its session supervisor starts it, so it gets the desktop's environment,
@@ -2337,9 +2388,13 @@ exec "$@"
         "PULSE_SERVER=" + runtime->audio_server->pulse_server(),
         "PIPEWIRE_REMOTE=" + runtime->kwin_pipewire_socket,
         dbus_run_session,
-        "--",
-        session_tool,
       });
+      // Apps in the desktop reach the host's wallet daemon, already unlocked,
+      // instead of starting a second, locked one on the same wallet files.
+      if (const auto wallet_bus = write_detached_wallet_bus(runtime->runtime_dir, session_tool); !wallet_bus.empty()) {
+        session_command.push_back("--config-file=" + wallet_bus);
+      }
+      session_command.insert(session_command.end(), {"--", session_tool});
       const bool private_devices = platf::session_devices::available();
       const auto systemctl = find_program("systemctl");
       const auto root = std::filesystem::path {runtime->runtime_dir};

@@ -295,11 +295,6 @@ export default defineComponent({
 
 .portal-page-header h1 {
   margin: 0;
-  font-size: clamp(1.65rem, 3.75vw, 2.35rem);
-  font-weight: 700;
-  letter-spacing: -.045em;
-  line-height: 1.15;
-  overflow-wrap: anywhere;
 }
 
 .portal-website {

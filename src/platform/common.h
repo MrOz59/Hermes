@@ -6,6 +6,7 @@
 
 // standard includes
 #include <bitset>
+#include <cstddef>
 #include <filesystem>
 #include <functional>
 #include <mutex>
@@ -778,7 +779,8 @@ namespace platf {
     }
   };
 
-  bool send_batch(batched_send_info_t &send_info);
+  /// Return the number of datagrams accepted by the socket.
+  std::size_t send_batch(batched_send_info_t &send_info);
 
   struct send_info_t {
     const char *header;

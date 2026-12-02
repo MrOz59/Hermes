@@ -7,6 +7,7 @@
 #define BOOST_BIND_GLOBAL_PLACEHOLDERS
 
 // standard includes
+#include <chrono>
 #include <filesystem>
 #include <format>
 #include <fstream>
@@ -628,9 +629,9 @@ namespace confighttp {
    * @brief Send a response.
    * @param response The HTTP response object.
    * @param output_tree The JSON tree to send.
+   * @param headers Additional response headers.
    */
-  void send_response(resp_https_t response, const nlohmann::json &output_tree) {
-    SimpleWeb::CaseInsensitiveMultimap headers;
+  void send_response(resp_https_t response, const nlohmann::json &output_tree, SimpleWeb::CaseInsensitiveMultimap headers = {}) {
     headers.emplace("Content-Type", "application/json");
     headers.emplace("X-Frame-Options", "DENY");
     headers.emplace("Content-Security-Policy", "frame-ancestors 'none';");
@@ -3546,6 +3547,31 @@ printf "evdi\\n" > /etc/modules-load.d/evdi.conf')EVDI";
     send_response(response, output_tree);
   }
 
+  /// Sample cumulative send counters for the Web UI bandwidth graph.
+  void getSessionVideoTraffic(resp_https_t response, req_https_t request) {
+    if (!authenticate(response, request)) {
+      return;
+    }
+
+    const auto traffic = rtsp_stream::session_video_traffic();
+    const auto sampled_at = std::chrono::duration_cast<std::chrono::milliseconds>(
+      std::chrono::steady_clock::now().time_since_epoch()
+    ).count();
+    auto sessions = nlohmann::json::array();
+    for (const auto &session : traffic) {
+      sessions.push_back({
+        {"id", session.id},
+        {"client_name", session.client_name},
+        {"bytes_sent", std::to_string(session.bytes_sent)},
+      });
+    }
+    send_response(response, {
+      {"status", true},
+      {"sampled_at_ms", sampled_at},
+      {"sessions", std::move(sessions)},
+    }, {{"Cache-Control", "no-store"}});
+  }
+
   /**
    * @brief Everything the Game Mode console shows on one screen, in one call.
    * @param response The HTTP response object.
@@ -4364,6 +4390,7 @@ fi')CLIP";
     server.resource["^/api/gamemode/status$"]["GET"] = getGameModeStatus;
     server.resource["^/api/tray/status$"]["GET"] = getTrayStatus;
     server.resource["^/api/sessions/list$"]["GET"] = getSessions;
+    server.resource["^/api/sessions/video-traffic$"]["GET"] = getSessionVideoTraffic;
     server.resource["^/api/sessions/terminate$"]["POST"] = terminateSession;
     server.resource["^/api/covers/upload$"]["POST"] = uploadCover;
     // Cached pages from earlier releases may still request these URLs.

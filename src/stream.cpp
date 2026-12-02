@@ -4,6 +4,7 @@
  */
 
 // standard includes
+#include <atomic>
 #include <csignal>
 #include <cstring>
 #include <fstream>
@@ -402,6 +403,9 @@ namespace stream {
 
     struct {
       std::string ping_payload;
+      /// Name at launch. The paired device name can change during the stream.
+      std::string client_name;
+      std::atomic<std::uint64_t> bytes_sent {0};
 
       int lowseq;
       udp::endpoint peer;
@@ -1946,9 +1950,9 @@ namespace stream {
               batch_info.block_count = current_batch_size;
 
               frame_send_batch_latency_logger.first_point_now();
-              // Use a batched send if it's supported on this platform
-              if (!platf::send_batch(batch_info)) {
-                // Batched send is not available, so send each packet individually
+              auto packets_sent = platf::send_batch(batch_info);
+              if (packets_sent < current_batch_size) {
+                // Retry the batch packet by packet if the batched send did not complete.
                 BOOST_LOG(verbose) << "Falling back to unbatched send"sv;
                 for (auto y = 0; y < current_batch_size; y++) {
                   auto send_info = platf::send_info_t {
@@ -1962,10 +1966,16 @@ namespace stream {
                     session->localAddress,
                   };
 
-                  platf::send(send_info);
+                  if (platf::send(send_info)) {
+                    ++packets_sent;
+                  }
                 }
               }
               frame_send_batch_latency_logger.second_point_now_and_log();
+              session->video.bytes_sent.fetch_add(
+                std::uint64_t {packets_sent} * (shards.prefixsize + shards.blocksize),
+                std::memory_order_relaxed
+              );
 
               ratecontrol_group_packets_sent += current_batch_size;
               ratecontrol_frame_packets_sent += current_batch_size;
@@ -2400,6 +2410,19 @@ namespace stream {
       return session.state.load(std::memory_order_relaxed);
     }
 
+    std::optional<video_traffic_t> video_traffic(const session_t &session) {
+      if (session.state.load(std::memory_order_relaxed) != state_e::RUNNING) {
+        return std::nullopt;
+      }
+
+      const auto bytes_sent = session.video.bytes_sent.load(std::memory_order_relaxed);
+      if (!bytes_sent) {
+        return std::nullopt;
+      }
+
+      return video_traffic_t {session.launch_session_id, session.video.client_name, bytes_sent};
+    }
+
     inline bool send(session_t& session, const std::string_view &payload) {
       return session.broadcast_ref->control_server.send(payload, session.control.peer);
     }
@@ -2747,6 +2770,7 @@ namespace stream {
       session->shutdown_event = mail->event<bool>(mail::shutdown);
       session->launch_session_id = launch_session.id;
       session->device_name = launch_session.device_name;
+      session->video.client_name = launch_session.device_name;
       session->device_uuid = launch_session.unique_id;
       session->permission = launch_session.perm;
       session->isolated_session = launch_session.isolated_session;

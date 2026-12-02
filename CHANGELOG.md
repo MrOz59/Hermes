@@ -13,6 +13,7 @@ run `scripts/bump-version.sh <major|minor|patch>` — it moves everything under
 
 ### Added
 
+- The Home dashboard can show the last minute of outgoing video bandwidth for each active stream. The graph is off by default and remembers the browser's preference.
 - Offer an opt-in Hermes-KMS build from upstream `main` while keeping the published driver release as the installer default.
 
 ### Fixed

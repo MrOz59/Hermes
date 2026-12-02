@@ -5,6 +5,9 @@
 #pragma once
 
 // standard includes
+#include <cstdint>
+#include <optional>
+#include <string>
 #include <utility>
 
 // lib includes
@@ -93,6 +96,16 @@ namespace stream {
 
     /** @brief Snapshot of the termination/reconnection stats. */
     termination_stats_t termination_stats();
+
+    struct video_traffic_t {
+      std::uint32_t id;
+      std::string client_name;
+      /// Video datagram payload accepted by the socket, including FEC.
+      std::uint64_t bytes_sent;
+    };
+
+    /// Available once a running session has sent video.
+    std::optional<video_traffic_t> video_traffic(const session_t &session);
 
     std::shared_ptr<session_t> alloc(config_t &config, rtsp_stream::launch_session_t &launch_session);
     std::string uuid(const session_t& session);

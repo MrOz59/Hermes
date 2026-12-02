@@ -3,6 +3,7 @@ import { defineComponent } from 'vue'
 import Navbar from './Navbar.vue'
 import ClientCard from './ClientCard.vue'
 import ResourceCard from './ResourceCard.vue'
+import StreamBandwidthCard from './StreamBandwidthCard.vue'
 import AnnouncementFeed from './AnnouncementFeed.vue'
 import HermesVersion, { type GithubRelease } from './hermes_version'
 import type { ConfigurationResponse } from './config-types'
@@ -26,6 +27,7 @@ export default defineComponent({
     Navbar,
     ClientCard,
     ResourceCard,
+    StreamBandwidthCard,
     AnnouncementFeed
   },
   data() {
@@ -309,6 +311,7 @@ export default defineComponent({
         </div>
       </section>
     </div>
+    <StreamBandwidthCard />
     <div class="portal-directory">
       <ClientCard />
       <ResourceCard />

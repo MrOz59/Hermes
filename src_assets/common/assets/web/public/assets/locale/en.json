@@ -701,6 +701,19 @@
         "host_ready": "No local Hermes configuration warnings detected.",
         "refresh_status": "Refresh host status"
     },
+    "video_bandwidth": {
+        "title": "Video bandwidth",
+        "show_graph": "Show graph",
+        "unavailable": "Could not read video bandwidth. Retrying…",
+        "no_streams": "No active video streams.",
+        "collecting": "Collecting bandwidth samples…",
+        "unnamed": "Client {id}",
+        "rate": "{n} Mbps",
+        "chart_label": "Video bandwidth in Mbps by client over the last minute",
+        "minute_ago": "60 s ago",
+        "now": "Now",
+        "description": "Video traffic sent by this host, including forward error correction."
+    },
     "navbar": {
         "applications": "Applications",
         "configuration": "Configuration",

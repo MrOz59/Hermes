@@ -132,6 +132,8 @@ onMounted(() => {
   background: #e6ddff25;
 }
 
+.header #bd-theme { color: var(--bs-navbar-color); }
+.header #bd-theme:is(:hover, :focus-visible) { color: var(--bs-navbar-hover-color); }
 .header .navbar-toggler-icon { filter: brightness(0) invert(1); }
 
 .header .navbar-brand img {

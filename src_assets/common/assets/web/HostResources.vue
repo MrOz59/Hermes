@@ -68,6 +68,7 @@ function bounded(value: number, ceiling: number) {
 
 .resource-card {
   --resource-color: var(--hermes-accent-text);
+  --resource-end: light-dark(#2856b7, #61cafa);
   display: grid;
   align-content: start;
   gap: .48rem;
@@ -78,8 +79,15 @@ function bounded(value: number, ceiling: number) {
   background: linear-gradient(140deg, color-mix(in srgb, var(--resource-color) 13%, var(--hermes-tile)), var(--hermes-tile) 85%);
 }
 
-.resource-gpu { --resource-color: var(--hermes-violet); }
-.resource-ram { --resource-color: var(--hermes-teal); }
+.resource-gpu {
+  --resource-color: var(--hermes-violet);
+  --resource-end: light-dark(#773693, #eda0e4);
+}
+
+.resource-ram {
+  --resource-color: var(--hermes-teal);
+  --resource-end: light-dark(#0d6f57, #65e4aa);
+}
 
 .resource-card h3 {
   margin: 0;
@@ -104,6 +112,7 @@ function bounded(value: number, ceiling: number) {
 
 .resource-reading strong {
   color: var(--bs-body-color);
+  font-size: .9rem;
   font-variant-numeric: lining-nums tabular-nums;
 }
 
@@ -119,6 +128,6 @@ function bounded(value: number, ceiling: number) {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, var(--resource-color), color-mix(in srgb, var(--resource-color) 89%, var(--hermes-panel)));
+  background: linear-gradient(90deg, var(--resource-color), var(--resource-end));
 }
 </style>

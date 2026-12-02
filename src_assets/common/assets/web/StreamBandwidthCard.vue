@@ -34,8 +34,50 @@ const plottedSeries = computed(() => series.value.map(line => ({
 })))
 const hasLoss = computed(() => plottedSeries.value.some(line => line.lossMarks))
 const gaps = computed(() => history.value?.gaps ?? [])
+const windowSeconds = trafficWindowMs / 1000
+const cursorSeconds = ref(windowSeconds)
+const hovered = ref(false)
+const sliderFocused = ref(false)
+const inspection = computed(() => {
+  const data = history.value
+  if (!data || (!hovered.value && !sliderFocused.value)) return null
+  const requested = windowStart.value + cursorSeconds.value * 1000
+  const gap = data.gaps.some(interval => requested > interval.from && requested <= interval.to)
+  let nearest: number | null = null
+  let distance = 1500
+  if (!gap) {
+    for (const line of data.series) {
+      for (const point of line.points) {
+        const difference = Math.abs(point.time - requested)
+        if (difference < distance) {
+          nearest = point.time
+          distance = difference
+        }
+      }
+    }
+  }
+  const time = nearest ?? requested
+  return {
+    x: xAt(time),
+    behind: Math.round((data.time - time) / 1000),
+    gap,
+    readings: data.series.flatMap(line => {
+      const point = line.points.find(point => point.time === nearest)
+      return point && point.mbps !== null ? [{ id: line.id, name: line.name, mbps: point.mbps, loss: point.lossReported }] : []
+    }),
+  }
+})
 let activeRequest: AbortController | null = null
 let timer: number | undefined
+
+function moveCursor(event: PointerEvent) {
+  if (event.pointerType !== 'mouse' || event.buttons !== 0 || !(event.currentTarget instanceof HTMLInputElement)) return
+  const plot = event.currentTarget.getBoundingClientRect()
+  if (plot.width === 0) return
+  const progress = Math.min(1, Math.max(0, (event.clientX - plot.left) / plot.width))
+  cursorSeconds.value = Math.round(progress * windowSeconds)
+  hovered.value = true
+}
 
 function xAt(time: number): number {
   return Math.max(0, (time - windowStart.value) * width / trafficWindowMs)
@@ -127,6 +169,9 @@ watch(enabled, value => {
   if (!value) {
     history.value = null
     unavailable.value = false
+    hovered.value = false
+    sliderFocused.value = false
+    cursorSeconds.value = windowSeconds
   }
   updatePolling()
 })
@@ -186,28 +231,50 @@ onBeforeUnmount(() => {
               {{ tick === maxRate ? $t('video_bandwidth.rate', { n: number.format(tick) }) : number.format(tick) }}
             </span>
           </div>
-          <svg class="bandwidth-plot" :viewBox="'0 0 ' + width + ' ' + height" preserveAspectRatio="none"
-               role="img" :aria-label="$t('video_bandwidth.chart_label')"
-               :aria-describedby="hasLoss || gaps.length ? 'bandwidth-events' : undefined">
-            <defs>
-              <linearGradient v-for="line in plottedSeries" :key="line.id" :id="'bandwidth-fill-' + line.id"
-                              x1="0" x2="0" y1="0" y2="100%">
-                <stop offset="0%" :stop-color="palette[line.color % palette.length]" stop-opacity=".27"></stop>
-                <stop offset="100%" :stop-color="palette[line.color % palette.length]" stop-opacity=".025"></stop>
-              </linearGradient>
-            </defs>
-            <rect v-for="gap in gaps" :key="gap.to" class="bandwidth-gap"
-                  :x="xAt(gap.from)" :width="xAt(gap.to) - xAt(gap.from)" :y="plotTop" :height="plotBottom - plotTop"></rect>
-            <line v-for="y in [plotTop, height / 2, plotBottom]" :key="y" x1="0" :y1="y" :x2="width" :y2="y"></line>
-            <path v-for="line in plottedSeries" :key="line.id" :d="line.fill"
-                  :fill="'url(#bandwidth-fill-' + line.id + ')'"></path>
-            <path v-for="line in plottedSeries" :key="line.id" class="bandwidth-trace" :d="line.trace"
-                  :style="{ color: palette[line.color % palette.length] }"></path>
-            <template v-for="line in plottedSeries" :key="line.id">
-              <path v-if="line.loss" class="bandwidth-loss" :d="line.loss"></path>
-              <path v-if="line.lossMarks" class="bandwidth-loss-mark" :d="line.lossMarks"></path>
-            </template>
-          </svg>
+          <div class="bandwidth-graph">
+            <svg class="bandwidth-plot" :viewBox="'0 0 ' + width + ' ' + height" preserveAspectRatio="none"
+                 role="img" :aria-label="$t('video_bandwidth.chart_label')"
+                 :aria-describedby="hasLoss || gaps.length ? 'bandwidth-events' : undefined">
+              <defs>
+                <linearGradient v-for="line in plottedSeries" :key="line.id" :id="'bandwidth-fill-' + line.id"
+                                x1="0" x2="0" y1="0" y2="100%">
+                  <stop offset="0%" :stop-color="palette[line.color % palette.length]" stop-opacity=".27"></stop>
+                  <stop offset="100%" :stop-color="palette[line.color % palette.length]" stop-opacity=".025"></stop>
+                </linearGradient>
+              </defs>
+              <rect v-for="gap in gaps" :key="gap.to" class="bandwidth-gap"
+                    :x="xAt(gap.from)" :width="xAt(gap.to) - xAt(gap.from)" :y="plotTop" :height="plotBottom - plotTop"></rect>
+              <line v-for="y in [plotTop, height / 2, plotBottom]" :key="y" x1="0" :y1="y" :x2="width" :y2="y"></line>
+              <path v-for="line in plottedSeries" :key="line.id" :d="line.fill"
+                    :fill="'url(#bandwidth-fill-' + line.id + ')'"></path>
+              <path v-for="line in plottedSeries" :key="line.id" class="bandwidth-trace" :d="line.trace"
+                    :style="{ color: palette[line.color % palette.length] }"></path>
+              <template v-for="line in plottedSeries" :key="line.id">
+                <path v-if="line.loss" class="bandwidth-loss" :d="line.loss"></path>
+                <path v-if="line.lossMarks" class="bandwidth-loss-mark" :d="line.lossMarks"></path>
+              </template>
+              <line v-if="inspection" class="bandwidth-cursor" :x1="inspection.x" :x2="inspection.x" :y1="plotTop" :y2="plotBottom"></line>
+            </svg>
+            <input v-model.number="cursorSeconds" class="bandwidth-inspect" type="range" min="0" :max="windowSeconds"
+                   :aria-label="$t('video_bandwidth.inspect')"
+                   :aria-valuetext="$t('video_bandwidth.seconds_ago', { count: windowSeconds - cursorSeconds })"
+                   :aria-describedby="inspection ? 'bandwidth-sample' : undefined"
+                   @pointermove="moveCursor" @pointerleave="hovered = false" @focus="sliderFocused = true" @blur="sliderFocused = false">
+            <div v-if="inspection" id="bandwidth-sample" class="bandwidth-sample"
+                 :style="{ '--sample-x': inspection.x / width * 100 + '%' }" :aria-live="sliderFocused ? 'polite' : 'off'">
+              <strong>{{ inspection.behind ? $t('video_bandwidth.seconds_ago', { count: inspection.behind }) : $t('video_bandwidth.now') }}</strong>
+              <ul v-if="inspection.readings.length" class="list-unstyled mb-0">
+                <li v-for="reading in inspection.readings" :key="reading.id">
+                  <span>
+                    <i v-if="reading.loss" class="fa-solid fa-circle-exclamation bandwidth-loss-key" :aria-label="$t('video_bandwidth.loss_reported')"></i>
+                    {{ reading.name || $t('video_bandwidth.unnamed', { id: reading.id }) }}
+                  </span>
+                  <b>{{ $t('video_bandwidth.rate', { n: number.format(reading.mbps) }) }}</b>
+                </li>
+              </ul>
+              <div v-else>{{ $t(inspection.gap ? 'video_bandwidth.sample_gap' : 'video_bandwidth.no_sample') }}</div>
+            </div>
+          </div>
           <div class="bandwidth-times text-body-secondary">
             <span>{{ $t('video_bandwidth.minute_ago') }}</span>
             <span>{{ $t(unavailable ? 'video_bandwidth.last_sample' : 'video_bandwidth.now') }}</span>
@@ -291,6 +358,8 @@ button.bandwidth-readout:hover { border-color: var(--hermes-accent); }
 .bandwidth-legend strong {
   margin-inline-start: auto;
   white-space: nowrap;
+  color: var(--bandwidth-series);
+  font-size: 1.04rem;
 }
 
 .bandwidth-chart {
@@ -313,7 +382,53 @@ button.bandwidth-readout:hover { border-color: var(--hermes-accent); }
   text-align: end;
 }
 
+.bandwidth-graph {
+  position: relative;
+  min-width: 0;
+  direction: ltr;
+}
+
+.bandwidth-graph:focus-within {
+  outline: 2px solid var(--hermes-accent-text);
+  outline-offset: 3px;
+}
+
+.bandwidth-inspect {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+
+.bandwidth-sample {
+  position: absolute;
+  top: .4rem;
+  left: clamp(.2rem, calc(var(--sample-x) + .4rem), calc(100% - 12rem));
+  width: min(calc(100% - .4rem), 11.8rem);
+  padding: .45rem .6rem;
+  border: 1px solid var(--hermes-accent);
+  border-radius: var(--hermes-control-radius);
+  background: var(--hermes-panel);
+  box-shadow: var(--hermes-panel-shadow);
+  pointer-events: none;
+  color: var(--bs-body-color);
+}
+
+.bandwidth-sample li {
+  display: flex;
+  justify-content: space-between;
+  gap: .5rem;
+  margin-top: .25rem;
+}
+
+.bandwidth-sample li span { overflow-wrap: anywhere; }
+.bandwidth-sample li b { white-space: nowrap; }
+
 .bandwidth-plot {
+  display: block;
   width: 100%;
   height: 100%;
   overflow: visible;
@@ -323,6 +438,12 @@ button.bandwidth-readout:hover { border-color: var(--hermes-accent); }
 .bandwidth-plot line {
   stroke: var(--hermes-line);
   vector-effect: non-scaling-stroke;
+}
+
+.bandwidth-plot .bandwidth-cursor {
+  stroke: var(--hermes-accent-text);
+  stroke-dasharray: 3 3;
+  stroke-width: 1.25;
 }
 
 .bandwidth-gap {

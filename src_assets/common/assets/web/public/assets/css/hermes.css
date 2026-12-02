@@ -135,9 +135,9 @@
     --hermes-tile: #23334f;
     --hermes-highlight: #29466a;
     --hermes-header-bg: linear-gradient(108deg, #392450, #2d2c58 46%, #163c64 100%);
-    --hermes-dashboard-bg: radial-gradient(ellipse at 9% 0, #2a1f3a, transparent 62%), linear-gradient(112deg, #111322, #0d1b2b);
+    --hermes-dashboard-bg: radial-gradient(ellipse at 9% 0, #251b34, transparent 62%), linear-gradient(112deg, #10121b, #0c1625);
     --hermes-title-surface: linear-gradient(112deg, #2d2245, #202c49 66%, #173749);
-    --hermes-plot-surface: linear-gradient(180deg, #111c32, #0f192b);
+    --hermes-plot-surface: linear-gradient(180deg, #131f38, #0c1527);
     --hermes-violet: #d1adff;
     --hermes-teal: #76e4ce;
     --hermes-amber: #f1c479;

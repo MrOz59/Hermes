@@ -68,7 +68,7 @@ function bounded(value: number, ceiling: number) {
 
 .resource-card {
   --resource-color: var(--hermes-accent-text);
-  --resource-end: light-dark(#2856b7, #61cafa);
+  --resource-end: #2856b7;
   display: grid;
   align-content: start;
   gap: .48rem;
@@ -81,13 +81,17 @@ function bounded(value: number, ceiling: number) {
 
 .resource-gpu {
   --resource-color: var(--hermes-violet);
-  --resource-end: light-dark(#773693, #eda0e4);
+  --resource-end: #773693;
 }
 
 .resource-ram {
   --resource-color: var(--hermes-teal);
-  --resource-end: light-dark(#0d6f57, #65e4aa);
+  --resource-end: #0d6f57;
 }
+
+[data-bs-theme="dark"] .resource-cpu { --resource-end: #61cafa; }
+[data-bs-theme="dark"] .resource-gpu { --resource-end: #eda0e4; }
+[data-bs-theme="dark"] .resource-ram { --resource-end: #65e4aa; }
 
 .resource-card h3 {
   margin: 0;

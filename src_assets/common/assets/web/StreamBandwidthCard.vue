@@ -7,9 +7,9 @@ const emit = defineEmits<{ selectStream: [id: number] }>()
 
 const storageKey = 'hermes.showVideoBandwidth'
 const palette = [
-  'light-dark(#2158ba, #8abaff)',
-  'light-dark(#007263, #5ce5cd)',
-  'light-dark(#7135ab, #d2a9ff)',
+  'var(--bandwidth-blue)',
+  'var(--bandwidth-teal)',
+  'var(--bandwidth-violet)',
   'var(--bs-warning-text-emphasis)',
   'var(--bs-success-text-emphasis)',
 ]
@@ -89,32 +89,36 @@ function drawSeries(points: BandwidthPoint[]) {
   const loss: string[] = []
   const lossMarks: string[] = []
   let firstX = 0
-  let previous = ''
+  let previous: { x: number; y: number; position: string } | null = null
 
   for (const { time, mbps, lossReported } of points) {
-    const x = xAt(time).toFixed(1)
+    const x = xAt(time)
     if (mbps === null) {
       if (previous) fill.push(`V${plotBottom}H${firstX}Z`)
-      previous = ''
+      previous = null
       // Place a report received across a gap at the edge of the plot.
       // It has a time, but there is no Mbps coordinate for it.
-      if (lossReported) lossMarks.push(`M${x} 1v8`)
+      if (lossReported) lossMarks.push(`M${x.toFixed(1)} 1v8`)
       continue
     }
     const y = plotTop + (1 - mbps / maxRate.value) * (plotBottom - plotTop)
-    const position = `${x} ${y.toFixed(1)}`
+    const position = `${x.toFixed(1)} ${y.toFixed(1)}`
     if (previous) {
-      trace.push(`L${position}`)
-      fill.push(`L${position}`)
-      if (lossReported) loss.push(`M${previous}L${position}`)
+      // Controls stay between the measured endpoints so the curve cannot
+      // overshoot either rate. A missing sample ends the curve above.
+      const mid = ((previous.x + x) / 2).toFixed(1)
+      const curve = `C${mid} ${previous.y.toFixed(1)} ${mid} ${y.toFixed(1)} ${position}`
+      trace.push(curve)
+      fill.push(curve)
+      if (lossReported) loss.push(`M${previous.position}${curve}`)
     } else {
       // Show a round point even before the second reading is available.
-      firstX = Number(x)
+      firstX = Number(x.toFixed(1))
       trace.push(`M${position}h0`)
-      fill.push(`M${x} ${plotBottom}L${position}`)
+      fill.push(`M${firstX} ${plotBottom}L${position}`)
     }
     if (lossReported) lossMarks.push(`M${position}h0`)
-    previous = position
+    previous = { x, y, position }
   }
   if (previous) fill.push(`V${plotBottom}H${firstX}Z`)
   return {
@@ -238,8 +242,9 @@ onBeforeUnmount(() => {
               <defs>
                 <linearGradient v-for="line in plottedSeries" :key="line.id" :id="'bandwidth-fill-' + line.id"
                                 x1="0" x2="0" y1="0" y2="100%">
-                  <stop offset="0%" :stop-color="palette[line.color % palette.length]" stop-opacity=".27"></stop>
-                  <stop offset="100%" :stop-color="palette[line.color % palette.length]" stop-opacity=".025"></stop>
+                  <stop offset="0%" :style="{ stopColor: palette[line.color % palette.length] }" stop-opacity=".36"></stop>
+                  <stop offset="52%" :style="{ stopColor: palette[line.color % palette.length] }" stop-opacity=".12"></stop>
+                  <stop offset="100%" :style="{ stopColor: palette[line.color % palette.length] }" stop-opacity="0"></stop>
                 </linearGradient>
               </defs>
               <rect v-for="gap in gaps" :key="gap.to" class="bandwidth-gap"
@@ -247,6 +252,8 @@ onBeforeUnmount(() => {
               <line v-for="y in [plotTop, height / 2, plotBottom]" :key="y" x1="0" :y1="y" :x2="width" :y2="y"></line>
               <path v-for="line in plottedSeries" :key="line.id" :d="line.fill"
                     :fill="'url(#bandwidth-fill-' + line.id + ')'"></path>
+              <path v-for="line in plottedSeries" :key="line.id" class="bandwidth-ridge" :d="line.trace"
+                    :style="{ color: palette[line.color % palette.length] }"></path>
               <path v-for="line in plottedSeries" :key="line.id" class="bandwidth-trace" :d="line.trace"
                     :style="{ color: palette[line.color % palette.length] }"></path>
               <template v-for="line in plottedSeries" :key="line.id">
@@ -310,8 +317,19 @@ onBeforeUnmount(() => {
 .bandwidth-content,
 .bandwidth-chart { flex: 1; }
 
-.bandwidth-card { --bandwidth-loss-color: #ba243b; }
-[data-bs-theme="dark"] .bandwidth-card { --bandwidth-loss-color: #ff8999; }
+.bandwidth-card {
+  --bandwidth-blue: #2158ba;
+  --bandwidth-teal: #007263;
+  --bandwidth-violet: #7135ab;
+  --bandwidth-loss-color: #ba243b;
+}
+
+[data-bs-theme="dark"] .bandwidth-card {
+  --bandwidth-blue: #8abaff;
+  --bandwidth-teal: #5ce5cd;
+  --bandwidth-violet: #d2a9ff;
+  --bandwidth-loss-color: #ff8999;
+}
 
 .bandwidth-card--plotted {
   border-color: color-mix(in srgb, var(--hermes-accent) 40%, var(--hermes-outline));
@@ -451,7 +469,7 @@ button.bandwidth-readout:hover { border-color: var(--hermes-accent); }
   fill-opacity: .16;
 }
 
-:is(.bandwidth-trace, .bandwidth-loss, .bandwidth-loss-mark),
+:is(.bandwidth-trace, .bandwidth-ridge, .bandwidth-loss, .bandwidth-loss-mark),
 .bandwidth-key path {
   fill: none;
   stroke: currentColor;
@@ -459,6 +477,11 @@ button.bandwidth-readout:hover { border-color: var(--hermes-accent); }
   stroke-linecap: round;
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
+}
+
+.bandwidth-plot .bandwidth-ridge {
+  stroke-width: 7.5;
+  stroke-opacity: .17;
 }
 
 .bandwidth-plot :is(.bandwidth-loss, .bandwidth-loss-mark) {

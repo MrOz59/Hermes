@@ -31,6 +31,7 @@ namespace stream {
 #endif
 
   struct session_t;
+  struct client_stream_history_t;
 
   struct config_t {
     audio::config_t audio;
@@ -102,10 +103,18 @@ namespace stream {
       std::string client_name;
       /// Video datagram payload accepted by the socket, including FEC.
       std::uint64_t bytes_sent;
+      std::string client_id;
+      std::int64_t connected_at_ms;
+      int format, width, height, fps;
+      std::int64_t rtt_ms, rtt_variation_ms;  ///< Negative until ENet has a reading.
+      std::uint64_t frames_sent, reported_lost_frames, reported_blocks;
+      bool recent_loss;
     };
 
     /// Available once a running session has sent video.
     std::optional<video_traffic_t> video_traffic(const session_t &session);
+
+    std::optional<client_stream_history_t> video_history(const std::string &client_id);
 
     std::shared_ptr<session_t> alloc(config_t &config, rtsp_stream::launch_session_t &launch_session);
     std::string uuid(const session_t& session);

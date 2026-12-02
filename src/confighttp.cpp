@@ -60,6 +60,7 @@
 #include "process.h"
 #include "rtsp.h"
 #include "stream.h"
+#include "stream_history.h"
 #include "system_tray.h"
 #include "utility.h"
 #include "uuid.h"
@@ -2455,6 +2456,7 @@ namespace confighttp {
       double gpu_mhz = -1;
       double vram_used_mib = -1;
       double ram_available_mib = -1;
+      double ram_total_mib = -1;
       long long net_errors = -1;  ///< Dropped or errored packets on the network cards since the last sample.
       long long udp_dropped = -1;  ///< UDP packets the kernel dropped for full buffers since the last sample.
     };
@@ -2501,7 +2503,12 @@ namespace confighttp {
       std::error_code ec;
       for (const auto &entry : fs::directory_iterator {dir, ec}) {
         const auto file = entry.path().filename().string();
-        if (file.starts_with("temp") && file.ends_with("_label") && read_word(entry.path()) == label) {
+        if (!file.starts_with("temp") || !file.ends_with("_label")) {
+          continue;
+        }
+        std::string name;
+        std::getline(std::ifstream {entry.path()}, name);
+        if (name == label) {
           const auto input = dir / (file.substr(0, file.size() - 6) + "_input");
           if (const auto value = read_number(input)) {
             return *value / 1000.0;
@@ -2565,6 +2572,7 @@ namespace confighttp {
     }
 
     std::string encode_card;  ///< The encoding GPU's sysfs device directory.
+    std::string encode_model;
 
     // gpu: also read the encoding GPU. Only while a stream is sampled: its
     // sysfs files and nvidia-smi wake a GPU that runtime PM has suspended,
@@ -2605,9 +2613,16 @@ namespace confighttp {
 
       // The encoding GPU, where its driver reports on it (amdgpu does).
       if (gpu && encode_card.empty()) {
-        const auto description = platf::encode_gpu_description();
+        const auto encoder = video::get_encoder_status().encoder;
+        auto description = encoder == "vaapi"sv ? platf::last_vaapi_encode_gpu() : std::string {};
+        if (description.empty()) {
+          description = platf::encode_gpu_description(encoder == "nvenc"sv);
+        }
         if (const auto space = description.find(' '); description.starts_with("/dev/dri/")) {
           encode_card = "/sys/class/drm/" + fs::path {description.substr(0, space)}.filename().string() + "/device";
+          if (const auto comma = description.find(", ", space); comma != std::string::npos && description.ends_with(')')) {
+            encode_model = description.substr(comma + 2, description.size() - comma - 3);
+          }
         }
       }
       if (gpu && !encode_card.empty()) {
@@ -2661,12 +2676,15 @@ namespace confighttp {
         }
       }
 
-      // Memory still available to programs.
+      // Total memory and memory still available to programs.
       {
         std::ifstream meminfo {"/proc/meminfo"};
         for (std::string key; meminfo >> key;) {
           long long kib;
           meminfo >> kib;
+          if (key == "MemTotal:") {
+            s.ram_total_mib = kib / 1024.0;
+          }
           if (key == "MemAvailable:") {
             s.ram_available_mib = kib / 1024.0;
             break;
@@ -2729,6 +2747,8 @@ namespace confighttp {
 
     std::mutex mutex;
     std::deque<sample_t> samples;
+    system_t latest_system;
+    std::string latest_gpu_model;
     constexpr std::size_t max_samples = 720;
 
     void record() {
@@ -2743,14 +2763,15 @@ namespace confighttp {
       // The /proc counters every time, so the changes they report span five
       // seconds even for the first sample of a stream; the GPU only while sampling.
       auto system = read_system(sampling);
-      if (!sampling) {
-        return;
-      }
-      sample_t sample {std::chrono::system_clock::now(), sessions, video::get_pipeline_metrics(), system};
+      const auto pipeline = sampling ? std::optional {video::get_pipeline_metrics()} : std::nullopt;
       std::lock_guard lock {mutex};
-      samples.push_back(std::move(sample));
-      if (samples.size() > max_samples) {
-        samples.pop_front();
+      latest_system = system;
+      latest_gpu_model = encode_model;
+      if (pipeline) {
+        samples.push_back({std::chrono::system_clock::now(), sessions, *pipeline, system});
+        if (samples.size() > max_samples) {
+          samples.pop_front();
+        }
       }
     }
 
@@ -2759,6 +2780,94 @@ namespace confighttp {
       return {samples.begin(), samples.end()};
     }
   }  // namespace report_timeline
+
+  const auto dashboard_started_at = std::chrono::steady_clock::now();
+
+  /// Publish cached telemetry without opening sensors or invoking GPU tools on an HTTP thread.
+  nlohmann::json dashboard_hardware() {
+    static const auto cpu_model = [] {
+      std::ifstream cpuinfo {"/proc/cpuinfo"};
+      for (std::string line; std::getline(cpuinfo, line);) {
+        const auto colon = line.find(':');
+        if (colon != std::string::npos && boost::algorithm::trim_copy(line.substr(0, colon)) == "model name") {
+          return boost::algorithm::trim_copy(line.substr(colon + 1));
+        }
+      }
+      return std::string {};
+    }();
+    const auto reading = [](double value) -> nlohmann::json {
+      return std::isfinite(value) && value >= 0 ? nlohmann::json(value) : nlohmann::json();
+    };
+    const auto [system, gpu_model] = [] {
+      std::lock_guard lock {report_timeline::mutex};
+      return std::pair {report_timeline::latest_system, report_timeline::latest_gpu_model};
+    }();
+    return {
+      {"cpu", {{"name", cpu_model}, {"usage", reading(system.cpu_percent)}, {"temperature_c", reading(system.cpu_celsius)}}},
+      {"gpu", {{"name", gpu_model}, {"usage", reading(system.gpu_percent)}, {"temperature_c", reading(system.gpu_celsius)}}},
+      {"ram", {
+        {"total_mib", reading(system.ram_total_mib)},
+        {"used_mib", system.ram_available_mib >= 0 ? reading(system.ram_total_mib - system.ram_available_mib) : nlohmann::json()},
+      }},
+    };
+  }
+
+  void getDashboard(resp_https_t response, req_https_t request) {
+    if (!authenticate(response, request)) {
+      return;
+    }
+
+    const auto active = rtsp_stream::session_video_traffic();
+    constexpr auto codec_label = [](int format) {
+      switch (format) {
+        case 0: return "H.264";
+        case 1: return "HEVC";
+        case 2: return "AV1";
+        case video::PYROWAVE_VIDEO_FORMAT: return "PyroWave";
+        default: return "";
+      }
+    };
+    auto clients = nlohmann::json::array();
+    for (const auto &paired : nvhttp::get_all_clients()) {
+      const auto id = paired.at("uuid").get<std::string>();
+      auto sessions = nlohmann::json::array();
+      for (const auto &video : active) {
+        if (video.client_id != id) {
+          continue;
+        }
+        // FEC reports are optional and describe transport loss. They say nothing
+        // about frames dropped after the client receives them.
+        nlohmann::json loss;
+        if (video.reported_blocks && video.frames_sent && video.reported_lost_frames <= video.frames_sent) {
+          loss = 100.0 * video.reported_lost_frames / video.frames_sent;
+        }
+        sessions.push_back({
+          {"id", video.id},
+          {"connected_at_ms", video.connected_at_ms},
+          {"codec", codec_label(video.format)},
+          {"width", video.width}, {"height", video.height}, {"fps", video.fps},
+          {"rtt_ms", video.rtt_ms >= 0 ? nlohmann::json(video.rtt_ms) : nlohmann::json()},
+          {"rtt_variation_ms", video.rtt_variation_ms >= 0 ? nlohmann::json(video.rtt_variation_ms) : nlohmann::json()},
+          {"reported_frame_loss_percent", std::move(loss)},
+          {"recent_loss", video.recent_loss},
+        });
+      }
+      const auto history = stream::session::video_history(id);
+      clients.push_back({
+        {"id", id},
+        {"name", paired.at("name")},
+        {"live", std::move(sessions)},
+        {"history", history ? nlohmann::json(*history) : nlohmann::json()},
+      });
+    }
+    send_response(response, {
+      {"status", true},
+      {"uptime_seconds", std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - dashboard_started_at).count()},
+      {"active_streams", active.size()},
+      {"hardware", dashboard_hardware()},
+      {"clients", std::move(clients)},
+    }, {{"Cache-Control", "no-store"}});
+  }
 
   namespace {
     std::string local_time(std::chrono::system_clock::time_point at, const char *format) {
@@ -4391,6 +4500,7 @@ fi')CLIP";
     server.resource["^/api/tray/status$"]["GET"] = getTrayStatus;
     server.resource["^/api/sessions/list$"]["GET"] = getSessions;
     server.resource["^/api/sessions/video-traffic$"]["GET"] = getSessionVideoTraffic;
+    server.resource["^/api/dashboard$"]["GET"] = getDashboard;
     server.resource["^/api/sessions/terminate$"]["POST"] = terminateSession;
     server.resource["^/api/covers/upload$"]["POST"] = uploadCover;
     // Cached pages from earlier releases may still request these URLs.

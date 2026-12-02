@@ -712,6 +712,9 @@
         "chart_label": "Video bandwidth in Mbps by client over the last minute",
         "minute_ago": "60 s ago",
         "now": "Now",
+        "last_sample": "Last sample",
+        "loss_reported": "Client reported frame loss",
+        "sample_gap": "Bandwidth sample gap",
         "description": "Video traffic sent by this host, including forward error correction."
     },
     "dashboard": {

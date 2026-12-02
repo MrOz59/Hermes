@@ -11,11 +11,12 @@ const palette = [
   'light-dark(#007b71, #5edac7)',
   'light-dark(#7850b6, #c2a2ff)',
   'var(--bs-warning-text-emphasis)',
-  'var(--bs-danger-text-emphasis)',
+  'var(--bs-success-text-emphasis)',
 ]
-const strokePatterns = ['', '6 3', '2 3', '8 3 2 3', '10 3 4 3']
 const width = 600
-const height = 140
+const height = 156
+const plotTop = 5
+const plotBottom = height - 5
 const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 })
 const enabled = ref(false)
 const unavailable = ref(false)
@@ -26,26 +27,60 @@ const maxRate = computed(() => {
   const peak = Math.max(0, ...series.value.flatMap(line => line.points.map(point => point.mbps ?? 0)))
   return Math.max(2, Math.ceil(peak / 2) * 2)
 })
+const windowStart = computed(() => (history.value?.time ?? 0) - trafficWindowMs)
+const plottedSeries = computed(() => series.value.map(line => ({
+  ...line,
+  ...drawSeries(line.points),
+})))
+const hasLoss = computed(() => plottedSeries.value.some(line => line.lossMarks))
+const gaps = computed(() => history.value?.gaps ?? [])
 let activeRequest: AbortController | null = null
 let timer: number | undefined
 
-function linePath(points: BandwidthPoint[]): string {
-  const start = (history.value?.time ?? 0) - trafficWindowMs
-  const commands: string[] = []
-  let penDown = false
-  for (const { time, mbps } of points) {
+function xAt(time: number): number {
+  return Math.max(0, (time - windowStart.value) * width / trafficWindowMs)
+}
+
+function drawSeries(points: BandwidthPoint[]) {
+  const trace: string[] = []
+  const fill: string[] = []
+  const loss: string[] = []
+  const lossMarks: string[] = []
+  let firstX = 0
+  let previous = ''
+
+  for (const { time, mbps, lossReported } of points) {
+    const x = xAt(time).toFixed(1)
     if (mbps === null) {
-      penDown = false
+      if (previous) fill.push(`V${plotBottom}H${firstX}Z`)
+      previous = ''
+      // Place a report received across a gap at the edge of the plot.
+      // It has a time, but there is no Mbps coordinate for it.
+      if (lossReported) lossMarks.push(`M${x} 1v8`)
       continue
     }
-    const x = (time - start) * width / trafficWindowMs
-    const y = 2 + (1 - mbps / maxRate.value) * (height - 4)
-    const position = x.toFixed(1) + ' ' + y.toFixed(1)
-    // A short round-capped segment makes the first reading visible.
-    commands.push(penDown ? 'L' + position : 'M' + position + 'h0')
-    penDown = true
+    const y = plotTop + (1 - mbps / maxRate.value) * (plotBottom - plotTop)
+    const position = `${x} ${y.toFixed(1)}`
+    if (previous) {
+      trace.push(`L${position}`)
+      fill.push(`L${position}`)
+      if (lossReported) loss.push(`M${previous}L${position}`)
+    } else {
+      // Show a round point even before the second reading is available.
+      firstX = Number(x)
+      trace.push(`M${position}h0`)
+      fill.push(`M${x} ${plotBottom}L${position}`)
+    }
+    if (lossReported) lossMarks.push(`M${position}h0`)
+    previous = position
   }
-  return commands.join(' ')
+  if (previous) fill.push(`V${plotBottom}H${firstX}Z`)
+  return {
+    trace: trace.join(' '),
+    fill: fill.join(' '),
+    loss: loss.join(' '),
+    lossMarks: lossMarks.join(' '),
+  }
 }
 
 async function poll() {
@@ -58,7 +93,7 @@ async function poll() {
     const sample: unknown = await response.json()
     if (!isTrafficSample(sample)) throw new Error('Invalid video traffic sample')
     if (activeRequest === request) {
-      history.value = addTrafficSample(history.value, sample)
+      history.value = addTrafficSample(history.value, sample, unavailable.value)
       unavailable.value = false
     }
   } catch {
@@ -125,8 +160,7 @@ onBeforeUnmount(() => {
     </div>
     <template v-if="enabled">
       <p v-if="unavailable" class="text-body-secondary mb-0" role="status">{{ $t('video_bandwidth.unavailable') }}</p>
-      <p v-else-if="history && !series.length" class="text-body-secondary mb-0" role="status">{{ $t('video_bandwidth.no_streams') }}</p>
-      <div v-else-if="hasRates" class="bandwidth-content">
+      <div v-if="hasRates" class="bandwidth-content">
         <ul class="bandwidth-legend list-unstyled mb-0">
           <li v-for="line in series" :key="line.id">
             <component :is="selectableSessions?.includes(line.id) ? 'button' : 'div'" class="bandwidth-readout"
@@ -135,11 +169,11 @@ onBeforeUnmount(() => {
                        @click="selectableSessions?.includes(line.id) && emit('selectStream', line.id)">
               <svg class="bandwidth-key" width="18" height="8" viewBox="0 0 18 8" aria-hidden="true"
                    :style="{ color: palette[line.color % palette.length] }">
-                <path d="M1 4H17" :stroke-dasharray="strokePatterns[line.color % strokePatterns.length]"></path>
+                <path d="M2 4H16"></path>
               </svg>
               <span class="bandwidth-name">{{ line.name || $t('video_bandwidth.unnamed', { id: line.id }) }}</span>
               <strong class="bandwidth-value">
-                {{ line.points.at(-1)?.mbps == null ? '—' : $t('video_bandwidth.rate', { n: number.format(line.points.at(-1)!.mbps!) }) }}
+                {{ unavailable || line.points.at(-1)?.mbps == null ? '—' : $t('video_bandwidth.rate', { n: number.format(line.points.at(-1)!.mbps!) }) }}
               </strong>
               <i v-if="selectableSessions?.includes(line.id)" class="fa-solid fa-angle-right" aria-hidden="true"></i>
             </component>
@@ -152,20 +186,40 @@ onBeforeUnmount(() => {
             </span>
           </div>
           <svg class="bandwidth-plot" :viewBox="'0 0 ' + width + ' ' + height" preserveAspectRatio="none"
-               role="img" :aria-label="$t('video_bandwidth.chart_label')">
-            <line v-for="y in [2, height / 2, height - 2]" :key="y" x1="0" :y1="y" :x2="width" :y2="y"></line>
-            <path v-for="line in series" :key="line.id" :d="linePath(line.points)"
-                  :stroke-dasharray="strokePatterns[line.color % strokePatterns.length]"
+               role="img" :aria-label="$t('video_bandwidth.chart_label')"
+               :aria-describedby="hasLoss || gaps.length ? 'bandwidth-events' : undefined">
+            <rect v-for="gap in gaps" :key="gap.to" class="bandwidth-gap"
+                  :x="xAt(gap.from)" :width="xAt(gap.to) - xAt(gap.from)" :y="plotTop" :height="plotBottom - plotTop"></rect>
+            <line v-for="y in [plotTop, height / 2, plotBottom]" :key="y" x1="0" :y1="y" :x2="width" :y2="y"></line>
+            <path v-for="line in plottedSeries" :key="line.id" class="bandwidth-fill" :d="line.fill"
                   :style="{ color: palette[line.color % palette.length] }"></path>
+            <path v-for="line in plottedSeries" :key="line.id" class="bandwidth-trace" :d="line.trace"
+                  :style="{ color: palette[line.color % palette.length] }"></path>
+            <template v-for="line in plottedSeries" :key="line.id">
+              <path v-if="line.loss" class="bandwidth-loss" :d="line.loss"></path>
+              <path v-if="line.lossMarks" class="bandwidth-loss-mark" :d="line.lossMarks"></path>
+            </template>
           </svg>
           <div class="bandwidth-times text-body-secondary">
             <span>{{ $t('video_bandwidth.minute_ago') }}</span>
-            <span>{{ $t('video_bandwidth.now') }}</span>
+            <span>{{ $t(unavailable ? 'video_bandwidth.last_sample' : 'video_bandwidth.now') }}</span>
           </div>
+        </div>
+        <div v-if="hasLoss || gaps.length" id="bandwidth-events" class="bandwidth-events text-body-secondary small">
+          <span v-if="hasLoss">
+            <i class="fa-solid fa-circle-exclamation bandwidth-loss-key" aria-hidden="true"></i>
+            {{ $t('video_bandwidth.loss_reported') }}
+          </span>
+          <span v-if="gaps.length">
+            <i class="fa-solid fa-square" aria-hidden="true"></i>
+            {{ $t('video_bandwidth.sample_gap') }}
+          </span>
         </div>
         <p class="text-body-secondary small mb-0">{{ $t('video_bandwidth.description') }}</p>
       </div>
-      <p v-else class="text-body-secondary mb-0" role="status">{{ $t('video_bandwidth.collecting') }}</p>
+      <p v-else-if="!unavailable" class="text-body-secondary mb-0" role="status">
+        {{ $t(history && !series.length ? 'video_bandwidth.no_streams' : 'video_bandwidth.collecting') }}
+      </p>
     </template>
   </section>
 </template>
@@ -176,6 +230,9 @@ onBeforeUnmount(() => {
   display: grid;
   gap: .8rem;
 }
+
+.bandwidth-card { --bandwidth-loss-color: #ba243b; }
+[data-bs-theme="dark"] .bandwidth-card { --bandwidth-loss-color: #ff8999; }
 
 .bandwidth-heading,
 .bandwidth-times {
@@ -227,6 +284,10 @@ button.bandwidth-readout:hover { border-color: var(--hermes-accent); }
   gap: .25rem .55rem;
   font-size: .8rem;
   font-variant-numeric: tabular-nums;
+  padding: .55rem .65rem .4rem;
+  border: 1px solid var(--hermes-line);
+  border-radius: var(--hermes-control-radius);
+  background: color-mix(in srgb, var(--hermes-panel), var(--bs-body-bg) 45%);
 }
 
 .bandwidth-ticks {
@@ -238,7 +299,7 @@ button.bandwidth-readout:hover { border-color: var(--hermes-accent); }
 
 .bandwidth-plot {
   width: 100%;
-  height: clamp(7rem, 18vw, 11rem);
+  height: clamp(8.5rem, 18vw, 11.5rem);
   overflow: visible;
   direction: ltr;
 }
@@ -248,15 +309,46 @@ button.bandwidth-readout:hover { border-color: var(--hermes-accent); }
   vector-effect: non-scaling-stroke;
 }
 
-.bandwidth-plot path,
+.bandwidth-gap {
+  fill: var(--bs-secondary-color);
+  fill-opacity: .16;
+}
+
+.bandwidth-fill {
+  fill: currentColor;
+  fill-opacity: .10;
+}
+
+:is(.bandwidth-trace, .bandwidth-loss, .bandwidth-loss-mark),
 .bandwidth-key path {
   fill: none;
   stroke: currentColor;
-  stroke-width: 2;
+  stroke-width: 2.8;
   stroke-linecap: round;
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
 }
+
+.bandwidth-plot :is(.bandwidth-loss, .bandwidth-loss-mark) {
+  stroke: var(--bandwidth-loss-color);
+  stroke-width: 3.6;
+}
+
+.bandwidth-plot .bandwidth-loss-mark {
+  stroke-width: 5;
+}
+
+.bandwidth-events {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem 1rem;
+}
+
+.bandwidth-events i {
+  margin-inline-end: .2rem;
+}
+
+.bandwidth-loss-key { color: var(--bandwidth-loss-color); }
 
 .bandwidth-times {
   grid-column: 2;

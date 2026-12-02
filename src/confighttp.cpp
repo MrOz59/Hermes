@@ -3656,7 +3656,7 @@ printf "evdi\\n" > /etc/modules-load.d/evdi.conf')EVDI";
     send_response(response, output_tree);
   }
 
-  /// Sample cumulative send counters for the Web UI bandwidth graph.
+  /// Sample cumulative send and reported-loss counters for the Web UI bandwidth graph.
   void getSessionVideoTraffic(resp_https_t response, req_https_t request) {
     if (!authenticate(response, request)) {
       return;
@@ -3672,6 +3672,7 @@ printf "evdi\\n" > /etc/modules-load.d/evdi.conf')EVDI";
         {"id", session.id},
         {"client_name", session.client_name},
         {"bytes_sent", std::to_string(session.bytes_sent)},
+        {"reported_lost_frames", std::to_string(session.reported_lost_frames)},
       });
     }
     send_response(response, {

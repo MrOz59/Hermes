@@ -22,6 +22,7 @@ defineProps<{
 
 <style scoped>
 .portal-link {
+  position: relative;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
@@ -39,6 +40,50 @@ defineProps<{
   color: var(--bs-body-color);
   border-color: var(--hermes-accent);
   background: var(--hermes-highlight);
+}
+
+/* The two corner strokes share the tile's focus and hover state. */
+.portal-link::before,
+.portal-link::after {
+  position: absolute;
+  width: .75rem;
+  height: .75rem;
+  border: solid var(--hermes-accent-text);
+  opacity: 0;
+  pointer-events: none;
+  content: '';
+}
+
+.portal-link::before {
+  top: .2rem;
+  left: .2rem;
+  border-width: 1px 0 0 1px;
+  transform-origin: top left;
+}
+
+.portal-link::after {
+  right: .2rem;
+  bottom: .2rem;
+  border-width: 0 1px 1px 0;
+  transform-origin: bottom right;
+}
+
+.portal-link:is(:hover, :focus-visible)::before,
+.portal-link:is(:hover, :focus-visible)::after {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .portal-link::before,
+  .portal-link::after {
+    transform: scale(.25);
+    transition: opacity 160ms ease-out, transform 190ms ease-out;
+  }
+
+  .portal-link:is(:hover, :focus-visible)::before,
+  .portal-link:is(:hover, :focus-visible)::after {
+    transform: scale(1);
+  }
 }
 
 .portal-link-icon {

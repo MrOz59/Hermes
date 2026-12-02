@@ -696,6 +696,8 @@
         "welcome": "Streaming dashboard",
         "checking_local_status": "Checking local status…",
         "host_readiness": "Host readiness",
+        "host_check_failed": "Hermes could not check local readiness. Try refreshing again.",
+        "host_startup_error": "Hermes reported a startup error. See the startup notice above.",
         "host_ready": "No local Hermes configuration warnings detected.",
         "refresh_status": "Refresh host status"
     },

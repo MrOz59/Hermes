@@ -141,11 +141,26 @@
 }
 
 main h1 {
+    position: relative;
     font-family: var(--hermes-display-font);
     font-size: clamp(2.2rem, 5vw, 3rem);
     font-weight: 400;
     line-height: 1.06;
     overflow-wrap: anywhere;
+}
+
+main h1::after {
+    position: absolute;
+    inset-inline-start: 0;
+    inset-block-end: -.24rem;
+    width: min(100%, 3rem);
+    height: 1px;
+    background: var(--hermes-accent);
+    content: '';
+}
+
+main .auth-heading::after {
+    inset-inline-start: 3.4rem;
 }
 
 :where(a, button, input, select, textarea):focus-visible {
@@ -394,7 +409,28 @@ main h1 {
         to { opacity: 1; }
     }
 
-    main :where(h1, .portal-panel, .workspace-table-panel, .configuration-navigation, .configuration-panel, .password-panel, .diagnostics-panel, .card, .pairing-form, .config-page) {
+    @keyframes hermes-title-rise {
+        from { opacity: 0; transform: translateY(4px); }
+    }
+
+    @keyframes hermes-title-rule {
+        from { opacity: 0; scale: 0 1; }
+    }
+
+    main h1 {
+        animation: hermes-title-rise 260ms ease-out both;
+    }
+
+    main h1::after {
+        transform-origin: left;
+        animation: hermes-title-rule 280ms ease-out 70ms both;
+    }
+
+    [dir="rtl"] main h1::after {
+        transform-origin: right;
+    }
+
+    main :where(.portal-panel, .workspace-table-panel, .configuration-navigation, .configuration-panel, .password-panel, .diagnostics-panel, .card, .pairing-form) {
         animation: hermes-reveal 220ms ease-out;
     }
 

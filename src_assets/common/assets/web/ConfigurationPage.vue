@@ -293,9 +293,27 @@ export default defineComponent({
       });
   },
   methods: {
-    selectTab(id: string) {
+    async selectTab(id: string) {
+      if (id === this.currentTab) return;
+      const navigation = this.$refs.configurationNavigation as HTMLElement | undefined;
+      const motion = window.matchMedia('(prefers-reduced-motion: no-preference)').matches;
+      const previous = motion ? navigation?.querySelector('.configuration-indicator')?.getBoundingClientRect() : undefined;
       this.currentTab = id;
       window.history.replaceState(window.history.state, '', '#' + id);
+      if (!previous) return;
+
+      await this.$nextTick();
+      if (this.currentTab !== id) return;
+      const indicator = navigation?.querySelector('.configuration-indicator');
+      if (!indicator?.animate) return;
+      const active = indicator.getBoundingClientRect();
+      if (!active.width || !active.height) return;
+      // Animate the new indicator from the old one's visible position. Its
+      // resting position stays tied to the active link even on a scrolled bar.
+      indicator.animate([
+        { transform: `translate(${previous.left - active.left}px, ${previous.top - active.top}px) scale(${previous.width / active.width}, ${previous.height / active.height})` },
+        { transform: 'none' },
+      ], { duration: 180, easing: 'ease-out' });
     },
     forceUpdate() {
       this.$forceUpdate()
@@ -437,12 +455,13 @@ export default defineComponent({
     </header>
 
     <div v-if="config" class="configuration-layout">
-      <nav class="configuration-navigation" :aria-label="$t('config.configuration')">
+      <nav ref="configurationNavigation" class="configuration-navigation" :aria-label="$t('config.configuration')">
         <a v-for="tab in tabs" :key="tab.id" class="configuration-link"
           :href="'#' + tab.id" :aria-current="tab.id === currentTab ? 'true' : undefined"
           @click.prevent="selectTab(tab.id)">
           <i class="fa-solid fa-fw" :class="tabIcons[tab.id]" aria-hidden="true"></i>
           <span>{{ tab.name }}</span>
+          <span v-if="tab.id === currentTab" class="configuration-indicator" aria-hidden="true"></span>
         </a>
       </nav>
 
@@ -537,6 +556,7 @@ export default defineComponent({
 }
 
 .configuration-link {
+  position: relative;
   display: flex;
   flex: 0 0 auto;
   align-items: center;
@@ -559,6 +579,16 @@ export default defineComponent({
   background: var(--bs-primary-bg-subtle);
 }
 
+.configuration-indicator {
+  position: absolute;
+  inset-inline: .4rem;
+  inset-block-end: 0;
+  height: 2px;
+  background: var(--hermes-accent-text);
+  transform-origin: top left;
+  pointer-events: none;
+}
+
 .configuration-panel {
   min-width: 0;
   border: 1px solid var(--hermes-outline);
@@ -568,6 +598,16 @@ export default defineComponent({
 
 .configuration-panel :deep(.config-page) {
   padding: clamp(1rem, 3vw, 1.65rem);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes configuration-pane-enter {
+    from { opacity: 0; transform: translateY(3px); }
+  }
+
+  .configuration-panel :deep(.config-page) {
+    animation: configuration-pane-enter 180ms ease-out;
+  }
 }
 
 .configuration-panel :deep(.pre-wrap) {
@@ -610,6 +650,13 @@ export default defineComponent({
 
   .configuration-link {
     flex: 0 1 auto;
+  }
+
+  .configuration-indicator {
+    inset-inline: 0 auto;
+    inset-block: .35rem;
+    width: 2px;
+    height: auto;
   }
 }
 </style>

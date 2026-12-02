@@ -37,6 +37,8 @@ export default defineComponent({
       nightlyVersion: null as HermesVersion | null,
       nightlyCommit: null as string | null,
       loading: true,
+      readinessFailed: false,
+      readinessFeedback: null as 'ready' | 'warning' | 'error' | null,
       updateLoading: true,
       updateError: false,
       logs: null as string | null,
@@ -46,20 +48,35 @@ export default defineComponent({
     await this.refresh();
   },
   methods: {
-    async refresh() {
+    async refresh(showFeedback = false) {
+      this.readinessFeedback = null;
       await this.loadStatus();
+      if (showFeedback) this.readinessFeedback = this.readinessResult;
       await this.loadUpdates();
     },
     async loadStatus() {
       this.loading = true;
+      this.updateLoading = true;
+      this.readinessFailed = false;
       try {
-        this.config = await fetch("./api/config").then((r) => r.json());
+        const response = await fetch("./api/config");
+        if (!response.ok) throw new Error(`Configuration request failed (${response.status})`);
+        const config: ConfigurationResponse | null = await response.json();
+        if (!config || typeof config.platform !== 'string') {
+          throw new Error('Invalid configuration response');
+        }
+        this.config = config;
       } catch (e) {
+        this.readinessFailed = true;
         console.error(e);
       }
       try {
-        this.logs = (await fetch("./api/logs").then(r => r.text()))
+        const response = await fetch("./api/logs");
+        if (!response.ok) throw new Error(`Logs request failed (${response.status})`);
+        this.logs = await response.text();
       } catch (e) {
+        this.logs = null;
+        this.readinessFailed = true;
         console.error(e);
       }
       this.loading = false;
@@ -156,6 +173,15 @@ export default defineComponent({
       // with used to blank the whole page rather than drop one banner.
       return computeHostWarnings(this.config);
     },
+    readinessResult(): 'ready' | 'warning' | 'error' {
+      if (this.readinessFailed || this.hasStartupErrors || this.hostWarnings.some(warning => warning.level === 'danger')) {
+        return 'error';
+      }
+      return this.hostWarnings.length > 0 ? 'warning' : 'ready';
+    },
+    hasStartupErrors() {
+      return this.fancyLogs.some(log => log.level === 'Fatal');
+    },
     /** Parse the text errors, calculating the text, the timestamp and the level */
     fancyLogs() {
       if (!this.logs) return [];
@@ -182,7 +208,7 @@ export default defineComponent({
         <i class="fa-solid fa-arrow-up-right-from-square portal-website-arrow" aria-hidden="true"></i>
       </a>
     </header>
-    <div class="alert alert-danger" v-if="fancyLogs.find(x => x.level === 'Fatal')">
+    <div class="alert alert-danger" v-if="hasStartupErrors">
       <div style="line-height: 32px;">
         <i class="fas fa-circle-exclamation" style="font-size: 32px;margin-right: 0.25em;"></i>
         <p v-html="$t('index.startup_errors')"></p>
@@ -251,20 +277,35 @@ export default defineComponent({
             {{ $t('index.host_readiness') }}
           </h2>
           <button type="button" class="btn btn-outline-primary btn-sm portal-refresh" :aria-label="$t('index.refresh_status')"
-                  :disabled="loading || updateLoading" @click="refresh">
+                  :disabled="loading || updateLoading" @click="refresh(true)">
             <i class="fa-solid fa-arrows-rotate" :class="{'fa-spin': loading || updateLoading}" aria-hidden="true"></i>
           </button>
         </div>
-        <div v-if="loading" class="text-body-secondary" role="status">{{ $t('index.checking_local_status') }}</div>
-        <div v-else-if="hostWarnings.length === 0" class="alert alert-success mb-0">
-          {{ $t('index.host_ready') }}
-        </div>
-        <div v-else class="d-grid gap-2">
-          <div v-for="warning in hostWarnings" :key="warning.id" class="alert mb-0" :class="warning.level === 'danger' ? 'alert-danger' : 'alert-warning'">
-            <div class="fw-semibold">{{ warning.title }}</div>
-            <div>{{ warning.message }}</div>
-            <a v-if="warning.href" class="btn btn-sm btn-outline-primary mt-2" :href="warning.href">{{ warning.action }}</a>
+        <div class="readiness-result d-grid gap-2" :class="readinessFeedback && ['readiness-refreshed', 'readiness-' + readinessFeedback]"
+             role="status" :aria-busy="loading">
+          <div v-if="loading" class="text-body-secondary">{{ $t('index.checking_local_status') }}</div>
+          <div v-else-if="readinessFailed" class="alert alert-danger mb-0">
+            <i class="fa-solid fa-circle-exclamation me-1" aria-hidden="true"></i>
+            {{ $t('index.host_check_failed') }}
           </div>
+          <template v-else>
+            <div v-if="hasStartupErrors" class="alert alert-danger mb-0">
+              <i class="fa-solid fa-circle-exclamation me-1" aria-hidden="true"></i>
+              {{ $t('index.host_startup_error') }}
+            </div>
+            <div v-else-if="hostWarnings.length === 0" class="alert alert-success mb-0">
+              <i class="fa-solid fa-check me-1" aria-hidden="true"></i>
+              {{ $t('index.host_ready') }}
+            </div>
+            <div v-for="warning in hostWarnings" :key="warning.id" class="alert mb-0" :class="warning.level === 'danger' ? 'alert-danger' : 'alert-warning'">
+              <div class="fw-semibold">
+                <i class="fa-solid fa-triangle-exclamation me-1" aria-hidden="true"></i>
+                {{ warning.title }}
+              </div>
+              <div>{{ warning.message }}</div>
+              <a v-if="warning.href" class="btn btn-sm btn-outline-primary mt-2" :href="warning.href">{{ warning.action }}</a>
+            </div>
+          </template>
         </div>
       </section>
     </div>
@@ -348,6 +389,41 @@ export default defineComponent({
   flex: none;
   width: 2.25rem;
   min-height: 2.25rem;
+}
+
+.readiness-result {
+  position: relative;
+}
+
+.readiness-ready {
+  --readiness-color: var(--bs-success-text-emphasis);
+}
+
+.readiness-warning {
+  --readiness-color: var(--bs-warning-text-emphasis);
+}
+
+.readiness-error {
+  --readiness-color: var(--bs-danger-text-emphasis);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .readiness-refreshed::after {
+    position: absolute;
+    inset: auto .3rem 0;
+    height: 2px;
+    background: var(--readiness-color);
+    pointer-events: none;
+    transform-origin: center;
+    animation: readiness-sweep 320ms ease-out both;
+    content: '';
+  }
+
+  @keyframes readiness-sweep {
+    from { opacity: .95; transform: scaleX(.05); }
+    70% { opacity: .7; }
+    to { opacity: 0; transform: scaleX(1); }
+  }
 }
 
 .portal-status section > .alert:last-child {

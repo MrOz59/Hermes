@@ -224,7 +224,6 @@ export default defineComponent({
       <a class="portal-website" :href="hermesWebsite" target="_blank" rel="noopener noreferrer" :aria-label="$t('resource_card.website')">
         <i class="fa-solid fa-globe" aria-hidden="true"></i>
         <span class="d-none d-sm-inline">{{ $t('resource_card.website') }}</span>
-        <i class="fa-solid fa-arrow-up-right-from-square portal-website-arrow" aria-hidden="true"></i>
       </a>
     </header>
     <div class="alert alert-danger" v-if="hasStartupErrors">
@@ -243,7 +242,7 @@ export default defineComponent({
     <div class="portal-status">
       <section v-if="config" class="portal-panel" aria-labelledby="version-heading">
         <h2 id="version-heading" class="portal-heading">
-          <i class="fa-solid fa-circle-arrow-up" aria-hidden="true"></i>
+          <i class="fa-solid fa-circle-arrow-up hermes-icon-green" aria-hidden="true"></i>
           Hermes {{ config.version }}
         </h2>
         <div v-if="updateLoading" class="text-body-secondary">
@@ -291,8 +290,8 @@ export default defineComponent({
       </section>
       <section class="portal-panel" aria-labelledby="readiness-heading">
         <div class="portal-status-heading">
-          <h2 id="readiness-heading" class="portal-heading">
-            <i class="fa-solid fa-gauge-high" aria-hidden="true"></i>
+          <h2 id="readiness-heading" class="portal-heading mb-0">
+            <i class="fa-solid fa-gauge-high hermes-icon-teal" aria-hidden="true"></i>
             {{ $t('index.host_readiness') }}
           </h2>
           <button type="button" class="btn btn-outline-primary btn-sm portal-refresh" :aria-label="$t('index.refresh_status')"
@@ -394,10 +393,6 @@ export default defineComponent({
   color: var(--hermes-accent-text);
 }
 
-.portal-website-arrow {
-  font-size: .66rem;
-}
-
 .portal-status,
 .portal-directory {
   display: grid;
@@ -415,9 +410,10 @@ export default defineComponent({
 
 .portal-status-heading {
   display: flex;
-  align-items: start;
+  align-items: center;
   justify-content: space-between;
   gap: .5rem;
+  margin-block-end: .65rem;
 }
 
 .portal-refresh {
@@ -493,7 +489,6 @@ export default defineComponent({
   .portal-page-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
   .portal-page-header h1 { font-size: clamp(1.9rem, 8vw, 2.5rem); }
   .portal-website { justify-content: center; width: 2.75rem; height: 2.75rem; padding: 0; }
-  .portal-website-arrow { display: none; }
   .portal-status { gap: .55rem; }
   .portal-status .alert { padding: .45rem .55rem; font-size: .86rem; }
   .portal-status .portal-heading { margin-bottom: .45rem; }

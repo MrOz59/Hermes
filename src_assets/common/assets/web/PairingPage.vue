@@ -808,7 +808,7 @@ export default defineComponent({
       <div class="card-body">
         <div class="p-2">
           <div class="workspace-toolbar pairing-section-header">
-            <h2 id="unpair" class="portal-heading"><i class="fa-solid fa-laptop" aria-hidden="true"></i> {{ $t('pin.device_management') }}</h2>
+            <h2 id="unpair" class="portal-heading"><i class="fa-solid fa-laptop hermes-icon-violet" aria-hidden="true"></i> {{ $t('pin.device_management') }}</h2>
             <button class="btn btn-danger" :disabled="unpairAllPressed" @click="unpairAll">
               {{ $t('pin.unpair_all') }}
             </button>
@@ -937,7 +937,7 @@ export default defineComponent({
       <div class="card-body">
         <div class="p-2">
           <div class="workspace-toolbar pairing-section-header">
-            <h2 id="sessions" class="portal-heading"><i class="fa-solid fa-layer-group" aria-hidden="true"></i> {{ $t('pin.sessions') }}</h2>
+            <h2 id="sessions" class="portal-heading"><i class="fa-solid fa-layer-group hermes-icon-teal" aria-hidden="true"></i> {{ $t('pin.sessions') }}</h2>
             <button class="btn btn-outline-primary" :aria-label="$t('pin.refresh_sessions')" @click="refreshSessions">
               <i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i>
             </button>

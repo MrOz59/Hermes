@@ -22,7 +22,7 @@ function bounded(value: number, ceiling: number) {
 <template>
   <section class="portal-panel" aria-labelledby="host-resources-heading">
     <h2 id="host-resources-heading" class="portal-heading">
-      <i class="fa-solid fa-server" aria-hidden="true"></i> {{ $t('dashboard.host_resources') }}
+      <i class="fa-solid fa-server hermes-icon-violet" aria-hidden="true"></i> {{ $t('dashboard.host_resources') }}
     </h2>
     <div class="resource-grid">
       <article v-for="resource in resources" :key="resource.id" class="resource-card" :class="'resource-' + resource.id"

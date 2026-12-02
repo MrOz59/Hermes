@@ -87,20 +87,26 @@
     --hermes-display-font: 'Instrument Serif', var(--bs-body-font-family);
     --hermes-accent: #4694ef;
     --hermes-accent-text: #1756a1;
-    --hermes-line: #dce4ed;
-    --hermes-outline: #c2cfdd;
+    --hermes-line: #c8d1df;
+    --hermes-outline: #b6c2d4;
     --hermes-panel-radius: .375rem;
     --hermes-control-radius: .25rem;
-    --hermes-panel: #fff;
-    --hermes-tile: #f5f8fc;
-    --hermes-highlight: #e9f2ff;
-    --bs-body-bg: #f5f7fa;
-    --bs-body-bg-rgb: 245, 247, 250;
+    --hermes-panel: #eef0f6;
+    --hermes-tile: #e4e9f3;
+    --hermes-highlight: #dce7fa;
+    --hermes-header-bg: linear-gradient(105deg, #e6daf3, #d1dff7);
+    --hermes-violet: #64419a;
+    --hermes-teal: #076961;
+    --hermes-amber: #805211;
+    --hermes-rose: #963652;
+    --hermes-green: #2b632c;
+    --bs-body-bg: #dfe4ee;
+    --bs-body-bg-rgb: 223, 228, 238;
     --bs-body-color: #172235;
     --bs-body-color-rgb: 23, 34, 53;
-    --bs-secondary-color: #536278;
-    --bs-secondary-bg: #eaf0f7;
-    --bs-tertiary-bg: #eef3f8;
+    --bs-secondary-color: #48576d;
+    --bs-secondary-bg: #d5deeb;
+    --bs-tertiary-bg: #e4e9f3;
     --bs-border-color: var(--hermes-line);
     --bs-primary: #1756a1;
     --bs-primary-rgb: 23, 86, 161;
@@ -108,7 +114,7 @@
     --bs-link-color-rgb: 23, 86, 161;
     --bs-link-hover-color: #123d72;
     --bs-link-hover-color-rgb: 18, 61, 114;
-    --bs-primary-bg-subtle: #e9f2ff;
+    --bs-primary-bg-subtle: var(--hermes-highlight);
     --bs-primary-border-subtle: #b7d3f7;
     --bs-primary-text-emphasis: #174d88;
 }
@@ -116,18 +122,24 @@
 :root[data-bs-theme="dark"] {
     --hermes-accent: #70a8f8;
     --hermes-accent-text: #9bc4ff;
-    --hermes-line: #2b384b;
-    --hermes-outline: #3b4c63;
-    --hermes-panel: #131e2e;
-    --hermes-tile: #172439;
-    --hermes-highlight: #1c3454;
-    --bs-body-bg: #0b1422;
-    --bs-body-bg-rgb: 11, 20, 34;
+    --hermes-line: #36455a;
+    --hermes-outline: #42526b;
+    --hermes-panel: #1a2638;
+    --hermes-tile: #222f44;
+    --hermes-highlight: #263e60;
+    --hermes-header-bg: linear-gradient(105deg, #342644, #1a2d48);
+    --hermes-violet: #c5a7ff;
+    --hermes-teal: #71d9cc;
+    --hermes-amber: #f1c479;
+    --hermes-rose: #f5a3bd;
+    --hermes-green: #a1df91;
+    --bs-body-bg: #0d111c;
+    --bs-body-bg-rgb: 13, 17, 28;
     --bs-body-color: #eaf0fa;
     --bs-body-color-rgb: 234, 240, 250;
     --bs-secondary-color: #a5b3c8;
-    --bs-secondary-bg: #213047;
-    --bs-tertiary-bg: #172439;
+    --bs-secondary-bg: #2c3b51;
+    --bs-tertiary-bg: #222f44;
     --bs-border-color: var(--hermes-line);
     --bs-primary: #70a8f8;
     --bs-primary-rgb: 112, 168, 248;
@@ -135,7 +147,7 @@
     --bs-link-color-rgb: 155, 196, 255;
     --bs-link-hover-color: #c2dbff;
     --bs-link-hover-color-rgb: 194, 219, 255;
-    --bs-primary-bg-subtle: #1c3454;
+    --bs-primary-bg-subtle: var(--hermes-highlight);
     --bs-primary-border-subtle: #3d648f;
     --bs-primary-text-emphasis: #9bc4ff;
 }
@@ -145,6 +157,7 @@ main h1 {
     font-family: var(--hermes-display-font);
     font-size: clamp(2.2rem, 5vw, 3rem);
     font-weight: 400;
+    letter-spacing: .025em;
     line-height: 1.06;
     overflow-wrap: anywhere;
 }
@@ -244,13 +257,22 @@ main .auth-heading::after {
     margin: 0 0 .7rem;
     font-size: clamp(1.05rem, 2.25vw, 1.2rem);
     font-weight: 700;
-    letter-spacing: -.02em;
 }
 
 .portal-heading > i {
-    color: var(--hermes-accent-text);
     font-size: .9em;
 }
+
+:where(.portal-heading, .configuration-link, .diagnostics-panel h2, .header .navbar-nav .nav-link) > i {
+    color: var(--hermes-icon-color, var(--hermes-accent-text));
+}
+
+.hermes-icon-violet { --hermes-icon-color: var(--hermes-violet); }
+.hermes-icon-teal { --hermes-icon-color: var(--hermes-teal); }
+.hermes-icon-amber { --hermes-icon-color: var(--hermes-amber); }
+.hermes-icon-rose { --hermes-icon-color: var(--hermes-rose); }
+.hermes-icon-green { --hermes-icon-color: var(--hermes-green); }
+.hermes-icon-neutral { --hermes-icon-color: var(--bs-secondary-color); }
 
 .portal-grid {
     display: grid;
@@ -437,14 +459,6 @@ main .auth-heading::after {
     :is(.portal-link, .navbar .nav-link, .configuration-link, .workspace-table-help summary, .btn, .form-control, .form-select) {
         transition: background-color 160ms ease-out, color 160ms ease-out,
             border-color 160ms ease-out, box-shadow 160ms ease-out, transform 160ms ease-out;
-    }
-
-    .portal-link-arrow {
-        transition: color 160ms ease-out, transform 160ms ease-out;
-    }
-
-    .portal-link:is(:hover, :focus-visible) .portal-link-arrow {
-        transform: translate(2px, -2px);
     }
 
     :is(.btn, .portal-link, .navbar .nav-link, .configuration-link):active:not(:disabled, .disabled) {

@@ -26,7 +26,7 @@ async function selectDevice(id: string, event: MouseEvent) {
 <template>
   <section class="portal-panel" aria-labelledby="paired-devices-heading">
     <h2 id="paired-devices-heading" class="portal-heading">
-      <i class="fa-solid fa-network-wired" aria-hidden="true"></i> {{ $t('dashboard.paired_devices') }}
+      <i class="fa-solid fa-network-wired hermes-icon-violet" aria-hidden="true"></i> {{ $t('dashboard.paired_devices') }}
     </h2>
     <p v-if="!devices.length" class="text-body-secondary mb-0">
       {{ $t('dashboard.no_devices') }} <a href="./pin">{{ $t('dashboard.pair_device') }}</a>

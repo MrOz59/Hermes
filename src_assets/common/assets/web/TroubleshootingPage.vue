@@ -176,7 +176,7 @@ export default defineComponent({
     <div class="diagnostics-layout">
       <section class="diagnostics-panel" aria-labelledby="status">
         <h2 id="status" class="h5 mb-3">
-          <i class="fa-solid fa-wave-square fa-fw me-1 text-primary-emphasis" aria-hidden="true"></i>
+          <i class="fa-solid fa-wave-square fa-fw me-1 hermes-icon-teal" aria-hidden="true"></i>
           Server status
         </h2>
         <template v-if="metrics">
@@ -233,7 +233,7 @@ export default defineComponent({
 
       <section class="diagnostics-panel diagnostics-action" aria-labelledby="report">
         <h2 id="report" class="h5">
-          <i class="fa-solid fa-file-arrow-down fa-fw me-1 text-primary-emphasis" aria-hidden="true"></i>
+          <i class="fa-solid fa-file-arrow-down fa-fw me-1 hermes-icon-violet" aria-hidden="true"></i>
           {{ $t('troubleshooting.report') }}
         </h2>
         <p class="text-body-secondary">{{ $t('troubleshooting.report_desc') }}</p>
@@ -286,7 +286,7 @@ export default defineComponent({
 
       <section class="diagnostics-panel diagnostics-logs" aria-labelledby="logs">
         <h2 id="logs" class="h5">
-          <i class="fa-solid fa-terminal fa-fw me-1 text-primary-emphasis" aria-hidden="true"></i>
+          <i class="fa-solid fa-terminal fa-fw me-1 hermes-icon-amber" aria-hidden="true"></i>
           {{ $t('troubleshooting.logs') }}
         </h2>
         <p class="text-body-secondary">{{ $t('troubleshooting.logs_desc') }}</p>

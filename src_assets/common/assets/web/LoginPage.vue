@@ -85,7 +85,7 @@ export default defineComponent({
     <div class="portal-panel auth-panel">
       <header>
         <h1 class="auth-heading">
-          <span><img src="/images/logo-hermes.svg" width="34" height="34" alt=""></span>
+          <span><img src="/assets/images/logo-hermes.svg" width="34" height="34" alt=""></span>
           {{ $t('welcome.greeting') }}
         </h1>
       </header>

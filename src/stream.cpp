@@ -4,6 +4,8 @@
  */
 
 // standard includes
+#include <atomic>
+#include <chrono>
 #include <csignal>
 #include <cstring>
 #include <fstream>
@@ -39,6 +41,7 @@ extern "C" {
 #include "process.h"
 #include "session_activity_counter.h"
 #include "stream.h"
+#include "stream_history.h"
 #include "sync.h"
 #include "system_tray.h"
 #include "thread_safe.h"
@@ -402,6 +405,11 @@ namespace stream {
 
     struct {
       std::string ping_payload;
+      /// Name at launch. The paired device name can change during the stream.
+      std::string client_name;
+      std::atomic<std::uint64_t> bytes_sent {0};
+      std::atomic<std::uint64_t> frames_sent {0};
+      std::atomic<std::int64_t> last_loss_ms {0};
 
       int lowseq;
       udp::endpoint peer;
@@ -448,6 +456,8 @@ namespace stream {
 
       net::peer_t peer;
       std::uint32_t seq;
+      std::atomic<std::int64_t> rtt_ms {-1};
+      std::atomic<std::int64_t> rtt_variation_ms {-1};
 
       /// graceful_stop() asked the control thread to tell the client why the
       /// stream ends before it lets the session go.
@@ -478,6 +488,11 @@ namespace stream {
 
     std::atomic<session::state_e> state;
     std::atomic<session::termination_reason_e> termination_reason {session::termination_reason_e::UNKNOWN};
+    std::chrono::steady_clock::time_point started_at;
+    std::chrono::system_clock::time_point connected_at;
+    // The end timestamps are protected by termination_stats_mutex.
+    std::chrono::steady_clock::time_point ended_at;
+    std::chrono::system_clock::time_point disconnected_at;
 
     /// Gaps in what the client sends on the control connection.
     client_link_monitor_t client_link;
@@ -1189,6 +1204,10 @@ namespace stream {
       BOOST_LOG(verbose) << "Client lost "sv << report->missing_packets() << " packets of frame "sv << report->frame_index
                          << (report->lost() ? " and dropped it"sv : "; parity repaired them"sv);
       session->video_loss.on_report(*report);
+      if (report->lost()) {
+        const auto now = std::chrono::steady_clock::now().time_since_epoch();
+        session->video.last_loss_ms.store(std::chrono::duration_cast<std::chrono::milliseconds>(now).count(), std::memory_order_relaxed);
+      }
     });
 
     server->map(packetTypes[IDX_START_A], [&](session_t *session, const std::string_view &payload) {
@@ -1402,6 +1421,7 @@ namespace stream {
     // termination when we shut down.
     auto shutdown_event = mail::man->event<bool>(mail::shutdown);
     auto broadcast_shutdown_event = mail::man->event<bool>(mail::broadcast_shutdown);
+    auto next_network_sample = std::chrono::steady_clock::now();
     while (!shutdown_event->peek() && !broadcast_shutdown_event->peek()) {
       bool has_session_awaiting_peer = false;
 
@@ -1409,6 +1429,10 @@ namespace stream {
         auto lg = server->_sessions.lock();
 
         auto now = std::chrono::steady_clock::now();
+        const bool sample_network = now >= next_network_sample;
+        if (sample_network) {
+          next_network_sample = now + 1s;
+        }
 
         KITTY_WHILE_LOOP(auto pos = std::begin(*server->_sessions), pos != std::end(*server->_sessions), {
           // Don't perform additional session processing if we're shutting down
@@ -1452,6 +1476,11 @@ namespace stream {
           if (!session->control.peer) {
             has_session_awaiting_peer = true;
           } else {
+            if (const auto *peer = session->control.peer; sample_network && peer->lastReceiveTime) {
+              // ENet owns these fields on this thread. Publish copies for the Web UI.
+              session->control.rtt_ms.store(peer->roundTripTime, std::memory_order_relaxed);
+              session->control.rtt_variation_ms.store(peer->roundTripTimeVariance, std::memory_order_relaxed);
+            }
             auto &feedback_queue = session->control.feedback_queue;
             while (feedback_queue->peek()) {
               auto feedback_msg = feedback_queue->pop();
@@ -1832,6 +1861,7 @@ namespace stream {
         size_t ratecontrol_group_packets_sent = 0;
 
         auto blockIndex = 0;
+        bool sent_frame = false;
         std::for_each(fec_blocks_begin, fec_blocks_end, [&](std::string_view &current_payload) {
           auto packets = (current_payload.size() + (blocksize - 1)) / blocksize;
 
@@ -1946,9 +1976,9 @@ namespace stream {
               batch_info.block_count = current_batch_size;
 
               frame_send_batch_latency_logger.first_point_now();
-              // Use a batched send if it's supported on this platform
-              if (!platf::send_batch(batch_info)) {
-                // Batched send is not available, so send each packet individually
+              auto packets_sent = platf::send_batch(batch_info);
+              if (packets_sent < current_batch_size) {
+                // Retry the batch packet by packet if the batched send did not complete.
                 BOOST_LOG(verbose) << "Falling back to unbatched send"sv;
                 for (auto y = 0; y < current_batch_size; y++) {
                   auto send_info = platf::send_info_t {
@@ -1962,10 +1992,20 @@ namespace stream {
                     session->localAddress,
                   };
 
-                  platf::send(send_info);
+                  if (platf::send(send_info)) {
+                    ++packets_sent;
+                  }
                 }
               }
               frame_send_batch_latency_logger.second_point_now_and_log();
+              if (packets_sent && !sent_frame) {
+                session->video.frames_sent.fetch_add(1, std::memory_order_relaxed);
+                sent_frame = true;
+              }
+              session->video.bytes_sent.fetch_add(
+                std::uint64_t {packets_sent} * (shards.prefixsize + shards.blocksize),
+                std::memory_order_relaxed
+              );
 
               ratecontrol_group_packets_sent += current_batch_size;
               ratecontrol_frame_packets_sent += current_batch_size;
@@ -2400,6 +2440,35 @@ namespace stream {
       return session.state.load(std::memory_order_relaxed);
     }
 
+    std::optional<video_traffic_t> video_traffic(const session_t &session) {
+      if (session.state.load(std::memory_order_relaxed) != state_e::RUNNING) {
+        return std::nullopt;
+      }
+
+      const auto bytes_sent = session.video.bytes_sent.load(std::memory_order_relaxed);
+      if (!bytes_sent) {
+        return std::nullopt;
+      }
+
+      const auto now_ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+      const auto loss_ms = session.video.last_loss_ms.load(std::memory_order_relaxed);
+      const auto &format = session.config.monitor;
+      return video_traffic_t {
+        session.launch_session_id,
+        session.video.client_name,
+        bytes_sent,
+        session.device_uuid,
+        std::chrono::duration_cast<std::chrono::milliseconds>(session.connected_at.time_since_epoch()).count(),
+        format.videoFormat, format.width, format.height, format.framerate,
+        session.control.rtt_ms.load(std::memory_order_relaxed),
+        session.control.rtt_variation_ms.load(std::memory_order_relaxed),
+        session.video.frames_sent.load(std::memory_order_relaxed),
+        session.video_loss.dropped_frames(),
+        session.video_loss.reported_blocks(),
+        loss_ms != 0 && now_ms - loss_ms <= 10'000,
+      };
+    }
+
     inline bool send(session_t& session, const std::string_view &payload) {
       return session.broadcast_ref->control_server.send(payload, session.control.peer);
     }
@@ -2443,6 +2512,29 @@ namespace stream {
     std::optional<std::chrono::steady_clock::time_point> last_termination_time_v;
     uint64_t total_ended_v {0};
     uint64_t client_lost_count_v {0};
+
+    stream_history_t &history_store() {
+      static stream_history_t store {
+        config::sunshine.flags[config::flag::FRESH_STATE] || config::nvhttp.file_state.empty() ?
+          std::filesystem::path {} : std::filesystem::path {config::nvhttp.file_state + ".streams.json"}
+      };
+      return store;
+    }
+
+    std::optional<client_stream_history_t> video_history(const std::string &client_id) {
+      return history_store().find(client_id);
+    }
+
+    void record_termination(session_t &session, termination_reason_e reason) {
+      std::lock_guard lock {termination_stats_mutex};
+      session.ended_at = std::chrono::steady_clock::now();
+      session.disconnected_at = std::chrono::system_clock::now();
+      last_termination_time_v = session.ended_at;
+      ++total_ended_v;
+      if (reason == termination_reason_e::CLIENT_LOST) {
+        ++client_lost_count_v;
+      }
+    }
 
     std::string_view termination_reason_str(termination_reason_e reason) {
       switch (reason) {
@@ -2499,14 +2591,7 @@ namespace stream {
       // Record reconnection/termination stats. Only the stop() that won the
       // RUNNING->STOPPING transition reaches here, so each session-end is
       // counted exactly once.
-      {
-        std::lock_guard lg {termination_stats_mutex};
-        last_termination_time_v = std::chrono::steady_clock::now();
-        ++total_ended_v;
-        if (reason == termination_reason_e::CLIENT_LOST) {
-          ++client_lost_count_v;
-        }
-      }
+      record_termination(session, reason);
 
       if (const auto silences = session.client_link.silence_count()) {
         BOOST_LOG(info) << "Client ["sv << session.device_name << "] went silent "sv << silences
@@ -2553,14 +2638,7 @@ namespace stream {
 
       // Count this session-end too (graceful_stop wins its own RUNNING->STOPPING
       // transition, so it never overlaps with the stop() accounting above).
-      {
-        std::lock_guard lg {termination_stats_mutex};
-        last_termination_time_v = std::chrono::steady_clock::now();
-        ++total_ended_v;
-        if (graceful_reason == termination_reason_e::CLIENT_LOST) {
-          ++client_lost_count_v;
-        }
-      }
+      record_termination(session, graceful_reason);
 
       BOOST_LOG(info) << "Session ended: ["sv << session.device_name << "] reason="sv << termination_reason_str(graceful_reason);
 
@@ -2594,6 +2672,28 @@ namespace stream {
       session.audioThread.join();
       BOOST_LOG(debug) << "Waiting for control to end..."sv;
       session.controlEnd.view();
+      if (!session.device_uuid.empty() && session.video.frames_sent.load(std::memory_order_relaxed)) {
+        completed_stream_t completed;
+        {
+          std::lock_guard lock {termination_stats_mutex};
+          const auto ended = session.ended_at == std::chrono::steady_clock::time_point {} ?
+                               std::chrono::steady_clock::now() : session.ended_at;
+          const auto disconnected = session.disconnected_at == std::chrono::system_clock::time_point {} ?
+                                      std::chrono::system_clock::now() : session.disconnected_at;
+          completed = {
+            std::chrono::duration_cast<std::chrono::milliseconds>(session.connected_at.time_since_epoch()).count(),
+            std::chrono::duration_cast<std::chrono::milliseconds>(disconnected.time_since_epoch()).count(),
+            static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::seconds>(ended - session.started_at).count()),
+          };
+        }
+        try {
+          if (!history_store().record(session.device_uuid, completed)) {
+            BOOST_LOG(warning) << "Could not save the stream history";
+          }
+        } catch (const std::exception &error) {
+          BOOST_LOG(warning) << "Could not save the stream history: " << error.what();
+        }
+      }
       // Reset input on session stop to avoid stuck repeated keys
       BOOST_LOG(debug) << "Resetting Input..."sv;
       input::reset(session.input);
@@ -2686,6 +2786,8 @@ namespace stream {
       session.audio.peer.port(0);
 
       session.pingTimeout = std::chrono::steady_clock::now() + config::stream.ping_timeout;
+      session.started_at = std::chrono::steady_clock::now();
+      session.connected_at = std::chrono::system_clock::now();
       session.state.store(state_e::STARTING, std::memory_order_relaxed);
 
       // Publish only after the control deadline and peer addresses are initialized.
@@ -2747,6 +2849,7 @@ namespace stream {
       session->shutdown_event = mail->event<bool>(mail::shutdown);
       session->launch_session_id = launch_session.id;
       session->device_name = launch_session.device_name;
+      session->video.client_name = launch_session.device_name;
       session->device_uuid = launch_session.unique_id;
       session->permission = launch_session.perm;
       session->isolated_session = launch_session.isolated_session;

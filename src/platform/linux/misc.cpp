@@ -1123,7 +1123,7 @@ std::string get_local_ip_for_gateway() {
     return saddr_v6;
   }
 
-  bool send_batch(batched_send_info_t &send_info) {
+  std::size_t send_batch(batched_send_info_t &send_info) {
     auto sockfd = (int) send_info.native_socket;
     struct msghdr msg = {};
 
@@ -1264,9 +1264,9 @@ std::string get_local_ip_for_gateway() {
         seg_index += bytes_sent / msg_size;
       }
 
-      // If we sent something, return the status and don't fall back to the non-GSO path.
+      // If we sent something, report how much and leave any retry to the caller.
       if (seg_index != 0) {
-        return seg_index >= send_info.block_count;
+        return seg_index;
       }
     }
 #endif
@@ -1320,13 +1320,13 @@ std::string get_local_ip_for_gateway() {
           }
 
           BOOST_LOG(warning) << "sendmmsg() failed: "sv << errno;
-          return false;
+          break;
         }
 
         blocks_sent += msgs_sent;
       }
 
-      return true;
+      return blocks_sent;
     }
   }
 

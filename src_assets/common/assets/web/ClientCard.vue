@@ -16,7 +16,7 @@ const clients = [
   <section class="portal-panel" aria-labelledby="clients-heading">
     <h2 id="clients-heading" class="portal-heading">
       <i class="fa-solid fa-gamepad" aria-hidden="true"></i>
-      {{ $t('client_card.clients') }}
+      {{ $t('dashboard.client_downloads') }}
     </h2>
     <ul class="portal-grid client-grid">
       <li v-for="{ platform, icon, name, href } of clients" :key="`${name}-${platform}`">

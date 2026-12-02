@@ -13,10 +13,13 @@ run `scripts/bump-version.sh <major|minor|patch>` — it moves everything under
 
 ### Added
 
+- The Home dashboard can show the last minute of outgoing video bandwidth for each active stream. The graph is off by default and remembers the browser's preference.
+- Show active streams, cached host hardware readings, Hermes uptime, and recent stream history for paired devices on Home. Active clients can show codec and reported transport metrics.
 - Offer an opt-in Hermes-KMS build from upstream `main` while keeping the published driver release as the installer default.
 
 ### Fixed
 
+- Load the Hermes logo from the packaged Web UI assets on the dashboard, sign-in, and first-run pages.
 - A Detached Plasma desktop no longer starts a second, locked KDE Wallet daemon on the user's wallet files. Apps there asked for the wallet password, two daemons wrote one wallet file, and a browser told its key was empty could replace it, leaving the main desktop's browser unable to read its saved passwords. Apps in a Detached desktop now use the host's wallet daemon, which is already unlocked; a Detached desktop starts its own only when the host runs none (from PunkUnity).
 - Hermes no longer logs an error for each Hermes-KMS session card it can't open while looking for displays. Those cards are root-only until a session is given one, so the skip is logged at debug level (from PunkUnity).
 - Configure read-only Hermes-KMS host access for opt-in pre-login streaming, report known Secure Boot signing blockers, and refresh stale Fedora boot images after Hermes-KMS setup.
@@ -24,6 +27,7 @@ run `scripts/bump-version.sh <major|minor|patch>` — it moves everything under
 ### Changed
 
 - Redesign the Hermes Web UI across the dashboard, applications, pairing, configuration, diagnostics, and sign-in pages with responsive layouts, platform-specific Hestia links, and current documentation links.
+- Keep the mobile Web UI header on one line with a compact theme control and collapsible navigation.
 
 ## [0.8.0] - 2026-12-01
 

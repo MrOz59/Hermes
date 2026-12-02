@@ -715,6 +715,19 @@ namespace rtsp_stream {
       return uuids;
     }
 
+    std::vector<stream::session::video_traffic_t> session_video_traffic() {
+      std::vector<stream::session::video_traffic_t> sessions;
+      auto lg = _session_slots.lock();
+      for (const auto &slot : *_session_slots) {
+        if (slot) {
+          if (auto traffic = stream::session::video_traffic(*slot)) {
+            sessions.push_back(std::move(*traffic));
+          }
+        }
+      }
+      return sessions;
+    }
+
     bool terminate_session(const std::string_view &uuid) {
       auto lg = _session_slots.lock();
       for (auto it = _session_slots->begin(); it != _session_slots->end(); ++it) {
@@ -800,6 +813,10 @@ namespace rtsp_stream {
 
   std::list<std::string> get_all_session_uuids() {
     return server.get_all_session_uuids();
+  }
+
+  std::vector<stream::session::video_traffic_t> session_video_traffic() {
+    return server.session_video_traffic();
   }
 
   bool terminate_session(const std::string_view &uuid) {

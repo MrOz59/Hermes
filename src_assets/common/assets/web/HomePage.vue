@@ -3,6 +3,10 @@ import { defineComponent } from 'vue'
 import Navbar from './Navbar.vue'
 import ClientCard from './ClientCard.vue'
 import ResourceCard from './ResourceCard.vue'
+import StreamBandwidthCard from './StreamBandwidthCard.vue'
+import DashboardClients from './DashboardClients.vue'
+import HostResources from './HostResources.vue'
+import { formatDuration, useDashboard } from './dashboard'
 import AnnouncementFeed from './AnnouncementFeed.vue'
 import HermesVersion, { type GithubRelease } from './hermes_version'
 import type { ConfigurationResponse } from './config-types'
@@ -26,7 +30,13 @@ export default defineComponent({
     Navbar,
     ClientCard,
     ResourceCard,
+    StreamBandwidthCard,
+    DashboardClients,
+    HostResources,
     AnnouncementFeed
+  },
+  setup() {
+    return { ...useDashboard(), formatDuration }
   },
   data() {
     return {
@@ -42,12 +52,21 @@ export default defineComponent({
       updateLoading: true,
       updateError: false,
       logs: null as string | null,
+      selectedClientId: null as string | null,
     }
   },
   async created() {
     await this.refresh();
   },
   methods: {
+    async selectStream(id: number) {
+      const client = this.dashboard?.clients.find(client => client.live.some(stream => stream.id === id))
+      if (client) {
+        this.selectedClientId = client.id
+        await this.$nextTick()
+        document.getElementById('dashboard-client-detail')?.scrollIntoView({ block: 'nearest' })
+      }
+    },
     async refresh(showFeedback = false) {
       this.readinessFeedback = null;
       await this.loadStatus();
@@ -202,9 +221,9 @@ export default defineComponent({
   <main id="content" class="container portal-home">
     <header class="portal-page-header">
       <h1>{{ $t('index.welcome') }}</h1>
-      <a class="portal-website" :href="hermesWebsite" target="_blank" rel="noopener noreferrer">
+      <a class="portal-website" :href="hermesWebsite" target="_blank" rel="noopener noreferrer" :aria-label="$t('resource_card.website')">
         <i class="fa-solid fa-globe" aria-hidden="true"></i>
-        {{ $t('resource_card.website') }}
+        <span class="d-none d-sm-inline">{{ $t('resource_card.website') }}</span>
         <i class="fa-solid fa-arrow-up-right-from-square portal-website-arrow" aria-hidden="true"></i>
       </a>
     </header>
@@ -307,12 +326,27 @@ export default defineComponent({
             </div>
           </template>
         </div>
+        <p v-if="dashboard" class="portal-active" :class="{ 'text-success-emphasis': dashboard.active_streams > 0 }">
+          <span class="portal-active-dot" aria-hidden="true"></span>
+          {{ $t('dashboard.active_streams', { count: dashboard.active_streams }) }}
+        </p>
       </section>
     </div>
+    <StreamBandwidthCard
+      :selectable-sessions="dashboard?.clients.flatMap(client => client.live.map(stream => stream.id))"
+      @select-stream="selectStream"
+    />
+    <HostResources v-if="dashboard" :hardware="dashboard.hardware" />
+    <DashboardClients v-if="dashboard" :clients="dashboard.clients" :selected-id="selectedClientId"
+                      @select="selectedClientId = $event" />
+    <p v-else-if="dashboardUnavailable" class="text-body-secondary small mb-0" role="status">{{ $t('dashboard.unavailable') }}</p>
     <div class="portal-directory">
       <ClientCard />
       <ResourceCard />
     </div>
+    <footer v-if="dashboard" class="portal-uptime">
+      {{ $t('dashboard.uptime', { duration: formatDuration(dashboard.uptime_seconds) }) }}
+    </footer>
   </main>
 </template>
 
@@ -336,6 +370,7 @@ export default defineComponent({
 
 .portal-page-header h1 {
   margin: 0;
+  -webkit-text-stroke: .22px currentColor;
 }
 
 .portal-website {
@@ -428,6 +463,40 @@ export default defineComponent({
 
 .portal-status section > .alert:last-child {
   margin-bottom: 0;
+}
+
+.portal-active {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  margin: .55rem 0 0;
+  color: var(--bs-secondary-color);
+  font-size: .85rem;
+}
+
+.portal-active-dot {
+  width: .45rem;
+  height: .45rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.portal-uptime {
+  padding-block-start: .6rem;
+  border-top: 1px solid var(--hermes-line);
+  color: var(--bs-secondary-color);
+  font-size: .8rem;
+}
+
+@media (max-width: 575.98px) {
+  .portal-home { gap: .7rem; padding-block: .85rem; }
+  .portal-page-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .portal-page-header h1 { font-size: clamp(1.9rem, 8vw, 2.5rem); }
+  .portal-website { justify-content: center; width: 2.75rem; height: 2.75rem; padding: 0; }
+  .portal-website-arrow { display: none; }
+  .portal-status { gap: .55rem; }
+  .portal-status .alert { padding: .45rem .55rem; font-size: .86rem; }
+  .portal-status .portal-heading { margin-bottom: .45rem; }
 }
 
 @media (max-width: 800px) {

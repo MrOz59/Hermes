@@ -7,7 +7,7 @@ sources = []
 cxx_runtime = "host-coupled"
 include_dirs = ["../../.toolchain/json-include"]
 cxxflags = ["-pthread"]
-ldflags = ["-pthread"]
+ldflags = ["-pthread", "-lsystemd"]
 
 [targets.hermes-detached-session]
 kind = "bin"

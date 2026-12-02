@@ -147,7 +147,8 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="portal-panel bandwidth-card" aria-labelledby="video-bandwidth-heading">
+  <section class="portal-panel bandwidth-card" :class="{ 'bandwidth-card--plotted': enabled && hasRates }"
+           aria-labelledby="video-bandwidth-heading">
     <div class="bandwidth-heading">
       <h2 id="video-bandwidth-heading" class="portal-heading mb-0">
         <i class="fa-solid fa-chart-line" aria-hidden="true"></i>
@@ -227,9 +228,13 @@ onBeforeUnmount(() => {
 <style scoped>
 .bandwidth-card,
 .bandwidth-content {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: .8rem;
 }
+
+.bandwidth-content,
+.bandwidth-chart { flex: 1; }
 
 .bandwidth-card { --bandwidth-loss-color: #ba243b; }
 [data-bs-theme="dark"] .bandwidth-card { --bandwidth-loss-color: #ff8999; }
@@ -254,6 +259,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: .5rem;
   width: 100%;
+  height: 100%;
   padding: .4rem .6rem;
   border: 1px solid var(--hermes-line);
   border-radius: var(--hermes-control-radius);
@@ -281,6 +287,7 @@ button.bandwidth-readout:hover { border-color: var(--hermes-accent); }
 .bandwidth-chart {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: minmax(clamp(8.5rem, 18vw, 11.5rem), 1fr) auto;
   gap: .25rem .55rem;
   font-size: .8rem;
   font-variant-numeric: tabular-nums;
@@ -299,7 +306,7 @@ button.bandwidth-readout:hover { border-color: var(--hermes-accent); }
 
 .bandwidth-plot {
   width: 100%;
-  height: clamp(8.5rem, 18vw, 11.5rem);
+  height: 100%;
   overflow: visible;
   direction: ltr;
 }

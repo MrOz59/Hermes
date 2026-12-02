@@ -220,7 +220,13 @@ export default defineComponent({
   <Navbar></Navbar>
   <main id="content" class="container portal-home">
     <header class="portal-page-header">
-      <h1>{{ $t('index.welcome') }}</h1>
+      <div class="portal-page-title">
+        <h1>{{ $t('index.welcome') }}</h1>
+        <p v-if="dashboard" class="portal-active" :class="{ 'portal-active-live': dashboard.active_streams > 0 }">
+          <span class="portal-active-dot" aria-hidden="true"></span>
+          {{ $t('dashboard.active_streams', { count: dashboard.active_streams }) }}
+        </p>
+      </div>
       <a class="portal-website" :href="hermesWebsite" target="_blank" rel="noopener noreferrer" :aria-label="$t('resource_card.website')">
         <i class="fa-solid fa-globe" aria-hidden="true"></i>
         <span class="d-none d-sm-inline">{{ $t('resource_card.website') }}</span>
@@ -327,17 +333,15 @@ export default defineComponent({
             </div>
           </template>
         </div>
-        <p v-if="dashboard" class="portal-active" :class="{ 'text-success-emphasis': dashboard.active_streams > 0 }">
-          <span class="portal-active-dot" aria-hidden="true"></span>
-          {{ $t('dashboard.active_streams', { count: dashboard.active_streams }) }}
-        </p>
       </section>
     </div>
-    <StreamBandwidthCard
-      :selectable-sessions="dashboard?.clients.flatMap(client => client.live.map(stream => stream.id))"
-      @select-stream="selectStream"
-    />
-    <HostResources v-if="dashboard" :hardware="dashboard.hardware" />
+    <div class="portal-monitoring">
+      <StreamBandwidthCard
+        :selectable-sessions="dashboard?.clients.flatMap(client => client.live.map(stream => stream.id))"
+        @select-stream="selectStream"
+      />
+      <HostResources v-if="dashboard" :hardware="dashboard.hardware" />
+    </div>
     <DashboardClients v-if="dashboard" :clients="dashboard.clients" :selected-id="selectedClientId"
                       @select="selectedClientId = $event" />
     <p v-else-if="dashboardUnavailable" class="text-body-secondary small mb-0" role="status">{{ $t('dashboard.unavailable') }}</p>
@@ -374,6 +378,14 @@ export default defineComponent({
   -webkit-text-stroke: .22px currentColor;
 }
 
+.portal-page-title {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .65rem 1.2rem;
+}
+
 .portal-website {
   display: inline-flex;
   align-items: center;
@@ -396,6 +408,7 @@ export default defineComponent({
 }
 
 .portal-status,
+.portal-monitoring,
 .portal-directory {
   display: grid;
   gap: 1rem;
@@ -465,15 +478,28 @@ export default defineComponent({
 }
 
 .portal-active {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: .45rem;
-  margin: .55rem 0 0;
+  margin: 0;
+  padding: .3rem .65rem;
+  border: 1px solid var(--hermes-line);
+  border-radius: 2rem;
+  background: var(--hermes-panel);
   color: var(--bs-secondary-color);
-  font-size: .85rem;
+  font-size: .82rem;
+  font-weight: 650;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.portal-active-live {
+  background: color-mix(in srgb, var(--hermes-teal) 11%, var(--hermes-panel));
+  border-color: color-mix(in srgb, var(--hermes-teal) 32%, var(--hermes-line));
+  color: var(--hermes-teal);
 }
 
 .portal-active-dot {
+  flex: none;
   width: .45rem;
   height: .45rem;
   border-radius: 50%;
@@ -489,12 +515,19 @@ export default defineComponent({
 
 @media (max-width: 575.98px) {
   .portal-home { gap: .7rem; padding-block: .85rem; }
-  .portal-page-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .portal-page-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; }
   .portal-page-header h1 { font-size: clamp(1.9rem, 8vw, 2.5rem); }
+  .portal-page-title { flex-direction: column; align-items: flex-start; }
   .portal-website { justify-content: center; width: 2.75rem; height: 2.75rem; padding: 0; }
-  .portal-status { gap: .55rem; }
+  .portal-status, .portal-monitoring { gap: .7rem; }
   .portal-status .alert { padding: .45rem .55rem; font-size: .86rem; }
   .portal-status .portal-heading { margin-bottom: .45rem; }
+}
+
+@media (min-width: 62rem) {
+  .portal-monitoring:has(> .bandwidth-card--plotted + section) {
+    grid-template-columns: minmax(0, 1.85fr) minmax(0, 1fr);
+  }
 }
 
 @media (max-width: 800px) {

@@ -7,9 +7,9 @@ const emit = defineEmits<{ selectStream: [id: number] }>()
 
 const storageKey = 'hermes.showVideoBandwidth'
 const palette = [
-  'var(--hermes-accent-text)',
-  'light-dark(#007b71, #5edac7)',
-  'light-dark(#7850b6, #c2a2ff)',
+  'light-dark(#2158ba, #8abaff)',
+  'light-dark(#007263, #5ce5cd)',
+  'light-dark(#7135ab, #d2a9ff)',
   'var(--bs-warning-text-emphasis)',
   'var(--bs-success-text-emphasis)',
 ]
@@ -165,11 +165,11 @@ onBeforeUnmount(() => {
         <ul class="bandwidth-legend list-unstyled mb-0">
           <li v-for="line in series" :key="line.id">
             <component :is="selectableSessions?.includes(line.id) ? 'button' : 'div'" class="bandwidth-readout"
+                       :style="{ '--bandwidth-series': palette[line.color % palette.length] }"
                        :type="selectableSessions?.includes(line.id) ? 'button' : undefined"
                        :aria-controls="selectableSessions?.includes(line.id) ? 'dashboard-client-detail' : undefined"
                        @click="selectableSessions?.includes(line.id) && emit('selectStream', line.id)">
-              <svg class="bandwidth-key" width="18" height="8" viewBox="0 0 18 8" aria-hidden="true"
-                   :style="{ color: palette[line.color % palette.length] }">
+              <svg class="bandwidth-key" width="18" height="8" viewBox="0 0 18 8" aria-hidden="true">
                 <path d="M2 4H16"></path>
               </svg>
               <span class="bandwidth-name">{{ line.name || $t('video_bandwidth.unnamed', { id: line.id }) }}</span>
@@ -189,11 +189,18 @@ onBeforeUnmount(() => {
           <svg class="bandwidth-plot" :viewBox="'0 0 ' + width + ' ' + height" preserveAspectRatio="none"
                role="img" :aria-label="$t('video_bandwidth.chart_label')"
                :aria-describedby="hasLoss || gaps.length ? 'bandwidth-events' : undefined">
+            <defs>
+              <linearGradient v-for="line in plottedSeries" :key="line.id" :id="'bandwidth-fill-' + line.id"
+                              x1="0" x2="0" y1="0" y2="100%">
+                <stop offset="0%" :stop-color="palette[line.color % palette.length]" stop-opacity=".27"></stop>
+                <stop offset="100%" :stop-color="palette[line.color % palette.length]" stop-opacity=".025"></stop>
+              </linearGradient>
+            </defs>
             <rect v-for="gap in gaps" :key="gap.to" class="bandwidth-gap"
                   :x="xAt(gap.from)" :width="xAt(gap.to) - xAt(gap.from)" :y="plotTop" :height="plotBottom - plotTop"></rect>
             <line v-for="y in [plotTop, height / 2, plotBottom]" :key="y" x1="0" :y1="y" :x2="width" :y2="y"></line>
-            <path v-for="line in plottedSeries" :key="line.id" class="bandwidth-fill" :d="line.fill"
-                  :style="{ color: palette[line.color % palette.length] }"></path>
+            <path v-for="line in plottedSeries" :key="line.id" :d="line.fill"
+                  :fill="'url(#bandwidth-fill-' + line.id + ')'"></path>
             <path v-for="line in plottedSeries" :key="line.id" class="bandwidth-trace" :d="line.trace"
                   :style="{ color: palette[line.color % palette.length] }"></path>
             <template v-for="line in plottedSeries" :key="line.id">
@@ -239,6 +246,10 @@ onBeforeUnmount(() => {
 .bandwidth-card { --bandwidth-loss-color: #ba243b; }
 [data-bs-theme="dark"] .bandwidth-card { --bandwidth-loss-color: #ff8999; }
 
+.bandwidth-card--plotted {
+  border-color: color-mix(in srgb, var(--hermes-accent) 40%, var(--hermes-outline));
+}
+
 .bandwidth-heading,
 .bandwidth-times {
   display: flex;
@@ -261,9 +272,9 @@ onBeforeUnmount(() => {
   width: 100%;
   height: 100%;
   padding: .4rem .6rem;
-  border: 1px solid var(--hermes-line);
+  border: 1px solid color-mix(in srgb, var(--bandwidth-series) 25%, var(--hermes-line));
   border-radius: var(--hermes-control-radius);
-  background: var(--hermes-tile);
+  background: color-mix(in srgb, var(--bandwidth-series) 9%, var(--hermes-tile));
   color: var(--bs-body-color);
   text-align: start;
 }
@@ -271,9 +282,7 @@ onBeforeUnmount(() => {
 button.bandwidth-readout:hover { border-color: var(--hermes-accent); }
 .bandwidth-readout > i { color: var(--hermes-accent-text); font-size: .75rem; }
 
-.bandwidth-key {
-  flex: none;
-}
+.bandwidth-key { flex: none; color: var(--bandwidth-series); }
 
 .bandwidth-name {
   overflow-wrap: anywhere;
@@ -294,7 +303,7 @@ button.bandwidth-readout:hover { border-color: var(--hermes-accent); }
   padding: .55rem .65rem .4rem;
   border: 1px solid var(--hermes-line);
   border-radius: var(--hermes-control-radius);
-  background: color-mix(in srgb, var(--hermes-panel), var(--bs-body-bg) 45%);
+  background: var(--hermes-plot-surface);
 }
 
 .bandwidth-ticks {
@@ -319,11 +328,6 @@ button.bandwidth-readout:hover { border-color: var(--hermes-accent); }
 .bandwidth-gap {
   fill: var(--bs-secondary-color);
   fill-opacity: .16;
-}
-
-.bandwidth-fill {
-  fill: currentColor;
-  fill-opacity: .10;
 }
 
 :is(.bandwidth-trace, .bandwidth-loss, .bandwidth-loss-mark),

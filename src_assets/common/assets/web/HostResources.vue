@@ -45,7 +45,7 @@ function bounded(value: number, ceiling: number) {
         <div v-if="resource.temperature_c !== null" class="resource-reading">
           <span>{{ $t('dashboard.temperature') }}</span>
           <strong>{{ $t('dashboard.celsius', { value: number.format(resource.temperature_c) }) }}</strong>
-          <div class="resource-track temperature" role="meter" :aria-label="$t('dashboard.temperature')"
+          <div class="resource-track" role="meter" :aria-label="$t('dashboard.temperature')"
                aria-valuemin="0" :aria-valuemax="Math.max(120, resource.temperature_c)" :aria-valuenow="resource.temperature_c"
                :aria-valuetext="$t('dashboard.celsius', { value: number.format(resource.temperature_c) })">
             <span :style="{ width: bounded(resource.temperature_c * 100 / 120, 100) + '%' }"></span>
@@ -67,21 +67,19 @@ function bounded(value: number, ceiling: number) {
 }
 
 .resource-card {
+  --resource-color: var(--hermes-accent-text);
   display: grid;
   align-content: start;
   gap: .48rem;
   padding: .7rem .8rem;
   border: 1px solid var(--hermes-line);
+  border-inline-start: 3px solid var(--resource-color);
   border-radius: var(--hermes-control-radius);
-  background: var(--hermes-tile);
-  --resource-color: var(--hermes-accent-text);
+  background: linear-gradient(140deg, color-mix(in srgb, var(--resource-color) 13%, var(--hermes-tile)), var(--hermes-tile) 85%);
 }
 
-.resource-gpu { --resource-color: #6842a8; }
-.resource-ram { --resource-color: #08786d; }
-
-[data-bs-theme="dark"] .resource-gpu { --resource-color: #c5a7ff; }
-[data-bs-theme="dark"] .resource-ram { --resource-color: #61dcc8; }
+.resource-gpu { --resource-color: var(--hermes-violet); }
+.resource-ram { --resource-color: var(--hermes-teal); }
 
 .resource-card h3 {
   margin: 0;
@@ -111,18 +109,16 @@ function bounded(value: number, ceiling: number) {
 
 .resource-track {
   grid-column: 1 / -1;
-  height: .38rem;
+  height: .47rem;
   overflow: hidden;
   border-radius: 1rem;
-  background: var(--bs-secondary-bg);
+  background: color-mix(in srgb, var(--resource-color) 10%, var(--bs-secondary-bg));
 }
 
 .resource-track span {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: var(--resource-color);
+  background: linear-gradient(90deg, var(--resource-color), color-mix(in srgb, var(--resource-color) 89%, var(--hermes-panel)));
 }
-
-.temperature span { opacity: .72; }
 </style>

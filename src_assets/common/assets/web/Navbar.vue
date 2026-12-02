@@ -68,13 +68,20 @@ onMounted(() => {
 
 <style>
 .navbar-background {
-  --bs-navbar-color: var(--bs-secondary-color);
-  --bs-navbar-hover-color: var(--bs-body-color);
-  --bs-navbar-active-color: var(--hermes-accent-text);
-  --bs-navbar-toggler-border-color: var(--hermes-line);
+  --bs-navbar-color: #ede9ff;
+  --bs-navbar-hover-color: #fff;
+  --bs-navbar-active-color: #fff;
+  --bs-navbar-toggler-border-color: #ede9ff55;
+  --hermes-accent-text: #c8e3ff;
+  --hermes-violet: #e5caff;
+  --hermes-teal: #91f0da;
+  --hermes-amber: #ffd595;
+  --hermes-rose: #ffb8d9;
+  --hermes-green: #bdebb0;
   padding-block: .55rem;
-  border-bottom: 1px solid var(--hermes-line);
+  border-bottom: 1px solid #b2b8ff70;
   background: var(--hermes-header-bg);
+  box-shadow: 0 5px 16px -10px #141d58b3;
 }
 
 .header .navbar-brand {
@@ -82,7 +89,7 @@ onMounted(() => {
   align-items: center;
   gap: .55rem;
   margin-inline-end: clamp(1rem, 3vw, 2rem);
-  color: var(--bs-body-color);
+  color: #fbf7ff;
   font-weight: 700;
   letter-spacing: -.025em;
 }
@@ -94,7 +101,8 @@ onMounted(() => {
   width: 2rem;
   height: 2rem;
   border-radius: var(--hermes-control-radius);
-  background: #1c3556;
+  border: 1px solid #f3e3ff69;
+  background: linear-gradient(145deg, #9155ad, #3573a6);
 }
 
 .header .navbar-nav {
@@ -115,14 +123,16 @@ onMounted(() => {
 }
 
 .header .nav-link.active {
-  background: var(--hermes-highlight);
-  border-color: color-mix(in srgb, var(--hermes-accent) 42%, transparent);
+  background: #e6ddff2e;
+  border-color: #ede9ff70;
   font-weight: 650;
 }
 
 .header .nav-link:hover {
-  background: var(--hermes-tile);
+  background: #e6ddff25;
 }
+
+.header .navbar-toggler-icon { filter: brightness(0) invert(1); }
 
 .header .navbar-brand img {
   opacity: .92;

@@ -356,6 +356,10 @@ export default defineComponent({
 </template>
 
 <style scoped>
+:global(body:has(.portal-home)) {
+  background-image: var(--hermes-dashboard-bg);
+}
+
 .portal-home {
   display: grid;
   gap: 1rem;
@@ -369,8 +373,11 @@ export default defineComponent({
   justify-content: space-between;
   flex-wrap: wrap;
   gap: .8rem 1.2rem;
-  padding-bottom: .75rem;
-  border-bottom: 1px solid var(--hermes-line);
+  padding: clamp(.75rem, 1.5vw, 1.2rem);
+  border: 1px solid var(--hermes-outline);
+  border-radius: var(--hermes-panel-radius);
+  background: var(--hermes-title-surface);
+  box-shadow: var(--hermes-panel-shadow);
 }
 
 .portal-page-header h1 {
@@ -394,7 +401,7 @@ export default defineComponent({
   padding: .45rem .75rem;
   border: 1px solid var(--hermes-line);
   border-radius: var(--hermes-control-radius);
-  background: var(--hermes-panel);
+  background: color-mix(in srgb, var(--hermes-panel) 78%, transparent);
   color: var(--hermes-accent-text);
   text-decoration: none;
   font-size: .88rem;
@@ -417,6 +424,13 @@ export default defineComponent({
 .portal-status {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
 }
+
+.portal-status .portal-panel {
+  --status-color: var(--hermes-teal);
+  border-block-start: 2px solid color-mix(in srgb, var(--status-color) 42%, var(--hermes-outline));
+}
+
+.portal-status .portal-panel[aria-labelledby="version-heading"] { --status-color: var(--hermes-green); }
 
 .portal-directory {
   grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
@@ -493,8 +507,8 @@ export default defineComponent({
 }
 
 .portal-active-live {
-  background: color-mix(in srgb, var(--hermes-teal) 11%, var(--hermes-panel));
-  border-color: color-mix(in srgb, var(--hermes-teal) 32%, var(--hermes-line));
+  background: color-mix(in srgb, var(--hermes-teal) 17%, var(--hermes-panel));
+  border-color: color-mix(in srgb, var(--hermes-teal) 42%, var(--hermes-line));
   color: var(--hermes-teal);
 }
 
@@ -515,7 +529,7 @@ export default defineComponent({
 
 @media (max-width: 575.98px) {
   .portal-home { gap: .7rem; padding-block: .85rem; }
-  .portal-page-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; }
+  .portal-page-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: .5rem; }
   .portal-page-header h1 { font-size: clamp(1.9rem, 8vw, 2.5rem); }
   .portal-page-title { flex-direction: column; align-items: flex-start; }
   .portal-website { justify-content: center; width: 2.75rem; height: 2.75rem; padding: 0; }

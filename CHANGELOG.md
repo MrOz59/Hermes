@@ -19,6 +19,7 @@ run `scripts/bump-version.sh <major|minor|patch>` — it moves everything under
 
 ### Fixed
 
+- Keep the current Web UI page open when its navigation link is selected again.
 - Keep GPU and memory meter fills visible in the dashboard's light theme.
 - Load the Hermes logo from the packaged Web UI assets on the dashboard, sign-in, and first-run pages.
 - A Detached Plasma desktop no longer starts a second, locked KDE Wallet daemon on the user's wallet files. Apps there asked for the wallet password, two daemons wrote one wallet file, and a browser told its key was empty could replace it, leaving the main desktop's browser unable to read its saved passwords. Apps in a Detached desktop now use the host's wallet daemon, which is already unlocked; a Detached desktop starts its own only when the host runs none (from PunkUnity).

@@ -1,15 +1,15 @@
 <template>
-  <nav class="navbar navbar-expand-lg navbar-background header">
+  <nav class="navbar navbar-expand-lg navbar-background header" @click.left.exact="keepCurrentPage">
     <div class="container">
       <a class="navbar-brand" href="./" title="Hermes">
         <span class="header-mark"><img src="/assets/images/logo-hermes.svg" width="23" height="23" alt=""></span>
         <span>Hermes</span>
       </a>
-      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarSupportedContent"
+      <button ref="menuToggle" class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarSupportedContent"
               aria-controls="navbarSupportedContent" aria-expanded="false" :aria-label="$t('navbar.toggle_navigation')">
         <span class="navbar-toggler-icon"></span>
       </button>
-      <div class="collapse navbar-collapse" id="navbarSupportedContent">
+      <div ref="menu" class="collapse navbar-collapse" id="navbarSupportedContent">
         <ul class="navbar-nav me-auto mb-2 mb-lg-0">
           <li class="nav-item">
             <a class="nav-link" href="./"><i class="fa-solid fa-fw fa-house" aria-hidden="true"></i> {{ $t('navbar.home') }}</a>
@@ -37,8 +37,26 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted } from 'vue'
+import { Collapse } from 'bootstrap'
+import { onMounted, ref } from 'vue'
 import ThemeToggle from './ThemeToggle.vue'
+
+const menu = ref<HTMLDivElement | null>(null)
+const menuToggle = ref<HTMLButtonElement | null>(null)
+
+function keepCurrentPage(event: MouseEvent) {
+  if (event.defaultPrevented || !(event.target instanceof Element)) return
+  const link = event.target.closest<HTMLAnchorElement>('a.nav-link, a.navbar-brand')
+  if (link?.href !== window.location.href) return
+  event.preventDefault()
+
+  const openMenu = menu.value
+  const toggle = menuToggle.value
+  if (openMenu?.classList.contains('show') && toggle?.getClientRects().length) {
+    Collapse.getInstance(openMenu)?.hide()
+    if (openMenu.contains(document.activeElement)) toggle.focus({ preventScroll: true })
+  }
+}
 
 onMounted(() => {
   const activeLink = [...document.querySelectorAll<HTMLAnchorElement>('.header .nav-link[href]')]

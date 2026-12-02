@@ -1,8 +1,9 @@
 import {useState} from 'react'
 import Link from '@docusaurus/Link'
-import useBaseUrl from '@docusaurus/useBaseUrl'
 import Layout from '@theme/Layout'
 
+import gamingImage from '../assets/gaming-living-room.webp'
+import gamingImageSmall from '../assets/gaming-living-room-small.webp'
 import styles from './index.module.css'
 
 const installSource = 'https://raw.githubusercontent.com/MrOz59/Hermes/main/scripts/install.sh'
@@ -90,29 +91,19 @@ function QuickInstall() {
   )
 }
 
-function StackGraphic() {
-  const logo = useBaseUrl('/hermes.svg')
-
+function GamingArtwork() {
   return (
-    <figure className={styles.graphic}>
-      <div className={styles.diagram} aria-hidden="true">
-        <div className={styles.orbit} />
-        <div className={styles.hostNode}>
-          <div className={styles.hostScreen}><img src={logo} width="66" height="66" alt="" /></div>
-          <strong>Hermes</strong>
-          <span>Linux host</span>
-        </div>
-        <div className={styles.kmsNode}>
-          <span className={styles.chip} />
-          <div><strong>Hermes-KMS</strong><span>Optional display driver</span></div>
-        </div>
-        <div className={styles.clientNode}>
-          <div className={styles.clientScreen}><span /><span /><span /></div>
-          <strong>Hestia</strong>
-          <span>Streaming client</span>
-        </div>
-        <div className={styles.streamLine}><span /><span /></div>
-      </div>
+    <figure className={styles.gamingArtwork}>
+      <img
+        src={gamingImage}
+        srcSet={`${gamingImageSmall} 768w, ${gamingImage} 1536w`}
+        sizes="(max-width: 820px) calc(100vw - 1.5rem), min(93vw, 82rem)"
+        width="1536"
+        height="864"
+        loading="lazy"
+        decoding="async"
+        alt="Two game controllers rest on a wooden table beneath a television showing a neon-lit racing game."
+      />
       <figcaption>Hermes streams to Hestia. Hermes-KMS can add a virtual display on the host.</figcaption>
     </figure>
   )
@@ -124,7 +115,7 @@ export default function Home() {
       <main className={styles.home}>
         <section className={styles.hero} aria-labelledby="hero-title">
           <div className={styles.heroContent}>
-            <h1 id="hero-title">Game streaming<br />on <em>Linux.</em></h1>
+            <h1 id="hero-title">Game streaming on <em>Linux.</em></h1>
             <p className={styles.intro}>Set up Hermes on your Linux PC and stream your games to Hestia or another compatible client.</p>
             <div className={styles.actions}>
               <Link className={styles.primaryAction} to="/getting_started/">
@@ -134,9 +125,10 @@ export default function Home() {
             </div>
             <QuickInstall />
           </div>
-          <StackGraphic />
           <a className={styles.explore} href="#the-stack">Explore the stack <span aria-hidden="true">↓</span></a>
         </section>
+
+        <GamingArtwork />
 
         <section className={styles.stackSection} aria-labelledby="the-stack">
           <div className={styles.sectionHeading}>

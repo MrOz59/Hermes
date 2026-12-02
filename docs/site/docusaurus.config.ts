@@ -16,7 +16,7 @@ export default {
   noIndex: !publishedUrl,
 
   favicon: 'hermes.ico',
-  staticDirectories: ['.generated', '../../src_assets/common/branding'],
+  staticDirectories: ['.generated', 'static', '../../src_assets/common/branding'],
   onBrokenLinks: 'throw',
   onBrokenAnchors: 'throw',
   onDuplicateRoutes: 'throw',
@@ -65,8 +65,8 @@ export default {
         {type: 'docSidebar', sidebarId: 'hermesKms', label: 'Hermes-KMS', position: 'left'},
         {type: 'docSidebar', sidebarId: 'developers', label: 'Developers', position: 'left'},
         {type: 'docSidebar', sidebarId: 'project', label: 'Project', position: 'left'},
-        {href: repository + '/releases', label: 'Releases', position: 'right'},
-        {href: repository, label: 'GitHub', position: 'right'},
+        {href: repository + '/releases', label: 'Releases', className: 'docs-action-link docs-action-link--releases', position: 'right'},
+        {href: repository, label: 'GitHub', className: 'docs-action-link docs-action-link--github', position: 'right'},
       ],
     },
     footer: {
@@ -99,8 +99,8 @@ export default {
           title: 'Project',
           items: [
             {label: 'Roadmap', to: '/product-roadmap'},
-            {label: 'Releases', href: repository + '/releases'},
-            {label: 'GitHub', href: repository},
+            {label: 'Releases', className: 'docs-action-link docs-action-link--releases', href: repository + '/releases'},
+            {label: 'GitHub', className: 'docs-action-link docs-action-link--github', href: repository},
           ],
         },
       ],

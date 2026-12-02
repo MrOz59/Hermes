@@ -77,8 +77,11 @@ function bounded(value: number, ceiling: number) {
   --resource-color: var(--hermes-accent-text);
 }
 
-.resource-gpu { --resource-color: light-dark(#6842a8, #c5a7ff); }
-.resource-ram { --resource-color: light-dark(#08786d, #61dcc8); }
+.resource-gpu { --resource-color: #6842a8; }
+.resource-ram { --resource-color: #08786d; }
+
+[data-bs-theme="dark"] .resource-gpu { --resource-color: #c5a7ff; }
+[data-bs-theme="dark"] .resource-ram { --resource-color: #61dcc8; }
 
 .resource-card h3 {
   margin: 0;

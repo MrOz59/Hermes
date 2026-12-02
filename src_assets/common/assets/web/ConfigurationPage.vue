@@ -18,6 +18,18 @@ interface ConfigurationTab {
   options: Configuration;
 }
 
+const tabIcons: Record<string, string> = {
+  general: 'fa-sliders',
+  input: 'fa-gamepad',
+  av: 'fa-display',
+  network: 'fa-network-wired',
+  files: 'fa-folder',
+  advanced: 'fa-wrench',
+  nv: 'fa-microchip',
+  vaapi: 'fa-microchip',
+  sw: 'fa-microchip',
+};
+
 let fallbackDisplayModeCache = "";
 
 export default defineComponent({
@@ -39,6 +51,7 @@ export default defineComponent({
       restarted: false,
       config: null as Configuration | null,
       currentTab: "general",
+      tabIcons,
       evdiSetupRequired: false,
       evdiDiagnostic: "",
       evdiInfo: null as EvdiStatus | null,
@@ -280,6 +293,10 @@ export default defineComponent({
       });
   },
   methods: {
+    selectTab(id: string) {
+      this.currentTab = id;
+      window.history.replaceState(window.history.state, '', '#' + id);
+    },
     forceUpdate() {
       this.$forceUpdate()
     },
@@ -413,102 +430,186 @@ export default defineComponent({
 </script>
 
 <template>
-  <Navbar></Navbar>
-  <div class="container">
-    <h1 class="my-4">{{ $t('config.configuration') }}</h1>
-    <div class="form" v-if="config">
-      <!-- Header -->
-      <ul class="nav nav-tabs">
-        <li class="nav-item" v-for="tab in tabs" :key="tab.id">
-          <a class="nav-link" :class="{'active': tab.id === currentTab}" href="#"
-            @click="currentTab = tab.id">{{tab.name}}</a>
-        </li>
-      </ul>
+  <Navbar />
+  <main class="container py-4 py-lg-5" aria-labelledby="configuration-title">
+    <header class="mb-4">
+      <h1 id="configuration-title" class="mb-0">{{ $t('config.configuration') }}</h1>
+    </header>
 
-      <!-- General Tab -->
-      <general
-        v-if="currentTab === 'general'"
-        :config="config"
-        :global-prep-cmd="global_prep_cmd"
-        :global-state-cmd="global_state_cmd"
-        :server-cmd="server_cmd"
-        :platform="platform">
-      </general>
+    <div v-if="config" class="configuration-layout">
+      <nav class="configuration-navigation" :aria-label="$t('config.configuration')">
+        <a v-for="tab in tabs" :key="tab.id" class="configuration-link"
+          :href="'#' + tab.id" :aria-current="tab.id === currentTab ? 'true' : undefined"
+          @click.prevent="selectTab(tab.id)">
+          <i class="fa-solid fa-fw" :class="tabIcons[tab.id]" aria-hidden="true"></i>
+          <span>{{ tab.name }}</span>
+        </a>
+      </nav>
 
-      <!-- Input Tab -->
-      <inputs
-        v-if="currentTab === 'input'"
-        :config="config"
-        :platform="platform">
-      </inputs>
+      <div class="configuration-panel">
+        <!-- General Tab -->
+        <general
+          v-if="currentTab === 'general'"
+          :config="config"
+          :global-prep-cmd="global_prep_cmd"
+          :global-state-cmd="global_state_cmd"
+          :server-cmd="server_cmd"
+          :platform="platform">
+        </general>
 
-      <!-- Audio/Video Tab -->
-      <audio-video
-        v-if="currentTab === 'av'"
-        :config="config"
-        :platform="platform"
-        :evdi-setup-required="evdiSetupRequired"
-        :evdi-diagnostic="evdiDiagnostic"
-        :evdi-info="evdiInfo"
-        :hermes-kms-diagnostic="hermesKmsDiagnostic"
-        :hermes-kms-info="hermesKmsInfo"
-      >
-      </audio-video>
+        <!-- Input Tab -->
+        <inputs
+          v-if="currentTab === 'input'"
+          :config="config"
+          :platform="platform">
+        </inputs>
 
-      <!-- Network Tab -->
-      <network
-        v-if="currentTab === 'network'"
-        :config="config"
-        :platform="platform">
-      </network>
+        <!-- Audio/Video Tab -->
+        <audio-video
+          v-if="currentTab === 'av'"
+          :config="config"
+          :platform="platform"
+          :evdi-setup-required="evdiSetupRequired"
+          :evdi-diagnostic="evdiDiagnostic"
+          :evdi-info="evdiInfo"
+          :hermes-kms-diagnostic="hermesKmsDiagnostic"
+          :hermes-kms-info="hermesKmsInfo"
+        >
+        </audio-video>
 
-      <!-- Files Tab -->
-      <files
-        v-if="currentTab === 'files'"
-        :config="config"
-        :platform="platform">
-      </files>
+        <!-- Network Tab -->
+        <network
+          v-if="currentTab === 'network'"
+          :config="config"
+          :platform="platform">
+        </network>
 
-      <!-- Advanced Tab -->
-      <advanced
-        v-if="currentTab === 'advanced'"
-        :config="config"
-        :platform="platform">
-      </advanced>
+        <!-- Files Tab -->
+        <files
+          v-if="currentTab === 'files'"
+          :config="config"
+          :platform="platform">
+        </files>
 
-      <container-encoders
-        :current-tab="currentTab"
-        :config="config"
-        :platform="platform">
-      </container-encoders>
+        <!-- Advanced Tab -->
+        <advanced
+          v-if="currentTab === 'advanced'"
+          :config="config"
+          :platform="platform">
+        </advanced>
+
+        <container-encoders
+          :current-tab="currentTab"
+          :config="config"
+          :platform="platform">
+        </container-encoders>
+        <footer class="configuration-actions">
+          <div class="configuration-status text-success-emphasis" role="status">
+            <span v-if="saved && !restarted">{{ $t('config.apply_note') }}</span>
+            <span v-else-if="restarted">{{ $t('config.restart_note') }}</span>
+          </div>
+          <div class="d-flex flex-wrap justify-content-end gap-2">
+            <button type="button" class="btn btn-primary" @click="save">{{ $t('_common.save') }}</button>
+            <button v-if="saved && !restarted" type="button" class="btn btn-outline-primary" @click="apply">{{ $t('_common.apply') }}</button>
+          </div>
+        </footer>
+      </div>
     </div>
-
-    <!-- Save and Apply buttons -->
-    <div class="alert alert-success my-4" v-if="saved && !restarted">
-      <b>{{ $t('_common.success') }}</b> {{ $t('config.apply_note') }}
-    </div>
-    <div class="alert alert-success my-4" v-if="restarted">
-      <b>{{ $t('_common.success') }}</b> {{ $t('config.restart_note') }}
-    </div>
-    <div class="mb-3 buttons">
-      <button class="btn btn-primary" @click="save">{{ $t('_common.save') }}</button>
-      <button class="btn btn-success mx-2" @click="apply" v-if="saved && !restarted">{{ $t('_common.apply') }}</button>
-    </div>
-  </div>
+  </main>
 </template>
 
-<style>
-.config-page {
-        padding: 1em;
-        border: 1px solid #dee2e6;
-        border-top: none;
-      }
+<style scoped>
+.configuration-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
 
-      .pre-wrap {
-        white-space: pre-wrap;
-      }
+.configuration-navigation {
+  display: flex;
+  gap: .3rem;
+  min-width: 0;
+  padding: .35rem;
+  overflow-x: auto;
+  border: 1px solid var(--bs-border-color);
+  border-radius: var(--hermes-panel-radius);
+  background: var(--bs-body-bg);
+}
 
-      .buttons {
-        padding: 1em 0;
-      }
+.configuration-link {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: .55rem;
+  min-height: 2.75rem;
+  padding: .52rem .7rem;
+  color: var(--bs-secondary-color);
+  border-radius: var(--hermes-control-radius);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.configuration-link:hover {
+  color: var(--bs-emphasis-color);
+  background: var(--bs-tertiary-bg);
+}
+
+.configuration-link[aria-current='true'] {
+  color: var(--bs-primary-text-emphasis);
+  background: var(--bs-primary-bg-subtle);
+}
+
+.configuration-panel {
+  min-width: 0;
+  border: 1px solid var(--hermes-outline);
+  border-radius: var(--hermes-panel-radius);
+  background: var(--hermes-panel);
+}
+
+.configuration-panel :deep(.config-page) {
+  padding: clamp(1rem, 3vw, 1.65rem);
+}
+
+.configuration-panel :deep(.pre-wrap) {
+  white-space: pre-wrap;
+}
+
+.configuration-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: .65rem;
+  padding: 1rem clamp(1rem, 3vw, 1.65rem);
+  border-top: 1px solid var(--bs-border-color);
+  border-radius: 0 0 var(--hermes-panel-radius) var(--hermes-panel-radius);
+  background: var(--bs-body-bg);
+}
+
+.configuration-status:not(:empty) {
+  flex: 1 1 18rem;
+}
+
+@media (min-width: 992px) {
+  .configuration-layout {
+    grid-template-columns: minmax(12rem, 14rem) minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .configuration-navigation {
+    position: sticky;
+    top: 1rem;
+    flex-direction: column;
+  }
+
+  .configuration-actions {
+    position: sticky;
+    z-index: 2;
+    bottom: 0;
+  }
+
+  .configuration-link {
+    flex: 0 1 auto;
+  }
+}
 </style>

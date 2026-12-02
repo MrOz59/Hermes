@@ -2,6 +2,7 @@
 import { defineComponent } from 'vue'
 import Navbar from './Navbar.vue'
 import Checkbox from './Checkbox.vue'
+import { hermesDocs } from './links'
 
 interface HostAddress {
   hostAddr: string;
@@ -225,6 +226,7 @@ let pendingPairsTimer: number | undefined;
 
 const data = () => {
   return {
+    hermesDocs,
     platform: '',
     editingHost: false,
     currentTab: location.hash || '#OTP',
@@ -716,70 +718,103 @@ export default defineComponent({
 
 <template>
   <Navbar></Navbar>
-  <div id="content" class="container content-container d-flex flex-column align-items-center">
-    <ul class="nav nav-pills pin-tab-bar justify-content-center">
-      <li class="nav-item">
-        <a class="nav-link" :class="{active: currentTab !== '#PIN'}" href="#OTP" @click.prevent="switchTab('OTP')">{{ $t('pin.otp_pairing') }}</a>
-      </li>
-      <li class="nav-item">
-        <a class="nav-link" :class="{active: currentTab === '#PIN'}" href="#PIN" @click.prevent="switchTab('PIN')">{{ $t('pin.pin_pairing') }}</a>
-      </li>
-    </ul>
-    <form v-if="currentTab === '#PIN'" class="form d-flex flex-column align-items-center" id="form" @submit.prevent="registerDevice">
-      <div class="card flex-column d-flex p-4 mb-4">
-        <div v-if="pendingPairs.length === 0" class="text-secondary" role="status">{{ $t('pin.pending_none') }}</div>
-        <fieldset v-else>
-          <legend class="fs-6">{{ $t('pin.pending_choose') }}</legend>
-          <div v-for="request in pendingPairs" :key="request.id" class="form-check">
-            <input class="form-check-input" type="radio" name="pending-pair" :id="`pending-${request.id}`" :value="request.id" v-model="pendingPairId" />
-            <label class="form-check-label" :for="`pending-${request.id}`">{{ request.name || $t('pin.unpair_single_unknown') }} <span class="text-secondary">({{ request.address }})</span></label>
+  <main id="content" class="container workspace-page">
+    <header class="workspace-heading">
+      <h1>{{ $t('pin.pair_devices') }}</h1>
+    </header>
+    <div class="pairing-setup">
+      <div class="portal-panel pairing-method">
+        <ul class="nav nav-pills pin-tab-bar">
+          <li class="nav-item">
+            <a class="nav-link" :class="{active: currentTab !== '#PIN'}" :aria-current="currentTab !== '#PIN' ? 'true' : undefined" href="#OTP" @click.prevent="switchTab('OTP')">{{ $t('pin.otp_pairing') }}</a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link" :class="{active: currentTab === '#PIN'}" :aria-current="currentTab === '#PIN' ? 'true' : undefined" href="#PIN" @click.prevent="switchTab('PIN')">{{ $t('pin.pin_pairing') }}</a>
+          </li>
+        </ul>
+        <form v-if="currentTab === '#PIN'" class="pairing-form" id="form" @submit.prevent="registerDevice">
+          <div class="pairing-fields">
+            <div v-if="pendingPairs.length === 0" class="text-secondary" role="status">{{ $t('pin.pending_none') }}</div>
+            <fieldset v-else>
+              <legend class="fs-6">{{ $t('pin.pending_choose') }}</legend>
+              <div v-for="request in pendingPairs" :key="request.id" class="form-check">
+                <input class="form-check-input" type="radio" name="pending-pair" :id="`pending-${request.id}`" :value="request.id" v-model="pendingPairId" />
+                <label class="form-check-label" :for="`pending-${request.id}`">{{ request.name || $t('pin.unpair_single_unknown') }} <span class="text-secondary">({{ request.address }})</span></label>
+              </div>
+              <div v-if="!pendingPairAutoPick && !pendingPairId" class="form-text text-warning" role="status">{{ $t('pin.pending_replaced') }}</div>
+            </fieldset>
+            <div>
+              <label for="pin-input" class="form-label">{{ $t('navbar.pin') }}</label>
+              <input type="text" pattern="\d*" inputmode="numeric" autocomplete="one-time-code"
+                     id="pin-input" v-model="pin" class="form-control" required />
+            </div>
+            <div>
+              <label for="name-input" class="form-label">{{ $t('pin.device_name') }}</label>
+              <input type="text" id="name-input" v-model="pinName" class="form-control" />
+            </div>
+            <button class="btn btn-primary" :disabled="!pendingPairId">{{ $t('pin.send') }}</button>
           </div>
-          <div v-if="!pendingPairAutoPick && !pendingPairId" class="form-text text-warning" role="status">{{ $t('pin.pending_replaced') }}</div>
-        </fieldset>
-        <input type="text" pattern="\d*" :placeholder="`${$t('navbar.pin')}`" autofocus id="pin-input" v-model="pin" class="form-control mt-2" required />
-        <input type="text" :placeholder="`${$t('pin.device_name')}`" id="name-input" v-model="pinName" class="form-control my-4" />
-        <button class="btn btn-primary" :disabled="!pendingPairId">{{ $t('pin.send') }}</button>
+          <div id="status">
+            <div v-if="pairStatus === 'pending'" class="alert alert-info" role="status">{{ $t('pin.pair_pending') }}</div>
+            <div v-else-if="pairStatus === 'failure'" class="alert alert-danger" role="alert">{{ $t('pin.pair_failure') }}</div>
+          </div>
+        </form>
+        <form v-else class="pairing-form" @submit.prevent="requestOTP">
+          <div class="pairing-fields">
+            <div v-show="editingHost || (otp && hostAddr)" id="qrRef"></div>
+            <div v-if="editingHost || (otp && hostAddr)" class="pairing-address">
+              <a :href="deepLink">art://{{ hostAddr }}:{{ hostPort }}</a>
+              <button type="button" class="btn btn-sm btn-outline-primary" :aria-label="$t('pin.edit_host')" @click="editHost">
+                <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
+              </button>
+            </div>
+            <output v-if="otp" class="pairing-code" :aria-label="$t('navbar.pin')" aria-live="polite">{{ otp }}</output>
+            <template v-if="editingHost">
+              <div>
+                <label for="host-address" class="form-label">{{ $t('pin.host_address') }}</label>
+                <input type="text" id="host-address" v-model="hostAddr" autofocus class="form-control" />
+              </div>
+              <div>
+                <label for="host-port" class="form-label">{{ $t('config.port') }}</label>
+                <input type="text" id="host-port" v-model="hostPort" class="form-control" />
+              </div>
+              <button type="button" class="btn btn-primary" :disabled="!canSaveHost" @click="saveHost">{{ $t('_common.save') }}</button>
+            </template>
+            <template v-else>
+              <div>
+                <label for="otp-passphrase" class="form-label">{{ $t('pin.otp_passphrase') }}</label>
+                <input type="text" id="otp-passphrase" pattern="[0-9a-zA-Z]{4,}" v-model="passphrase" required class="form-control" />
+              </div>
+              <div>
+                <label for="otp-device-name" class="form-label">{{ $t('pin.device_name') }}</label>
+                <input type="text" id="otp-device-name" v-model="deviceName" class="form-control" />
+              </div>
+              <button class="btn btn-primary">{{ $t('pin.generate_pin') }}</button>
+            </template>
+          </div>
+          <div v-if="otpMessage" class="alert" :class="['alert-' + otpStatus]">{{ otpMessage }}</div>
+        </form>
       </div>
-      <div id="status">
-        <div v-if="pairStatus === 'pending'" class="alert alert-info" role="status">{{ $t('pin.pair_pending') }}</div>
-        <div v-else-if="pairStatus === 'failure'" class="alert alert-danger" role="alert">{{ $t('pin.pair_failure') }}</div>
-      </div>
-    </form>
-    <form v-else class="form d-flex flex-column align-items-center" @submit.prevent="requestOTP">
-      <div class="card flex-column d-flex p-4 mb-4">
-        <div v-show="editingHost || (otp && hostAddr)" id="qrRef"></div>
-        <p v-if="editingHost || (otp && hostAddr)" class="text-center text-secondary"><a class="text-secondary" :href="deepLink">art://{{ hostAddr }}:{{ hostPort }}</a> <i class="fas fa-fw fa-pen-to-square" @click="editHost"></i></p>
-        <h1 class="mb-4 text-center">{{ otp && otp || '????' }}</h1>
-        <div v-if="editingHost" class="d-flex flex-column align-items-stretch">
-          <input type="text" placeholder="HOST" v-model="hostAddr" autofocus class="form-control mt-2" />
-          <input type="text" placeholder="PORT" v-model="hostPort" class="form-control my-4" />
-          <button class="btn btn-primary" :disabled="!canSaveHost" @click.prevent="saveHost">{{ $t('_common.save') }}</button>
+      <aside class="pairing-notes">
+        <div v-if="currentTab !== '#PIN'" class="alert alert-info mb-0">{{ $t('pin.otp_msg') }}</div>
+        <div class="alert alert-warning mb-0">
+          <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+          <b>{{ $t('_common.warning') }}</b> {{ $t('pin.warning_msg') }}
         </div>
-        <div v-else class="d-flex flex-column align-items-stretch">
-          <input type="text" pattern="[0-9a-zA-Z]{4,}" :placeholder="`${$t('pin.otp_passphrase')}`" v-model="passphrase" required autofocus class="form-control mt-2" />
-          <input type="text" :placeholder="`${$t('pin.device_name')}`" v-model="deviceName" class="form-control my-4" />
-          <button class="btn btn-primary">{{ $t('pin.generate_pin') }}</button>
-        </div>
-      </div>
-      <div v-if="otpMessage" class="alert" :class="['alert-' + otpStatus]">{{ otpMessage }}</div>
-      <div class="alert alert-info">{{ $t('pin.otp_msg') }}</div>
-    </form>
-    <div class="alert alert-warning">
-      <b>{{ $t('_common.warning') }}</b> {{ $t('pin.warning_msg') }}
+      </aside>
     </div>
     <!-- Manage Clients -->
-    <div class="card my-4 align-self-stretch">
+    <section class="card pairing-section" aria-labelledby="unpair">
       <div class="card-body">
         <div class="p-2">
-          <div class="d-flex justify-content-end align-items-center">
-            <h2 id="unpair" class="me-auto">{{ $t('pin.device_management') }}</h2>
+          <div class="workspace-toolbar pairing-section-header">
+            <h2 id="unpair" class="portal-heading"><i class="fa-solid fa-laptop" aria-hidden="true"></i> {{ $t('pin.device_management') }}</h2>
             <button class="btn btn-danger" :disabled="unpairAllPressed" @click="unpairAll">
               {{ $t('pin.unpair_all') }}
             </button>
           </div>
-          <br />
-          <p class="mb-0">{{ $t('pin.device_management_desc') }}</p>
-          <p class="mb-0">{{ $t('pin.device_management_warning') }} <a href="https://github.com/ClassicOldSong/Apollo/wiki/Permission-System" target="_blank">{{ $t('_common.learn_more') }}</a></p>
+          <p class="mt-3 mb-0">{{ $t('pin.device_management_desc') }}</p>
+          <p class="mb-0">{{ $t('pin.device_management_warning') }} <a :href="hermesDocs.clientPermissions" target="_blank" rel="noopener noreferrer">{{ $t('_common.learn_more') }}</a></p>
           <div id="apply-alert" class="alert alert-success d-flex align-items-center mt-3" :style="{ 'display': (showApplyMessage ? 'flex !important': 'none !important') }">
             <div class="me-2"><b>{{ $t('_common.success') }}</b> {{ $t('pin.unpair_single_success') }}</div>
             <button class="btn btn-success ms-auto apply" @click="clickedApplyBanner">{{ $t('_common.dismiss') }}</button>
@@ -792,8 +827,8 @@ export default defineComponent({
           </div>
         </div>
       </div>
-      <ul id="client-list" class="list-group list-group-flush list-group-item-light" v-if="clients && clients.length > 0">
-        <template v-for="client in clients" class="list-group-item d-flex align-items-center">
+      <ul id="client-list" class="list-group list-group-flush" v-if="clients && clients.length > 0">
+        <template v-for="client in clients" :key="client.uuid">
           <div v-if="client.editing" class="list-group-item d-flex align-items-stretch flex-column">
             <div class="d-flex align-items-center">
               <div class="p-2 flex-grow-1 d-flex align-items-center">
@@ -835,7 +870,7 @@ export default defineComponent({
                 placeholder="1920x1080x59.94"
                 @input="validateModeOverride"
               />
-              <div class="form-text">{{ $t('pin.display_mode_override_desc') }} <a href="https://github.com/ClassicOldSong/Apollo/wiki/Display-Mode-Override" target="_blank">{{ $t('_common.learn_more') }}</a></div>
+              <div class="form-text">{{ $t('pin.display_mode_override_desc') }} <a :href="hermesDocs.displayMode" target="_blank" rel="noopener noreferrer">{{ $t('_common.learn_more') }}</a></div>
             </div>
 
             <!-- Allow client commands -->
@@ -850,7 +885,7 @@ export default defineComponent({
             <!-- connect/disconnect commands -->
             <div class="mb-3 mt-2 d-flex flex-column" v-for="cmdType in clientCommandGroups" :key="cmdType" v-if="client.editAllowClientCommands">
               <label class="mb-0 orm-label">{{ $t(`pin.client_${cmdType}_cmd`) }}</label>
-              <div class="form-text">{{ $t(`pin.client_${cmdType}_cmd_desc`) }} <a href="https://github.com/ClassicOldSong/Apollo/wiki/Client-Commands" target="_blank">{{ $t('_common.learn_more') }}</a></div>
+              <div class="form-text">{{ $t(`pin.client_${cmdType}_cmd_desc`) }} <a :href="hermesDocs.preparationCommands" target="_blank" rel="noopener noreferrer">{{ $t('_common.learn_more') }}</a></div>
               <table class="mt-2 table" v-if="client[`edit_${cmdType}`].length > 0">
                 <thead>
                   <tr>
@@ -893,25 +928,24 @@ export default defineComponent({
           </div>
         </template>
       </ul>
-      <ul v-else class="list-group list-group-flush list-group-item-light">
+      <ul v-else class="list-group list-group-flush">
         <div class="list-group-item p-3 text-center"><em>{{ $t('pin.unpair_single_no_devices') }}</em></div>
       </ul>
-    </div>
+    </section>
     <!-- Isolated sessions -->
-    <div class="card my-4 align-self-stretch" v-if="sessionsSupported">
+    <section class="card pairing-section" aria-labelledby="sessions" v-if="sessionsSupported">
       <div class="card-body">
         <div class="p-2">
-          <div class="d-flex justify-content-end align-items-center">
-            <h2 id="sessions" class="me-auto">{{ $t('pin.sessions') }}</h2>
-            <button class="btn btn-secondary" @click="refreshSessions">
-              <i class="fas fa-rotate"></i>
+          <div class="workspace-toolbar pairing-section-header">
+            <h2 id="sessions" class="portal-heading"><i class="fa-solid fa-layer-group" aria-hidden="true"></i> {{ $t('pin.sessions') }}</h2>
+            <button class="btn btn-outline-primary" :aria-label="$t('pin.refresh_sessions')" @click="refreshSessions">
+              <i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i>
             </button>
           </div>
-          <br />
-          <p class="mb-0">{{ $t('pin.sessions_desc') }}</p>
+          <p class="mt-3 mb-0">{{ $t('pin.sessions_desc') }}</p>
         </div>
       </div>
-      <ul class="list-group list-group-flush list-group-item-light" v-if="sessions.length > 0">
+      <ul class="list-group list-group-flush" v-if="sessions.length > 0">
         <div v-for="session in sessions" :key="session.id" class="list-group-item d-flex align-items-center flex-wrap">
           <div class="p-2 flex-grow-1">
             <div class="d-flex align-items-center flex-wrap">
@@ -938,19 +972,91 @@ export default defineComponent({
           </button>
         </div>
       </ul>
-      <ul v-else class="list-group list-group-flush list-group-item-light">
+      <ul v-else class="list-group list-group-flush">
         <div class="list-group-item p-3 text-center"><em>{{ $t('pin.sessions_none') }}</em></div>
       </ul>
-    </div>
-  </div>
+    </section>
+  </main>
 </template>
 
-<style>
-.content-container {
-      padding-top: 2em;
-    }
+<style scoped>
+.pairing-setup {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 1rem;
+}
 
-    .pin-tab-bar {
-      margin-bottom: 2em !important;
-    }
+.pairing-form,
+.pairing-fields,
+.pairing-notes {
+  display: grid;
+  gap: .85rem;
+}
+
+.pairing-fields > .btn {
+  justify-self: start;
+}
+
+.pairing-form .alert {
+  margin-bottom: 0;
+}
+
+.pin-tab-bar {
+  gap: .25rem;
+  margin-bottom: 1rem;
+  padding-bottom: .65rem;
+  border-bottom: 1px solid var(--hermes-line);
+}
+
+.pin-tab-bar .nav-link {
+  color: var(--bs-secondary-color);
+  font-weight: 600;
+}
+
+.pin-tab-bar .nav-link.active {
+  background: var(--hermes-highlight);
+  color: var(--hermes-accent-text);
+}
+
+.pairing-address {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  overflow-wrap: anywhere;
+}
+
+.pairing-code {
+  padding: .65rem 1rem;
+  border-radius: var(--hermes-control-radius);
+  background: var(--hermes-tile);
+  color: var(--hermes-accent-text);
+  font: 650 clamp(1.45rem, 6vw, 2.15rem) var(--bs-font-monospace);
+  letter-spacing: .12em;
+  text-align: center;
+}
+
+.pairing-section-header {
+  justify-content: space-between;
+}
+
+.pairing-section-header h2 {
+  margin: 0;
+}
+
+.pairing-section .list-group-item {
+  background: var(--hermes-panel);
+}
+
+.pairing-section .list-group-item .flex-grow-1 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 767px) {
+  .pairing-setup {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 </style>

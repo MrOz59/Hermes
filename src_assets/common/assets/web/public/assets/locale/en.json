@@ -44,6 +44,7 @@
         "applications_reorder_desc": "Drag and drop apps to reorder the apps. Any changes made will terminate the current running app.",
         "applications_tips": "Tip: You can also right click the launch app button to copy the launch link, and send it to your friends. They need to use Artemis and have already paired with you.\nYou can also double click the app name to export the app entry to a file, to add them to your favorite emulator frontends.",
         "applications_title": "Applications",
+        "application_shortcuts": "Application shortcuts",
         "auto_detach": "Continue streaming if the application exits quickly",
         "auto_detach_desc": "This will attempt to automatically detect launcher-type apps that close quickly after launching another program or instance of themselves. When a launcher-type app is detected, it is treated as a detached app.",
         "close": "Terminate",
@@ -179,7 +180,8 @@
     "client_card": {
         "clients": "Clients",
         "clients_desc": "Clients that are specifically tuned to work the best with Hermes",
-        "generic_moonlight_clients_desc": "Generic Moonlight clients are still usable with Hermes."
+        "generic_moonlight_clients_desc": "Generic Moonlight clients are still usable with Hermes.",
+        "more_moonlight_clients": "Browse Moonlight clients"
     },
     "config": {
         "adapter_name": "Adapter Name",
@@ -691,7 +693,11 @@
         "update_check_failed": "Hermes could not check GitHub for updates. The installed version is still usable; try refreshing this page later.",
         "version_dirty": "Thank you for helping to make Hermes a better software!",
         "version_latest": "You are running the latest version of Hermes",
-        "welcome": "Hello, Hermes!"
+        "welcome": "Streaming dashboard",
+        "checking_local_status": "Checking local status…",
+        "host_readiness": "Host readiness",
+        "host_ready": "No local Hermes configuration warnings detected.",
+        "refresh_status": "Refresh host status"
     },
     "navbar": {
         "applications": "Applications",
@@ -738,6 +744,10 @@
         "client_undo_cmd": "Client disconnect commands",
         "client_undo_cmd_desc": "Commands to be executed when client disconnects. All of the commands are executed detached.",
         "device_name": "Optional: Device Name",
+        "edit_host": "Edit host address",
+        "host_address": "Host address",
+        "pair_devices": "Pair devices",
+        "refresh_sessions": "Refresh sessions",
         "display_mode_override": "Display Mode Override",
         "display_mode_override_desc": "Hermes will ignore client requested display mode and use this value to configure (virtual) displays. Leave blank for auto matching. Format: [Width]x[Height]x[FPS]",
         "display_mode_override_error": "Invalid mode override. Format: [Width]x[Height]x[FPS]",
@@ -793,7 +803,8 @@
         "license": "License",
         "resources": "Resources",
         "resources_desc": "Resources for Hermes!",
-        "third_party_notice": "Third Party Notice"
+        "third_party_notice": "Third Party Notice",
+        "website": "Hermes website"
     },
     "troubleshooting": {
         "dd_reset": "Reset Persistent Display Device Settings",

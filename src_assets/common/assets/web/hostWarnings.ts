@@ -15,6 +15,8 @@
  * rather than one missing banner.
  */
 
+import { hermesDocs } from './links'
+
 interface HostWarning {
   id: string;
   level: 'warning' | 'danger';
@@ -102,7 +104,7 @@ export function hostWarnings(config: unknown): HostWarning[] {
         + preloginBlockers
           .map(check => `${check.title}: ${check.detail}${check.fix ? ' ' + check.fix : ''}`)
           .join(' '),
-      href: 'https://github.com/MrOz59/Hermes/blob/main/docs/getting_started.md#before-anyone-logs-in-experimental',
+      href: hermesDocs.prelogin,
       action: 'Read the setup steps',
     });
   }

@@ -1,8 +1,9 @@
 <template>
-  <nav class="navbar navbar-dark navbar-expand-lg navbar-background header">
+  <nav class="navbar navbar-expand-lg navbar-background header">
     <div class="container">
       <a class="navbar-brand" href="./" title="Hermes">
-        <img src="/images/logo-hermes-45.png" height="45" alt="Hermes">
+        <span class="header-mark"><img src="/images/logo-hermes.svg" width="23" height="23" alt=""></span>
+        <span>Hermes</span>
       </a>
       <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarSupportedContent"
               aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
@@ -11,27 +12,25 @@
       <div class="collapse navbar-collapse" id="navbarSupportedContent">
         <ul class="navbar-nav me-auto mb-2 mb-lg-0">
           <li class="nav-item">
-            <a class="nav-link" href="./"><i class="fas fa-fw fa-home"></i> {{ $t('navbar.home') }}</a>
+            <a class="nav-link" href="./"><i class="fa-solid fa-fw fa-house" aria-hidden="true"></i> {{ $t('navbar.home') }}</a>
           </li>
           <li class="nav-item">
-            <a class="nav-link" href="./pin"><i class="fas fa-fw fa-unlock"></i> {{ $t('navbar.pin') }}</a>
+            <a class="nav-link" href="./pin"><i class="fa-solid fa-fw fa-link" aria-hidden="true"></i> {{ $t('navbar.pin') }}</a>
           </li>
           <li class="nav-item">
-            <a class="nav-link" href="./apps"><i class="fas fa-fw fa-stream"></i> {{ $t('navbar.applications') }}</a>
+            <a class="nav-link" href="./apps"><i class="fa-solid fa-fw fa-grip" aria-hidden="true"></i> {{ $t('navbar.applications') }}</a>
           </li>
           <li class="nav-item">
-            <a class="nav-link" href="./config"><i class="fas fa-fw fa-cog"></i> {{ $t('navbar.configuration') }}</a>
+            <a class="nav-link" href="./config"><i class="fa-solid fa-fw fa-sliders" aria-hidden="true"></i> {{ $t('navbar.configuration') }}</a>
           </li>
           <li class="nav-item">
-            <a class="nav-link" href="./password"><i class="fas fa-fw fa-user-shield"></i> {{ $t('navbar.password') }}</a>
+            <a class="nav-link" href="./password"><i class="fa-solid fa-fw fa-shield-halved" aria-hidden="true"></i> {{ $t('navbar.password') }}</a>
           </li>
           <li class="nav-item">
-            <a class="nav-link" href="./troubleshooting"><i class="fas fa-fw fa-info"></i> {{ $t('navbar.troubleshoot') }}</a>
-          </li>
-          <li class="nav-item">
-            <ThemeToggle/>
+            <a class="nav-link" href="./troubleshooting"><i class="fa-solid fa-fw fa-life-ring" aria-hidden="true"></i> {{ $t('navbar.troubleshoot') }}</a>
           </li>
         </ul>
+        <ThemeToggle />
       </div>
     </div>
   </nav>
@@ -50,35 +49,79 @@ onMounted(() => {
 </script>
 
 <style>
-/* Hermes navbar: violet background with light text (was Apollo's yellow). */
 .navbar-background {
-  background: linear-gradient(90deg, #2e1065 0%, #4c1d95 100%);
+  --bs-navbar-color: var(--bs-secondary-color);
+  --bs-navbar-hover-color: var(--bs-body-color);
+  --bs-navbar-active-color: var(--hermes-accent-text);
+  --bs-navbar-toggler-border-color: var(--hermes-line);
+  padding-block: .55rem;
+  border-bottom: 1px solid var(--hermes-line);
+  background: var(--hermes-panel);
+}
+
+.header .navbar-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: .55rem;
+  margin-inline-end: clamp(1rem, 3vw, 2rem);
+  color: var(--bs-body-color);
+  font-weight: 700;
+  letter-spacing: -.025em;
+}
+
+.header-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--hermes-control-radius);
+  background: #1c3556;
+}
+
+.header .navbar-nav {
+  gap: .15rem;
 }
 
 .header .nav-link {
-  color: rgba(255, 255, 255, .85) !important;
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+  min-height: 2.4rem;
+  padding-inline: .65rem;
+  border: 1px solid transparent;
+  border-radius: var(--hermes-control-radius);
+  font-size: .875rem;
+  line-height: 1.15;
+  text-align: start;
 }
 
 .header .nav-link.active {
-  color: rgb(255, 255, 255) !important;
-  font-weight: 500;
+  background: var(--hermes-highlight);
+  font-weight: 650;
 }
 
 .header .nav-link:hover {
-  color: rgb(255, 255, 255) !important;
-  font-weight: 500;
+  background: var(--hermes-tile);
 }
 
-.header .navbar-toggler {
-  color: rgba(255, 255, 255, .85) !important;
-  border: var(--bs-border-width) solid rgba(255, 255, 255, 0.25) !important;
+.header .nav-link i,
+.header .navbar-brand img {
+  opacity: .92;
 }
 
-.header .navbar-toggler-icon {
-  --bs-navbar-toggler-icon-bg: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3e%3cpath stroke='rgba%28255, 255, 255, 0.85%29' stroke-linecap='round' stroke-miterlimit='10' stroke-width='2' d='M4 7h22M4 15h22M4 23h22'/%3e%3c/svg%3e") !important;
+.header :focus-visible {
+  outline: 2px solid var(--hermes-accent-text);
+  outline-offset: 2px;
+}
+
+@media (max-width: 991px) {
+  .header .navbar-collapse {
+    margin-top: .65rem;
+  }
 }
 
 .form-control::placeholder {
-  opacity: 0.5;
+  opacity: .5;
 }
 </style>

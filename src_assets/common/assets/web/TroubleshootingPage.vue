@@ -169,187 +169,226 @@ export default defineComponent({
 </script>
 
 <template>
-  <Navbar></Navbar>
-  <div class="container">
-    <h1 class="my-4">{{ $t('troubleshooting.troubleshooting') }}</h1>
+  <Navbar />
+  <main class="container py-4 py-lg-5" aria-labelledby="troubleshooting-title">
+    <h1 id="troubleshooting-title" class="mb-4">{{ $t('troubleshooting.troubleshooting') }}</h1>
 
-    <!-- Live server status / metrics -->
-    <div class="card p-2 my-4">
-      <div class="card-body">
-        <h2 id="status">Server status</h2>
-        <br>
-        <div class="row" v-if="metrics">
-          <!-- Encoder -->
-          <div class="col-md-6 mb-3">
-            <div class="fw-bold">Encoder</div>
-            <div v-if="metrics.encoder && metrics.encoder.name">
-              {{ metrics.encoder.name }}
-              <span class="badge"
-                    :class="metrics.encoder.hardware ? 'bg-success' : 'bg-warning text-dark'">
-                {{ metrics.encoder.hardware ? 'hardware' : 'software' }}
-              </span>
-              <span v-if="metrics.encoder.codecs && metrics.encoder.codecs.length"
-                    class="text-muted ms-2">
-                {{ metrics.encoder.codecs.join(', ') }}
-              </span>
+    <div class="diagnostics-layout">
+      <section class="diagnostics-panel" aria-labelledby="status">
+        <h2 id="status" class="h5 mb-3">
+          <i class="fa-solid fa-wave-square fa-fw me-1 text-primary-emphasis" aria-hidden="true"></i>
+          Server status
+        </h2>
+        <template v-if="metrics">
+          <dl class="diagnostics-summary row g-3 mb-0">
+            <div class="col-12 col-sm-6">
+              <dt class="text-body-secondary">Encoder</dt>
+              <dd v-if="metrics.encoder && metrics.encoder.name" class="mb-0">
+                {{ metrics.encoder.name }}
+                <span class="badge ms-1" :class="metrics.encoder.hardware ? 'text-bg-success' : 'text-bg-warning'">
+                  {{ metrics.encoder.hardware ? 'hardware' : 'software' }}
+                </span>
+                <div v-if="metrics.encoder.codecs && metrics.encoder.codecs.length" class="text-body-secondary small">
+                  {{ metrics.encoder.codecs.join(', ') }}
+                </div>
+              </dd>
+              <dd v-else class="mb-0">Not probed yet</dd>
             </div>
-            <div v-else class="text-muted">Not probed yet</div>
-          </div>
-          <!-- Clients -->
-          <div class="col-md-6 mb-3">
-            <div class="fw-bold">Clients</div>
+            <div class="col-12 col-sm-6">
+              <dt class="text-body-secondary">Clients</dt>
+              <dd class="mb-0">
+                {{ metrics.sessions ? metrics.sessions.active : 0 }} connected
+                <span v-if="metrics.sessions?.streaming" class="badge text-bg-primary ms-1">streaming</span>
+              </dd>
+            </div>
+          </dl>
+          <dl v-if="metrics.pipeline" class="diagnostics-metrics mb-0">
             <div>
-              {{ metrics.sessions ? metrics.sessions.active : 0 }} connected
-              <span v-if="metrics.sessions && metrics.sessions.streaming"
-                    class="badge bg-primary">streaming</span>
+              <dt>Stream FPS</dt>
+              <dd>{{ metrics.pipeline.fps.toFixed(1) }}</dd>
             </div>
-          </div>
-          <!-- Pipeline metrics (only while streaming) -->
-          <template v-if="metrics.pipeline">
-            <div class="col-6 col-md-3 mb-2">
-              <div class="text-muted small">Stream FPS</div>
-              <div class="fs-5">{{ metrics.pipeline.fps.toFixed(1) }}</div>
+            <div>
+              <dt>Bitrate</dt>
+              <dd>{{ (metrics.pipeline.bitrate_kbps / 1000).toFixed(1) }} Mbps</dd>
             </div>
-            <div class="col-6 col-md-3 mb-2">
-              <div class="text-muted small">Bitrate</div>
-              <div class="fs-5">{{ (metrics.pipeline.bitrate_kbps / 1000).toFixed(1) }} Mbps</div>
+            <div>
+              <dt>Encode time</dt>
+              <dd>{{ metrics.pipeline.encode_ms.toFixed(2) }} ms</dd>
             </div>
-            <div class="col-6 col-md-3 mb-2">
-              <div class="text-muted small">Encode time</div>
-              <div class="fs-5">{{ metrics.pipeline.encode_ms.toFixed(2) }} ms</div>
+            <div>
+              <dt>Capture to encode</dt>
+              <dd>{{ metrics.pipeline.capture_to_encode_ms.toFixed(2) }} ms</dd>
             </div>
-            <div class="col-6 col-md-3 mb-2">
-              <div class="text-muted small">Capture→encode</div>
-              <div class="fs-5">{{ metrics.pipeline.capture_to_encode_ms.toFixed(2) }} ms</div>
-            </div>
-            <div class="col-6 col-md-3 mb-2">
-              <div class="text-muted small">Frames dropped</div>
-              <div class="fs-5"
-                   :class="metrics.pipeline.frames_dropped > 0 ? 'text-danger' : ''">
+            <div>
+              <dt>Frames dropped</dt>
+              <dd :class="metrics.pipeline.frames_dropped > 0 ? 'text-danger-emphasis' : ''">
                 {{ metrics.pipeline.frames_dropped }}
-              </div>
+              </dd>
             </div>
-          </template>
-          <div v-else class="col-12 text-muted">
-            No active stream — pipeline metrics appear while streaming.
-          </div>
-        </div>
-        <div v-else class="text-muted">Loading status…</div>
-      </div>
-    </div>
+          </dl>
+          <p v-else class="text-body-secondary mt-3 mb-0">No active stream. Pipeline metrics appear while streaming.</p>
+        </template>
+        <p v-else class="text-body-secondary mb-0">Loading status…</p>
+      </section>
 
-    <!-- Force Close App -->
-    <div class="card p-2 my-4">
-      <div class="card-body">
-        <h2 id="close_apps">{{ $t('troubleshooting.force_close') }}</h2>
-        <br>
-        <p>{{ $t('troubleshooting.force_close_desc') }}</p>
-        <div class="alert alert-success" v-if="closeAppStatus === true">
+      <section class="diagnostics-panel diagnostics-action" aria-labelledby="report">
+        <h2 id="report" class="h5">
+          <i class="fa-solid fa-file-arrow-down fa-fw me-1 text-primary-emphasis" aria-hidden="true"></i>
+          {{ $t('troubleshooting.report') }}
+        </h2>
+        <p class="text-body-secondary">{{ $t('troubleshooting.report_desc') }}</p>
+        <a class="btn btn-primary mt-auto align-self-start" href="./api/diagnostics/report" download>
+          {{ $t('troubleshooting.report_download') }}
+        </a>
+      </section>
+
+      <section class="diagnostics-panel diagnostics-action" aria-labelledby="close_apps">
+        <h2 id="close_apps" class="h5">{{ $t('troubleshooting.force_close') }}</h2>
+        <p class="text-body-secondary">{{ $t('troubleshooting.force_close_desc') }}</p>
+        <div v-if="closeAppStatus === true" class="alert alert-success" role="status">
           {{ $t('troubleshooting.force_close_success') }}
         </div>
-        <div class="alert alert-danger" v-if="closeAppStatus === false">
+        <div v-if="closeAppStatus === false" class="alert alert-danger" role="alert">
           {{ $t('troubleshooting.force_close_error') }}
         </div>
-        <div>
-          <button class="btn btn-warning" :disabled="closeAppPressed" @click="closeApp">
-            {{ $t('troubleshooting.force_close') }}
-          </button>
-        </div>
-      </div>
-    </div>
-    <!-- Restart Hermes -->
-    <div class="card p-2 my-4">
-      <div class="card-body">
-        <h2 id="restart">{{ $t('troubleshooting.restart_hermes') }}</h2>
-        <br>
-        <p>{{ $t('troubleshooting.restart_hermes_desc') }}</p>
-        <div class="alert alert-success" v-if="serverRestarting">
+        <button type="button" class="btn btn-outline-secondary mt-auto align-self-start" :disabled="closeAppPressed"
+          @click="closeApp">
+          {{ $t('troubleshooting.force_close') }}
+        </button>
+      </section>
+
+      <section class="diagnostics-panel diagnostics-action" aria-labelledby="restart">
+        <h2 id="restart" class="h5">{{ $t('troubleshooting.restart_hermes') }}</h2>
+        <p class="text-body-secondary">{{ $t('troubleshooting.restart_hermes_desc') }}</p>
+        <div v-if="serverRestarting" class="alert alert-success" role="status">
           {{ $t('troubleshooting.restart_hermes_success') }}
         </div>
-        <div>
-          <button class="btn btn-warning" :disabled="serverQuitting || serverRestarting" @click="restart">
-            {{ $t('troubleshooting.restart_hermes') }}
-          </button>
-        </div>
-      </div>
-    </div>
-    <!-- Quit Hermes -->
-    <div class="card p-2 my-4">
-      <div class="card-body">
-        <h2 id="quit">{{ $t('troubleshooting.quit_hermes') }}</h2>
-        <br>
-        <p>{{ $t('troubleshooting.quit_hermes_desc') }}</p>
-        <div class="alert alert-success" v-if="serverQuit">
+        <button type="button" class="btn btn-outline-secondary mt-auto align-self-start"
+          :disabled="serverQuitting || serverRestarting" @click="restart">
+          {{ $t('troubleshooting.restart_hermes') }}
+        </button>
+      </section>
+
+      <section class="diagnostics-panel diagnostics-action" aria-labelledby="quit">
+        <h2 id="quit" class="h5">{{ $t('troubleshooting.quit_hermes') }}</h2>
+        <p class="text-body-secondary">{{ $t('troubleshooting.quit_hermes_desc') }}</p>
+        <div v-if="serverQuit" class="alert alert-success" role="status">
           {{ $t('troubleshooting.quit_hermes_success') }}
         </div>
-        <div class="alert alert-success" v-if="serverQuitting">
+        <div v-if="serverQuitting" class="alert alert-success" role="status">
           {{ $t('troubleshooting.quit_hermes_success_ongoing') }}
         </div>
-        <div>
-          <button class="btn btn-warning" :disabled="serverQuitting || serverRestarting" @click="quit">
-            {{ $t('troubleshooting.quit_hermes') }}
+        <button type="button" class="btn btn-outline-danger mt-auto align-self-start"
+          :disabled="serverQuitting || serverRestarting" @click="quit">
+          {{ $t('troubleshooting.quit_hermes') }}
+        </button>
+      </section>
+
+      <section class="diagnostics-panel diagnostics-logs" aria-labelledby="logs">
+        <h2 id="logs" class="h5">
+          <i class="fa-solid fa-terminal fa-fw me-1 text-primary-emphasis" aria-hidden="true"></i>
+          {{ $t('troubleshooting.logs') }}
+        </h2>
+        <p class="text-body-secondary">{{ $t('troubleshooting.logs_desc') }}</p>
+        <div class="logs-toolbar mb-2">
+          <input type="search" class="form-control" v-model="logFilter"
+            :placeholder="$t('troubleshooting.logs_find')" :aria-label="$t('troubleshooting.logs_find')" />
+          <button type="button" class="btn btn-outline-secondary" @click="copyLogs">
+            <i class="fa-solid fa-copy me-1" aria-hidden="true"></i> Copy logs
           </button>
         </div>
-      </div>
+        <pre class="logs-output mb-0" tabindex="0" aria-labelledby="logs">{{ actualLogs }}</pre>
+      </section>
     </div>
-    <!-- Diagnostic report -->
-    <div class="card p-2 my-4">
-      <div class="card-body">
-        <h2 id="report">{{ $t('troubleshooting.report') }}</h2>
-        <br>
-        <p>{{ $t('troubleshooting.report_desc') }}</p>
-        <a class="btn btn-primary" href="./api/diagnostics/report" download>
-          <i class="fas fa-file-arrow-down"></i> {{ $t('troubleshooting.report_download') }}
-        </a>
-      </div>
-    </div>
-    <!-- Logs -->
-    <div class="card p-2 my-4">
-      <div class="card-body">
-        <h2 id="logs">{{ $t('troubleshooting.logs') }}</h2>
-        <br>
-        <div class="d-flex justify-content-between align-items-baseline py-2">
-          <p>{{ $t('troubleshooting.logs_desc') }}</p>
-          <input type="text" class="form-control" v-model="logFilter" :placeholder="$t('troubleshooting.logs_find')" style="width: 300px">
-        </div>
-        <div>
-          <div class="troubleshooting-logs">
-            <button class="copy-icon"><i class="fas fa-copy " @click="copyLogs"></i></button>{{actualLogs}}
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
+  </main>
 </template>
 
-<style>
-.troubleshooting-logs {
-          white-space: pre;
-          font-family: monospace;
-          overflow: auto;
-          max-height: 500px;
-          min-height: 500px;
-          font-size: 16px;
-          position: relative;
-        }
+<style scoped>
+.diagnostics-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
 
-        .copy-icon {
-          position: absolute;
-          top: 8px;
-          right: 8px;
-          padding: 8px;
-          cursor: pointer;
-          color: rgba(0, 0, 0, 1);
-          appearance: none;
-          border: none;
-          background: none;
-        }
+.diagnostics-panel {
+  min-width: 0;
+  padding: clamp(1rem, 3vw, 1.45rem);
+  border: 1px solid var(--hermes-outline);
+  border-radius: var(--hermes-panel-radius);
+  background: var(--hermes-panel);
+}
 
-        .copy-icon:hover {
-          color: rgba(0, 0, 0, 0.75);
-        }
+.diagnostics-action {
+  display: flex;
+  flex-direction: column;
+}
 
-        .copy-icon:active {
-          color: rgba(0, 0, 0, 1);
-        }
+.diagnostics-summary dt,
+.diagnostics-metrics dt {
+  margin-bottom: .3rem;
+  font-size: .83rem;
+  font-weight: 600;
+}
+
+.diagnostics-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr));
+  gap: .55rem;
+  margin-top: 1rem;
+}
+
+.diagnostics-metrics > div {
+  padding: .6rem .75rem;
+  border: 1px solid var(--bs-border-color);
+  border-radius: var(--hermes-control-radius);
+  background: var(--bs-tertiary-bg);
+}
+
+.diagnostics-metrics dt {
+  color: var(--bs-secondary-color);
+}
+
+.diagnostics-metrics dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+}
+
+.logs-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: .55rem;
+}
+
+.logs-toolbar input {
+  flex: 1 1 14rem;
+  max-width: 22rem;
+}
+
+.logs-output {
+  min-height: 16rem;
+  max-height: 31rem;
+  padding: .85rem;
+  overflow: auto;
+  border: 1px solid var(--bs-border-color);
+  border-radius: var(--hermes-control-radius);
+  background: var(--bs-tertiary-bg);
+  font-size: .85rem;
+  line-height: 1.55;
+}
+
+@media (min-width: 992px) {
+  .diagnostics-layout {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .diagnostics-panel:first-child {
+    grid-column: span 2;
+  }
+
+  .diagnostics-logs {
+    grid-column: 1 / -1;
+  }
+}
 </style>

@@ -7,8 +7,7 @@ import AnnouncementFeed from './AnnouncementFeed.vue'
 import HermesVersion, { type GithubRelease } from './hermes_version'
 import type { ConfigurationResponse } from './config-types'
 import { hostWarnings as computeHostWarnings } from './hostWarnings'
-
-console.log("Hello, Hermes!")
+import { hermesWebsite } from './links'
 const hermesApi = "https://api.github.com/repos/MrOz59/Hermes";
 async function fetchJson<T>(url: string): Promise<T> {
   const response = await fetch(url, {
@@ -31,6 +30,7 @@ export default defineComponent({
   },
   data() {
     return {
+      hermesWebsite,
       config: null as ConfigurationResponse | null,
       version: null as HermesVersion | null,
       stableVersion: null as HermesVersion | null,
@@ -173,9 +173,15 @@ export default defineComponent({
 
 <template>
   <Navbar></Navbar>
-  <div id="content" class="container">
-    <h1 class="my-4">{{ $t('index.welcome') }}</h1>
-    <p>{{ $t('index.description') }}</p>
+  <main id="content" class="container portal-home">
+    <header class="portal-page-header">
+      <h1>{{ $t('index.welcome') }}</h1>
+      <a class="portal-website" :href="hermesWebsite" target="_blank" rel="noopener noreferrer">
+        <i class="fa-solid fa-globe" aria-hidden="true"></i>
+        {{ $t('resource_card.website') }}
+        <i class="fa-solid fa-arrow-up-right-from-square portal-website-arrow" aria-hidden="true"></i>
+      </a>
+    </header>
     <div class="alert alert-danger" v-if="fancyLogs.find(x => x.level === 'Fatal')">
       <div style="line-height: 32px;">
         <i class="fas fa-circle-exclamation" style="font-size: 32px;margin-right: 0.25em;"></i>
@@ -189,10 +195,12 @@ export default defineComponent({
     </div>
     <!-- Announcements from the Hermes maintainers -->
     <Announcement-Feed v-if="config && announcementsEnabled" :version="config.version"></Announcement-Feed>
-    <!-- Version -->
-    <div class="card p-2 my-4">
-      <div class="card-body" v-if="config">
-        <h2>Hermes {{ config.version }}</h2>
+    <div class="portal-status">
+      <section v-if="config" class="portal-panel" aria-labelledby="version-heading">
+        <h2 id="version-heading" class="portal-heading">
+          <i class="fa-solid fa-circle-arrow-up" aria-hidden="true"></i>
+          Hermes {{ config.version }}
+        </h2>
         <div v-if="updateLoading" class="text-body-secondary">
           {{ $t('index.loading_latest') }}
         </div>
@@ -235,35 +243,131 @@ export default defineComponent({
           </div>
           <pre class="text-wrap mt-2 mb-0">{{ stableVersion.release.body }}</pre>
         </div>
-      </div>
-    </div>
-
-    <!-- Hermes host readiness -->
-    <div class="card p-2 my-4">
-      <div class="card-body">
-        <div class="d-flex align-items-center justify-content-between mb-3">
-          <h2 class="h4 mb-0">Hermes host readiness</h2>
-          <button type="button" class="btn btn-outline-secondary btn-sm" :disabled="loading || updateLoading" @click="refresh">
-            <i class="fa-solid fa-arrows-rotate" :class="{'fa-spin': loading || updateLoading}"></i>
+      </section>
+      <section class="portal-panel" aria-labelledby="readiness-heading">
+        <div class="portal-status-heading">
+          <h2 id="readiness-heading" class="portal-heading">
+            <i class="fa-solid fa-gauge-high" aria-hidden="true"></i>
+            {{ $t('index.host_readiness') }}
+          </h2>
+          <button type="button" class="btn btn-outline-primary btn-sm portal-refresh" :aria-label="$t('index.refresh_status')"
+                  :disabled="loading || updateLoading" @click="refresh">
+            <i class="fa-solid fa-arrows-rotate" :class="{'fa-spin': loading || updateLoading}" aria-hidden="true"></i>
           </button>
         </div>
-        <div v-if="loading" class="text-body-secondary">Checking local status…</div>
+        <div v-if="loading" class="text-body-secondary" role="status">{{ $t('index.checking_local_status') }}</div>
         <div v-else-if="hostWarnings.length === 0" class="alert alert-success mb-0">
-          No local Hermes configuration warnings detected.
+          {{ $t('index.host_ready') }}
         </div>
         <div v-else class="d-grid gap-2">
           <div v-for="warning in hostWarnings" :key="warning.id" class="alert mb-0" :class="warning.level === 'danger' ? 'alert-danger' : 'alert-warning'">
             <div class="fw-semibold">{{ warning.title }}</div>
             <div>{{ warning.message }}</div>
-            <a v-if="warning.href" class="btn btn-sm btn-outline-dark mt-2" :href="warning.href">{{ warning.action }}</a>
+            <a v-if="warning.href" class="btn btn-sm btn-outline-primary mt-2" :href="warning.href">{{ warning.action }}</a>
           </div>
         </div>
-      </div>
+      </section>
     </div>
-    <!-- Resources -->
-    <div class="my-4">
-      <Client-Card></Client-Card>
-      <Resource-Card></Resource-Card>
+    <div class="portal-directory">
+      <ClientCard />
+      <ResourceCard />
     </div>
-  </div>
+  </main>
 </template>
+
+<style scoped>
+.portal-home {
+  display: grid;
+  gap: 1rem;
+  max-width: 75rem;
+  padding-block: clamp(1.4rem, 3vw, 2.5rem);
+}
+
+.portal-page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .8rem 1.2rem;
+  padding-bottom: .75rem;
+  border-bottom: 1px solid var(--hermes-line);
+}
+
+.portal-page-header h1 {
+  margin: 0;
+  font-size: clamp(1.65rem, 3.75vw, 2.35rem);
+  font-weight: 700;
+  letter-spacing: -.045em;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.portal-website {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  min-height: 2.5rem;
+  padding: .45rem .75rem;
+  border: 1px solid var(--hermes-line);
+  border-radius: var(--hermes-control-radius);
+  background: var(--hermes-panel);
+  color: var(--hermes-accent-text);
+  text-decoration: none;
+  font-size: .88rem;
+  font-weight: 650;
+}
+
+.portal-website:is(:hover, :focus-visible) {
+  border-color: var(--hermes-accent);
+  background: var(--hermes-highlight);
+  color: var(--hermes-accent-text);
+}
+
+.portal-website-arrow {
+  font-size: .66rem;
+}
+
+.portal-status,
+.portal-directory {
+  display: grid;
+  gap: 1rem;
+}
+
+.portal-status {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+}
+
+.portal-directory {
+  grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
+  align-items: start;
+}
+
+.portal-status-heading {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: .5rem;
+}
+
+.portal-refresh {
+  flex: none;
+  width: 2.25rem;
+  min-height: 2.25rem;
+}
+
+.portal-status section > .alert:last-child {
+  margin-bottom: 0;
+}
+
+@media (max-width: 800px) {
+  .portal-directory {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .portal-refresh .fa-spin {
+    animation: none;
+  }
+}
+</style>

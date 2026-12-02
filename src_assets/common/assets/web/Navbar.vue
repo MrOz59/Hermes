@@ -6,7 +6,7 @@
         <span>Hermes</span>
       </a>
       <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarSupportedContent"
-              aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
+              aria-controls="navbarSupportedContent" aria-expanded="false" :aria-label="$t('navbar.toggle_navigation')">
         <span class="navbar-toggler-icon"></span>
       </button>
       <div class="collapse navbar-collapse" id="navbarSupportedContent">
@@ -30,8 +30,8 @@
             <a class="nav-link" href="./troubleshooting"><i class="fa-solid fa-fw fa-life-ring" aria-hidden="true"></i> {{ $t('navbar.troubleshoot') }}</a>
           </li>
         </ul>
-        <ThemeToggle />
       </div>
+      <ThemeToggle />
     </div>
   </nav>
 </template>
@@ -116,7 +116,14 @@ onMounted(() => {
 }
 
 @media (max-width: 991px) {
+  .header > .container { column-gap: .35rem; }
+  .header .navbar-brand { margin-inline-end: auto; }
+  .header .navbar-toggler { min-width: 2.75rem; min-height: 2.75rem; }
+  .header .bd-mode-toggle .nav-link { min-width: 2.75rem; min-height: 2.75rem; display: grid; place-content: center; }
+  .header .bd-mode-toggle #bd-theme::after { display: none; }
+  .header .bd-mode-toggle #bd-theme-text { display: none; }
   .header .navbar-collapse {
+    order: 1;
     margin-top: .65rem;
   }
 }

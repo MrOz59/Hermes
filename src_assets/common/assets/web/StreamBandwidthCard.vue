@@ -2,6 +2,9 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { addTrafficSample, isTrafficSample, trafficWindowMs, type BandwidthHistory, type BandwidthPoint } from './streamTraffic'
 
+defineProps<{ selectableSessions?: number[] }>()
+const emit = defineEmits<{ selectStream: [id: number] }>()
+
 const storageKey = 'hermes.showVideoBandwidth'
 const palette = [
   'var(--hermes-accent-text)',
@@ -126,14 +129,20 @@ onBeforeUnmount(() => {
       <div v-else-if="hasRates" class="bandwidth-content">
         <ul class="bandwidth-legend list-unstyled mb-0">
           <li v-for="line in series" :key="line.id">
-            <svg class="bandwidth-key" width="18" height="8" viewBox="0 0 18 8" aria-hidden="true"
-                 :style="{ color: palette[line.color % palette.length] }">
-              <path d="M1 4H17" :stroke-dasharray="strokePatterns[line.color % strokePatterns.length]"></path>
-            </svg>
-            <span class="bandwidth-name">{{ line.name || $t('video_bandwidth.unnamed', { id: line.id }) }}</span>
-            <strong class="bandwidth-value">
-              {{ line.points.at(-1)?.mbps == null ? '—' : $t('video_bandwidth.rate', { n: number.format(line.points.at(-1)!.mbps!) }) }}
-            </strong>
+            <component :is="selectableSessions?.includes(line.id) ? 'button' : 'div'" class="bandwidth-readout"
+                       :type="selectableSessions?.includes(line.id) ? 'button' : undefined"
+                       :aria-controls="selectableSessions?.includes(line.id) ? 'dashboard-client-detail' : undefined"
+                       @click="selectableSessions?.includes(line.id) && emit('selectStream', line.id)">
+              <svg class="bandwidth-key" width="18" height="8" viewBox="0 0 18 8" aria-hidden="true"
+                   :style="{ color: palette[line.color % palette.length] }">
+                <path d="M1 4H17" :stroke-dasharray="strokePatterns[line.color % strokePatterns.length]"></path>
+              </svg>
+              <span class="bandwidth-name">{{ line.name || $t('video_bandwidth.unnamed', { id: line.id }) }}</span>
+              <strong class="bandwidth-value">
+                {{ line.points.at(-1)?.mbps == null ? '—' : $t('video_bandwidth.rate', { n: number.format(line.points.at(-1)!.mbps!) }) }}
+              </strong>
+              <i v-if="selectableSessions?.includes(line.id)" class="fa-solid fa-angle-right" aria-hidden="true"></i>
+            </component>
           </li>
         </ul>
         <div class="bandwidth-chart">
@@ -183,15 +192,21 @@ onBeforeUnmount(() => {
   gap: .5rem;
 }
 
-.bandwidth-legend li {
+.bandwidth-readout {
   display: flex;
   align-items: center;
   gap: .5rem;
+  width: 100%;
   padding: .4rem .6rem;
   border: 1px solid var(--hermes-line);
   border-radius: var(--hermes-control-radius);
   background: var(--hermes-tile);
+  color: var(--bs-body-color);
+  text-align: start;
 }
+
+button.bandwidth-readout:hover { border-color: var(--hermes-accent); }
+.bandwidth-readout > i { color: var(--hermes-accent-text); font-size: .75rem; }
 
 .bandwidth-key {
   flex: none;

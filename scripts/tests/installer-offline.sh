@@ -896,4 +896,129 @@ EOF
   [ "$kms_ready" = 1 ]
 )
 
+# Fedora's package-managed source path never erases the native driver before
+# a replacement is built. Verify failure and optional-broker behavior without
+# touching RPM, DKMS, or system files.
+for scenario in upgrade core-only dry-run mismatch build-fail downgraded package-rejected module-mismatch; do
+  (
+    distro=fedora
+    DRY_RUN=0
+    kms_expected_version=0.4.1
+    workdir="$workdir/fedora-source-$scenario"
+    src="$workdir/source"
+    events="$workdir/events"
+    expected_commit=0123456789abcdef0123456789abcdef01234567
+    new_version=0.4.1-90.git.123456789.0123456789ab.fc45
+    mkdir -p "$src/packaging/rpm"
+    : >"$events"
+    cat >"$src/packaging/rpm/hermes-kms.spec" <<'EOF'
+Release: 1%{?dist}
+%install
+%posttrans
+        if ! dkms build -m hermes-kms -v %{version} \
+             -k "$(uname -r)" ||
+           ! dkms install -m hermes-kms -v %{version} --force; then
+            echo no
+        fi
+EOF
+    if [ "$scenario" = dry-run ]; then DRY_RUN=1; fi
+    installed_package_version() {
+      if [ "$scenario" = core-only ] && [ "$1" = hermes-kms-seatd ]; then return 1; fi
+      if [ "$scenario" = mismatch ]; then printf '%s\n' 0.4.2-1.fc45
+      elif grep -Fxq transaction "$events"; then printf '%s\n' "$new_version"
+      else printf '%s\n' 0.4.1-1.fc45; fi
+    }
+    pkg_install() { [ "$*" = rpm-build ]; }
+    git() {
+      case "$3" in
+        show) printf '%s\n' 123456789 ;;
+        archive) printf 'archive\n' >>"$events" ;;
+        *) return 1 ;;
+      esac
+    }
+    rpm() {
+      case "$1" in
+        -q) printf '0\n' ;;
+        -qp) printf '%s\n' "$new_version" ;;
+        --eval) if [ "$scenario" = downgraded ]; then printf '%s\n' -1; else printf '1\n'; fi ;;
+        *) return 1 ;;
+      esac
+    }
+    run() {
+      case "$1" in
+        make)
+          [ "$*" = "make -C $src modules" ]
+          printf 'compile\n' >>"$events"
+          [ "$scenario" != build-fail ]
+          ;;
+        rpmbuild)
+          out="$workdir/hermes-kms-rpm/RPMS"
+          printf 'rpm-build\n' >>"$events"
+          grep -Fq 'dkms build --force' "$workdir/hermes-kms-rpm/SPECS/hermes-kms.spec"
+          grep -Fq '! hermes_kms_replacement_key_matches ||' "$workdir/hermes-kms-rpm/SPECS/hermes-kms.spec"
+          grep -Fq "$expected_commit" "$workdir/hermes-kms-rpm/SPECS/hermes-kms.spec"
+          touch "$out/hermes-kms-dkms-$new_version.noarch.rpm" "$out/hermes-kms-seatd-$new_version.noarch.rpm"
+          ;;
+        rpm)
+          [ "$2 $3" = '--checksig --nosignature' ]
+          printf 'digests\n' >>"$events"
+          ;;
+        *) return 1 ;;
+      esac
+    }
+    install_local_package() {
+      if [ "$scenario" = package-rejected ]; then return 1; fi
+      if [ "$scenario" = core-only ]; then [ "$#" = 1 ] || return 86; else [ "$#" = 2 ] || return 87; fi
+      printf 'transaction\n' >>"$events"
+    }
+    modinfo() { printf '%s\n' /lib/modules/test/hermes_kms.ko.xz; }
+    cmp() { [ "$scenario" != module-mismatch ]; }
+    result=0
+    install_fedora_kms_source_packages "$src" "$expected_commit" >/dev/null 2>&1 || result=$?
+    case "$scenario" in
+      upgrade | core-only)
+        [ "$result" = 0 ]
+        [ "$(cat "$events")" = $'compile\narchive\nrpm-build\ndigests\ntransaction' ]
+        [ -n "$kms_fedora_broker_rpm" ]
+        ;;
+      dry-run) [ "$result" = 0 ] && [ ! -s "$events" ] ;;
+      mismatch) [ "$result" = 1 ] && [ ! -s "$events" ] ;;
+      build-fail) [ "$result" = 1 ] && [ "$(cat "$events")" = compile ] ;;
+      downgraded | package-rejected)
+        [ "$result" = 1 ] && ! grep -Fxq transaction "$events"
+        ;;
+      module-mismatch) [ "$result" = 1 ] && grep -Fxq transaction "$events" ;;
+    esac
+  )
+done
+
+# On a Fedora host with package-managed KMS, development-source dry runs
+# take the native RPM path instead of invoking the unmanaged install target.
+(
+  DRY_RUN=1
+  distro=fedora
+  installed_package_version() { printf '0.4.1-1.fc45\n'; }
+  pkg_install() { :; }
+  run() { [ "$1 $2" = 'git clone' ] && [ "$7" = main ]; }
+  as_root() { exit 92; }
+  install_kms_from_source main >"$workdir/fedora-managed-dry-run"
+  grep -Fq 'upgrade the installed core and any installed broker together' "$workdir/fedora-managed-dry-run"
+)
+
+# An already installed matching Fedora broker remains usable on a new
+# invocation even when the original cloned source/artifact has been cleaned up.
+(
+  distro=fedora
+  DRY_RUN=1
+  broker_from_source=1
+  kms_source_dir=""
+  kms_fedora_broker_rpm=""
+  installed_package_version() { printf '0.4.1-90.git.123456789.0123456789ab.fc45\n'; }
+  pkg_install() { :; }
+  as_root() { [ "$1 $2" = '/usr/lib/hermes-kms/hermes-kms-setup configure' ]; }
+  install_local_package() { exit 91; }
+  install_kms_broker >/dev/null
+  [ "$did_broker" = 1 ]
+)
+
 echo "Installer offline helper tests passed."

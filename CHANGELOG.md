@@ -11,6 +11,10 @@ run `scripts/bump-version.sh <major|minor|patch>` — it moves everything under
 
 ## [Unreleased]
 
+### Fixed
+
+- Let the installer replace same-base Fedora Hermes-KMS packages with local RPMs built from the selected development commit, including the optional broker when installed.
+
 ### Added
 
 - Offer an opt-in Hermes-KMS build from upstream `main` while keeping the published driver release as the installer default.

@@ -9,8 +9,8 @@ const publishedUrl = process.env.HERMES_DOCS_URL;
 const companionDocs = remoteSources.flatMap(source => source.paths.map(path => companionPath(source, path)));
 
 export default {
-  title: 'Hermes documentation',
-  tagline: 'Self-hosted game streaming on Linux',
+  title: 'Hermes and Hestia documentation',
+  tagline: 'The self-hosted game streaming stack for Linux',
   url: publishedUrl ?? 'http://localhost:3000',
   baseUrl: process.env.HERMES_DOCS_BASE_URL ?? '/',
   noIndex: !publishedUrl,
@@ -60,7 +60,9 @@ export default {
       title: 'Hermes',
       logo: {alt: '', src: 'hermes.svg', width: 28, height: 28},
       items: [
-        {type: 'docSidebar', sidebarId: 'guides', label: 'Guides', position: 'left'},
+        {type: 'docSidebar', sidebarId: 'guides', label: 'Hermes', position: 'left'},
+        {type: 'docSidebar', sidebarId: 'hestia', label: 'Hestia', position: 'left'},
+        {type: 'docSidebar', sidebarId: 'hermesKms', label: 'Hermes-KMS', position: 'left'},
         {type: 'docSidebar', sidebarId: 'developers', label: 'Developers', position: 'left'},
         {type: 'docSidebar', sidebarId: 'project', label: 'Project', position: 'left'},
         {href: repository + '/releases', label: 'Releases', position: 'right'},
@@ -69,6 +71,14 @@ export default {
     },
     footer: {
       links: [
+        {
+          title: 'The stack',
+          items: [
+            {label: 'Hermes', to: '/getting_started'},
+            {label: 'Hestia', to: '/hestia'},
+            {label: 'Hermes-KMS', to: '/hermes-kms'},
+          ],
+        },
         {
           title: 'Guides',
           items: [

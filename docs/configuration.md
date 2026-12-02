@@ -1465,6 +1465,12 @@ it in the session. This mode isolates displays and input. It does
 not isolate files, and is only appropriate where every client is
 already trusted with the host account.
 
+The current Detached Plasma route is a distinct case. It starts a private
+D-Bus session while continuing to use the same account's home and settings.
+Builds with the wallet bridge selectively forward KDE Wallet requests to
+the host daemon when available. See [Detached Plasma and isolated sessions](detached-sessions.md)
+for the display, audio, input, and file-sharing boundaries.
+
 <b>With the session broker</b>, each paired client is given a Unix
 account of its own - <code>hermes-s01</code> upwards, derived from a
 slot and never from anything the client sent - and the session runs

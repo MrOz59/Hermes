@@ -35,16 +35,21 @@
 .hero h1 {
   margin: 0;
   color: var(--stage-ink);
-  font-family: var(--hermes-display-family, Georgia, serif);
-  font-size: clamp(3.08rem, 7.2vw, 6.8rem);
-  font-weight: 400;
-  letter-spacing: -.02em;
-  line-height: .94;
+  font-family: var(--hermes-prose-family);
+  font-size: clamp(2.4rem, 5.6vw, 5.15rem);
+  font-weight: 575;
+  letter-spacing: var(--hermes-heading-tracking);
+  line-height: 1.1;
 }
 
 .hero h1 em {
   color: var(--stage-lime);
+  font-family: 'Instrument Serif', var(--hermes-prose-family);
+  font-size: 1.22em;
+  font-weight: 400;
   font-style: normal;
+  letter-spacing: .035em;
+  line-height: 1;
 }
 
 .intro {
@@ -262,11 +267,11 @@
 .sectionHeading h2,
 .featureIntro h2 {
   margin: 0;
-  font-family: var(--hermes-display-family, Georgia, serif);
-  font-size: clamp(2.08rem, 3.75vw, 3.45rem);
-  font-weight: 400;
-  line-height: 1.02;
-  letter-spacing: -.015em;
+  font-family: var(--hermes-prose-family);
+  font-size: clamp(1.75rem, 3.1vw, 2.75rem);
+  font-weight: 575;
+  line-height: var(--hermes-heading-leading);
+  letter-spacing: var(--hermes-heading-tracking);
 }
 
 .sectionHeading p {
@@ -338,16 +343,17 @@
 
 .project h3 {
   margin: 0 0 .42rem;
-  font-family: var(--hermes-display-family, Georgia, serif);
-  font-size: clamp(1.75rem, 2.65vw, 2.2rem);
-  font-weight: 400;
-  letter-spacing: 0;
+  font-family: var(--hermes-prose-family);
+  font-size: clamp(1.45rem, 2.15vw, 1.95rem);
+  font-weight: 600;
+  line-height: var(--hermes-heading-leading);
+  letter-spacing: var(--hermes-heading-tracking);
 }
 
 .guide h3 {
   margin: 0 0 .45rem;
   font-size: 1.14rem;
-  letter-spacing: -.012em;
+  letter-spacing: var(--hermes-heading-tracking);
 }
 
 .project p,

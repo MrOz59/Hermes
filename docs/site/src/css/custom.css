@@ -91,7 +91,8 @@
   --ifm-heading-color: #21162f;
   --ifm-font-family-base: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --hermes-prose-family: 'Literata', 'Noto Serif', Georgia, serif;
-  --hermes-display-family: 'Instrument Serif', var(--hermes-prose-family);
+  --hermes-heading-tracking: .012em;
+  --hermes-heading-leading: 1.17;
   --ifm-navbar-background-color: var(--ifm-background-surface-color);
   --ifm-navbar-shadow: none;
   --ifm-navbar-search-input-placeholder-color: var(--hermes-muted);
@@ -187,22 +188,12 @@ html[data-theme='dark'] {
   line-height: 1.4;
 }
 
-.markdown > h1,
-.markdown > h2,
-.markdown > h3 {
-  letter-spacing: -.032em;
-}
-
 .markdown > h1 {
   font-size: clamp(2.2rem, 6vw, 3.5rem);
 }
 
 .markdown > h2 {
   font-size: clamp(1.55rem, 4vw, 2.2rem);
-}
-
-.markdown > h3 {
-  overflow-wrap: anywhere;
 }
 
 .markdown a,
@@ -287,13 +278,10 @@ html[data-theme='dark'] {
   font-family: var(--hermes-prose-family);
 }
 
-.theme-doc-markdown :is(h1, h2, h3) {
-  font-family: var(--hermes-display-family);
-  font-weight: 400;
-  line-height: 1.08;
-  letter-spacing: -.015em;
-}
-
-.theme-doc-markdown :is(h4, h5, h6) {
+.theme-doc-markdown :is(h1, h2, h3, h4, h5, h6) {
   font-family: var(--hermes-prose-family);
+  font-weight: 575;
+  line-height: var(--hermes-heading-leading);
+  letter-spacing: var(--hermes-heading-tracking);
+  overflow-wrap: anywhere;
 }

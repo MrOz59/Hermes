@@ -156,16 +156,16 @@ export default function Home() {
           </div>
           <dl className={styles.featureList}>
             <div>
-              <dt>Designed around Linux</dt>
-              <dd>Hermes runs as a user service and integrates with the Linux graphics and input stack. Supported paths depend on your compositor, GPU, and encoder. <Link to="/compatibility/">Find your setup</Link>.</dd>
+              <dt>Built for Linux</dt>
+              <dd>Stream from the Linux PC you already play on. Set up your game library, pair devices, and tune video and input from the Hermes Web UI. <Link to="/compatibility/">Find your setup</Link>.</dd>
             </div>
             <div>
-              <dt>Zero-copy where the hardware path supports it</dt>
-              <dd>Hermes-KMS can share a virtual display’s frames directly with a compatible hardware encoding pipeline. HDR10 also depends on the compositor, encoder, and client. <Link to="/hermes-kms/">Explore the driver and capture paths</Link>.</dd>
+              <dt>Zero copy. Less lag.</dt>
+              <dd>Hermes has its own Linux virtual display driver, Hermes-KMS. Its zero-copy path shares frames with the hardware encoder directly, skipping a copy through system RAM. That cuts capture overhead to help keep play responsive. <Link to="/hermes-kms/">Explore the driver and capture paths</Link>.</dd>
             </div>
             <div>
-              <dt>A stream apart from the physical desktop</dt>
-              <dd>Experiment with a separate Plasma desktop or a Gamescope application session. Requirements differ between the two. <Link to="/detached-sessions/">Compare detached session modes</Link>.</dd>
+              <dt>Play without taking over the host</dt>
+              <dd>Open your own desktop from the client and play there. The physical desktop stays available for someone at the host to keep using. <Link to="/detached-sessions/">Explore detached sessions</Link>.</dd>
             </div>
           </dl>
         </section>

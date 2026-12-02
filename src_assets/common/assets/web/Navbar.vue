@@ -1,5 +1,5 @@
 <template>
-  <nav class="navbar navbar-expand-lg navbar-background header" @click.left.exact="keepCurrentPage">
+  <nav class="navbar navbar-expand-xl navbar-background header" @click.left.exact="keepCurrentPage">
     <div class="container">
       <a class="navbar-brand" href="./" title="Hermes">
         <span class="header-mark"><img src="/assets/images/logo-hermes.svg" width="23" height="23" alt=""></span>
@@ -15,7 +15,7 @@
             <a class="nav-link" href="./"><i class="fa-solid fa-fw fa-house" aria-hidden="true"></i> {{ $t('navbar.home') }}</a>
           </li>
           <li class="nav-item">
-            <a class="nav-link" href="./pin"><i class="fa-solid fa-fw fa-link hermes-icon-teal" aria-hidden="true"></i> {{ $t('navbar.pin') }}</a>
+            <a class="nav-link" href="./pin"><i class="fa-solid fa-fw fa-laptop hermes-icon-teal" aria-hidden="true"></i> {{ $t('pin.device_management') }}</a>
           </li>
           <li class="nav-item">
             <a class="nav-link" href="./apps"><i class="fa-solid fa-fw fa-grip hermes-icon-violet" aria-hidden="true"></i> {{ $t('navbar.applications') }}</a>
@@ -132,7 +132,7 @@ onMounted(() => {
   outline-offset: 2px;
 }
 
-@media (max-width: 991px) {
+@media (max-width: 1199.98px) {
   .header > .container { column-gap: .35rem; }
   .header .navbar-brand { margin-inline-end: auto; }
   .header .navbar-toggler { min-width: 2.75rem; min-height: 2.75rem; }

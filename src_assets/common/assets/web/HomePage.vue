@@ -241,10 +241,12 @@ export default defineComponent({
     <Announcement-Feed v-if="config && announcementsEnabled" :version="config.version"></Announcement-Feed>
     <div class="portal-status">
       <section v-if="config" class="portal-panel" aria-labelledby="version-heading">
-        <h2 id="version-heading" class="portal-heading">
-          <i class="fa-solid fa-circle-arrow-up hermes-icon-green" aria-hidden="true"></i>
-          Hermes {{ config.version }}
-        </h2>
+        <div class="portal-status-heading">
+          <h2 id="version-heading" class="portal-heading mb-0">
+            <i class="fa-solid fa-circle-arrow-up hermes-icon-green" aria-hidden="true"></i>
+            Hermes {{ config.version }}
+          </h2>
+        </div>
         <div v-if="updateLoading" class="text-body-secondary">
           {{ $t('index.loading_latest') }}
         </div>
@@ -413,6 +415,7 @@ export default defineComponent({
   align-items: center;
   justify-content: space-between;
   gap: .5rem;
+  min-block-size: 2.5rem;
   margin-block-end: .85rem;
 }
 

@@ -116,6 +116,7 @@ onMounted(() => {
 
 .header .nav-link.active {
   background: var(--hermes-highlight);
+  border-color: color-mix(in srgb, var(--hermes-accent) 42%, transparent);
   font-weight: 650;
 }
 

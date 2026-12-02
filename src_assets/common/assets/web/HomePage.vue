@@ -413,13 +413,13 @@ export default defineComponent({
   align-items: center;
   justify-content: space-between;
   gap: .5rem;
-  margin-block-end: .65rem;
+  margin-block-end: .85rem;
 }
 
 .portal-refresh {
   flex: none;
-  width: 2.25rem;
-  min-height: 2.25rem;
+  width: 2.5rem;
+  min-height: 2.5rem;
 }
 
 .readiness-result {

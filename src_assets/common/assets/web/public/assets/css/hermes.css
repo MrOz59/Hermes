@@ -89,12 +89,14 @@
     --hermes-accent-text: #1756a1;
     --hermes-line: #c8d1df;
     --hermes-outline: #b6c2d4;
-    --hermes-panel-radius: .375rem;
-    --hermes-control-radius: .25rem;
+    --hermes-panel-radius: .65rem;
+    --hermes-control-radius: .4rem;
     --hermes-panel: #eef0f6;
+    --hermes-panel-surface: linear-gradient(150deg, #eff1f7, #e9edf5);
+    --hermes-panel-shadow: 0 1px 2px #182b4312, 0 8px 20px -14px #253b6e38;
     --hermes-tile: #e4e9f3;
     --hermes-highlight: #dce7fa;
-    --hermes-header-bg: linear-gradient(105deg, #e6daf3, #d1dff7);
+    --hermes-header-bg: linear-gradient(105deg, #e7d8f5, #dbe0f5 54%, #cbdef8);
     --hermes-violet: #64419a;
     --hermes-teal: #076961;
     --hermes-amber: #805211;
@@ -122,19 +124,21 @@
 :root[data-bs-theme="dark"] {
     --hermes-accent: #70a8f8;
     --hermes-accent-text: #9bc4ff;
-    --hermes-line: #36455a;
-    --hermes-outline: #42526b;
+    --hermes-line: #3b485c;
+    --hermes-outline: #495870;
     --hermes-panel: #1a2638;
+    --hermes-panel-surface: linear-gradient(150deg, #222c40, #192436);
+    --hermes-panel-shadow: 0 1px 2px #0004, 0 9px 24px -16px #0009;
     --hermes-tile: #222f44;
     --hermes-highlight: #263e60;
-    --hermes-header-bg: linear-gradient(105deg, #342644, #1a2d48);
+    --hermes-header-bg: linear-gradient(105deg, #372844, #272a43 54%, #192e4c);
     --hermes-violet: #c5a7ff;
     --hermes-teal: #71d9cc;
     --hermes-amber: #f1c479;
     --hermes-rose: #f5a3bd;
     --hermes-green: #a1df91;
-    --bs-body-bg: #0d111c;
-    --bs-body-bg-rgb: 13, 17, 28;
+    --bs-body-bg: #10131b;
+    --bs-body-bg-rgb: 16, 19, 27;
     --bs-body-color: #eaf0fa;
     --bs-body-color-rgb: 234, 240, 250;
     --bs-secondary-color: #a5b3c8;
@@ -246,7 +250,7 @@ main .auth-heading::after {
     padding: clamp(.85rem, 2vw, 1.2rem);
     border: 1px solid var(--hermes-outline);
     border-radius: var(--hermes-panel-radius);
-    background: var(--hermes-panel);
+    background: var(--hermes-panel) var(--hermes-panel-surface);
 }
 
 .portal-heading {
@@ -260,6 +264,13 @@ main .auth-heading::after {
 }
 
 .portal-heading > i {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    inline-size: 1.75rem;
+    block-size: 1.75rem;
+    border-radius: var(--hermes-control-radius);
+    background: color-mix(in srgb, currentColor 13%, transparent);
     font-size: .9em;
 }
 
@@ -422,7 +433,7 @@ main .auth-heading::after {
 }
 
 :where(.portal-panel, .workspace-table-panel, .configuration-panel, .password-panel, .diagnostics-panel, .card) {
-    box-shadow: 0 1px 2px rgba(9, 22, 39, .08);
+    box-shadow: var(--hermes-panel-shadow);
 }
 
 @media (prefers-reduced-motion: no-preference) {

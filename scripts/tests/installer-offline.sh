@@ -655,6 +655,24 @@ fi
 )
 [ ! -e "$workdir/unexpected-prelogin-command" ]
 
+# The access-only entrypoint uses the same rule without installer preflight.
+(
+  output="$workdir/prelogin-access-only"
+  id() {
+    case "$1" in
+      -u) printf '%s\n' 1000 ;;
+      -un) printf '%s\n' hermes-test ;;
+      *) return 1 ;;
+    esac
+  }
+  preflight() { exit 1; }
+  as_root() { exit 1; }
+  trap cleanup EXIT
+  main --prelogin-access --dry-run > "$output" 2>&1
+  grep -Fq 'read-only access to the Hermes-KMS host render node' "$output"
+  [ -f "$workdir/99-hermes-kms-prelogin-access.rules" ]
+)
+
 # The pre-login CLI returns 1 when a valid enable is pending a reboot. Keep
 # going only when systemd confirms that the boot unit and lingering are set.
 for scenario in ready pending failed signing-blocked; do

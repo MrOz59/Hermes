@@ -12,11 +12,15 @@
 #include <src/platform/linux/prelogin.h>
 
 #include <algorithm>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
 #include <string>
 
 using namespace platf::prelogin;
 
 namespace {
+  namespace fs = std::filesystem;
 
   /** The unit the Arch package installs, comments and all. */
   constexpr const char *packaged_unit = R"([Unit]
@@ -59,7 +63,7 @@ WantedBy=graphical-session.target xdg-desktop-autostart.target
     facts.sddm = sddm_settings_t {"wayland", ""};
     facts.input_without_session = true;
     facts.virtual_display_backend = "hermes_kms";
-    facts.hermes_kms_without_session = true;
+    facts.hermes_kms_host_without_session = true;
     return facts;
   }
 
@@ -71,7 +75,67 @@ WantedBy=graphical-session.target xdg-desktop-autostart.target
     return *it;
   }
 
+  class PreloginHostAccess: public testing::Test {
+  protected:
+    void SetUp() override {
+      auto pattern = (fs::temp_directory_path() / "hermes-prelogin-XXXXXX").string();
+      const auto *directory = ::mkdtemp(pattern.data());
+      ASSERT_NE(directory, nullptr);
+      root = directory;
+      fs::create_directories(root / "drm");
+      fs::create_directories(root / "dri");
+      fs::create_directories(root / "drivers" / "hermes-kms");
+    }
+
+    void TearDown() override {
+      if (!root.empty()) {
+        fs::remove_all(root);
+      }
+    }
+
+    fs::path add_render_node(const char *name, const char *platform, const char *role, const char *access_uid = "") {
+      const auto device = root / "platform" / platform;
+      fs::create_directories(device);
+      fs::create_directory_symlink(root / "drivers" / "hermes-kms", device / "driver");
+      std::ofstream {device / "hermes_kms_role"} << role << '\n';
+      std::ofstream {device / "hermes_kms_access_uid"} << access_uid << '\n';
+
+      const auto entry = root / "drm" / name;
+      fs::create_directory(entry);
+      fs::create_directory_symlink(device, entry / "device");
+
+      const auto node = root / "dri" / name;
+      std::ofstream {node}.put('\n');
+      fs::permissions(node, fs::perms::owner_read);
+      return node;
+    }
+
+    fs::path root;
+  };
+
 }  // namespace
+
+TEST_F(PreloginHostAccess, ChecksTheHostRenderNode) {
+  add_render_node("renderD131", "hermes-kms.1", "session");
+  const auto host = add_render_node("renderD130", "hermes-kms.0", "host");
+  fs::permissions(host, fs::perms::none);
+  EXPECT_EQ(hermes_kms_host_access(root / "drm", root / "dri"), false);
+
+  fs::permissions(host, fs::perms::owner_read);
+  EXPECT_EQ(hermes_kms_host_access(root / "drm", root / "dri"), true);
+}
+
+TEST_F(PreloginHostAccess, SkipsPrivateAndAssignedCards) {
+  add_render_node("renderD130", "hermes-kms.0", "host", "1000");
+  add_render_node("renderD131", "hermes-kms.1", "general");
+  add_render_node("renderD132", "hermes-kms.2", "session");
+  EXPECT_EQ(hermes_kms_host_access(root / "drm", root / "dri"), std::nullopt);
+}
+
+TEST_F(PreloginHostAccess, RecognizesTheLegacyStaticCard) {
+  add_render_node("renderD130", "hermes-kms", "general");
+  EXPECT_EQ(hermes_kms_host_access(root / "drm", root / "dri"), true);
+}
 
 TEST(PreloginUnit, TheServiceIsKeptAsPackaged) {
   const auto unit = from_boot_unit(packaged_unit, "/usr/lib/systemd/user/hermes.service");
@@ -287,14 +351,13 @@ TEST(PreloginChecks, AutologinIsANoteAndNotAnObstacle) {
 TEST(PreloginChecks, DevicesTheSeatGrantCoversAreNotEnough) {
   auto facts = ready_host();
   facts.input_without_session = false;
-  facts.hermes_kms_without_session = false;
+  facts.hermes_kms_host_without_session = false;
 
   const auto report = assess(facts);
 
   EXPECT_FALSE(report.ready);
   EXPECT_NE(check(report, "input").fix.find("usermod -aG input ana"), std::string::npos);
-  // The script is not on PATH: the seatd package installs it here (#61).
-  EXPECT_NE(check(report, "virtual_display").fix.find("/usr/lib/hermes-kms/hermes-kms-setup configure"), std::string::npos);
+  EXPECT_NE(check(report, "virtual_display").fix.find("scripts/install.sh --prelogin-access"), std::string::npos);
 }
 
 TEST(PreloginChecks, OnlyHermesKmsHasBeenRunBeforeLogin) {

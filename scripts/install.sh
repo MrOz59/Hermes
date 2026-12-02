@@ -128,6 +128,9 @@ Installs or updates Hermes and its existing ecosystem components.
 
 Options:
   --update    update installed Hermes and existing components only
+  --prelogin-access
+              grant this account read access to the existing Hermes-KMS host
+              render node for pre-login streaming
   --nightly   install the rolling nightly build of main instead of the
               latest release (the default Hermes-KMS release is ${KMS_RELEASE})
   --yes       take the default answer to every question (optional pieces
@@ -1370,6 +1373,7 @@ EOF
 configure_prelogin_render_access() {
   local account group=hermes-kms-prelogin entry group_name password gid members rule staged verification
   local node device role access_uid
+  local -a host_nodes=()
   account=$(id -un) || return 1
   rule=/etc/udev/rules.d/99-hermes-kms-prelogin-access.rules
   staged="${workdir}/${rule##*/}"
@@ -1381,6 +1385,21 @@ EOF
   if [ "$DRY_RUN" = 1 ]; then
     info "Dry-run: would grant read-only access to the Hermes-KMS host render node through the ${group} system group."
     return 0
+  fi
+  for node in /sys/class/drm/renderD*; do
+    [ -e "$node" ] || continue
+    device=$(readlink -f "$node/device") || continue
+    case "$device" in /sys/devices/platform/hermes-kms*) ;; *) continue ;; esac
+    role=$(cat "$device/hermes_kms_role" 2>/dev/null) || continue
+    access_uid=$(cat "$device/hermes_kms_access_uid" 2>/dev/null) || continue
+    [ -z "$access_uid" ] || continue
+    if [ "$role" = host ] || { [ "$role" = general ] && [ "${device##*/}" = hermes-kms ]; }; then
+      host_nodes+=("$node")
+    fi
+  done
+  if [ "$MODE" = prelogin-access ] && [ "${#host_nodes[@]}" -eq 0 ]; then
+    warn "No Hermes-KMS host render node was found. Load Hermes-KMS with a host card on seat0."
+    return 1
   fi
   if [ -L "$rule" ] || { [ -e "$rule" ] && ! cmp -s -- "$staged" "$rule"; }; then
     warn "Keeping your existing $rule. Review it for read-only pre-login access."
@@ -1411,16 +1430,8 @@ EOF
     as_root install -Dm644 "$staged" "$rule" || return 1
   fi
   as_root udevadm control --reload-rules || return 1
-  for node in /sys/class/drm/renderD*; do
-    [ -e "$node" ] || continue
-    device=$(readlink -f "$node/device") || continue
-    case "$device" in /sys/devices/platform/hermes-kms*) ;; *) continue ;; esac
-    role=$(cat "$device/hermes_kms_role" 2>/dev/null) || continue
-    access_uid=$(cat "$device/hermes_kms_access_uid" 2>/dev/null) || continue
-    [ -z "$access_uid" ] || continue
-    if [ "$role" = host ] || { [ "$role" = general ] && [ "${device##*/}" = hermes-kms ]; }; then
-      as_root udevadm trigger --action=change --settle "$node" || return 1
-    fi
+  for node in "${host_nodes[@]}"; do
+    as_root udevadm trigger --action=change --settle "$node" || return 1
   done
   info "Hermes-KMS pre-login access is limited to the host render node. Reboot for the user manager to inherit the new group."
 }
@@ -2012,6 +2023,7 @@ main() {
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --update | --upgrade) MODE=update ;;
+      --prelogin-access) MODE=prelogin-access ;;
       --nightly) CHANNEL=nightly ;;
       --yes | -y) ASSUME_YES=1 ;;
       --dry-run) DRY_RUN=1 ;;
@@ -2029,6 +2041,17 @@ main() {
 
   printf '%sHermes installer / updater%s\n' "$bold" "$reset"
   [ "$DRY_RUN" = 1 ] && warn "Dry run: commands are shown, not run."
+  if [ "$MODE" = prelogin-access ]; then
+    [ "$(uname -s)" = Linux ] || die "this setup is for Linux."
+    [ "$(id -u)" -ne 0 ] || die "run this as the Hermes account. The script uses sudo to install the host access rule."
+    if [ "$DRY_RUN" = 0 ]; then
+      command -v sudo >/dev/null || die "sudo is required."
+      command -v udevadm >/dev/null || die "udevadm is required."
+    fi
+    workdir=$(mktemp -d -t hermes-install.XXXXXX)
+    configure_prelogin_render_access || die "could not configure Hermes-KMS host render access."
+    return 0
+  fi
   preflight
   if [ "$MODE" = update ]; then
     run_updater

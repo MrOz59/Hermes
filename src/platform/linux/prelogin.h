@@ -13,6 +13,7 @@
 #pragma once
 
 // standard includes
+#include <filesystem>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -58,7 +59,7 @@ namespace platf::prelogin {
     std::optional<sddm_settings_t> sddm;  ///< Unset when SDDM's configuration could not be read.
     std::optional<bool> input_without_session;  ///< /dev/uinput opens with no seat grant.
     std::string virtual_display_backend;
-    std::optional<bool> hermes_kms_without_session;  ///< A Hermes-KMS node opens with no seat grant.
+    std::optional<bool> hermes_kms_host_without_session;  ///< The host render node opens with no seat grant.
   };
 
   /**
@@ -99,6 +100,9 @@ namespace platf::prelogin {
   report_t assess(const facts_t &facts);
 
   std::string state_name(state_e state);
+
+  /** @brief Check persistent read access to the Hermes-KMS host render node, using the given sysfs and device directories. */
+  std::optional<bool> hermes_kms_host_access(const std::filesystem::path &drm, const std::filesystem::path &dri);
 
   /** @brief Look at this machine. */
   facts_t collect_facts();

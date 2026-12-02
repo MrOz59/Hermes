@@ -179,33 +179,6 @@ namespace platf::prelogin {
       return (info.st_mode & S_IROTH) && (!write_required || (info.st_mode & S_IWOTH));
     }
 
-    std::optional<bool> hermes_kms_opens_without_seat_grant() {
-      std::error_code ec;
-      std::optional<bool> result;
-      for (const auto &entry : fs::directory_iterator {"/sys/class/drm", ec}) {
-        const auto name = entry.path().filename().string();
-        if (!name.starts_with("renderD")) {
-          continue;
-        }
-        const auto driver = fs::read_symlink(entry.path() / "device" / "driver", ec);
-        if (ec || driver.filename() != "hermes-kms") {
-          ec.clear();
-          continue;
-        }
-        // Hermes-KMS private ioctls need only an O_RDONLY render fd. The
-        // packaged driver reserves O_RDWR for root so generic GPU probes skip
-        // this capture-only node.
-        const auto opens = opens_without_seat_grant(fs::path {"/dev/dri"} / name, false);
-        if (opens.value_or(false)) {
-          return true;
-        }
-        if (opens) {
-          result = false;
-        }
-      }
-      return result;
-    }
-
     /** Every *.conf in @p dir, in the order SDDM reads them. */
     void append_conf_dir(const fs::path &dir, std::vector<std::string> &files) {
       std::error_code ec;
@@ -348,6 +321,43 @@ namespace platf::prelogin {
     }
 
   }  // namespace
+
+  std::optional<bool> hermes_kms_host_access(const fs::path &drm, const fs::path &dri) {
+    std::error_code ec;
+    std::optional<bool> result;
+    for (const auto &entry : fs::directory_iterator {drm, ec}) {
+      const auto name = entry.path().filename().string();
+      if (!name.starts_with("renderD")) {
+        continue;
+      }
+      const auto device = entry.path() / "device";
+      const auto driver = fs::read_symlink(device / "driver", ec);
+      if (ec || driver.filename() != "hermes-kms") {
+        continue;
+      }
+      const auto role = read_file(device / "hermes_kms_role");
+      const auto access_uid = read_file(device / "hermes_kms_access_uid");
+      if (!role || !access_uid || !trim(*access_uid).empty()) {
+        continue;
+      }
+      // Match the installer grant and the driver's seat0 rules. Only the
+      // unnumbered legacy static card uses the host seat among general cards.
+      const auto card_role = trim(*role);
+      if (card_role != "host" &&
+          (card_role != "general" || fs::canonical(device, ec).filename() != "hermes-kms")) {
+        continue;
+      }
+      // The host capture and control ioctls work on an O_RDONLY render fd.
+      const auto opens = opens_without_seat_grant(dri / name, false);
+      if (opens.value_or(false)) {
+        return true;
+      }
+      if (opens) {
+        result = false;
+      }
+    }
+    return result;
+  }
 
   std::string state_name(state_e state) {
     switch (state) {
@@ -550,12 +560,12 @@ namespace platf::prelogin {
 
     if (facts.virtual_display_backend != "hermes_kms") {
       ready &= add("virtual_display", state_e::missing, "Virtual display", "Only the Hermes-KMS virtual display has been run before login; this host is set to '" + facts.virtual_display_backend + "'.", "Set virtual_display_backend to hermes_kms.");
-    } else if (!facts.hermes_kms_without_session) {
-      ready &= add("virtual_display", state_e::unknown, "Virtual display", "No Hermes-KMS device was found.", "Install and load the Hermes-KMS driver.");
-    } else if (*facts.hermes_kms_without_session) {
-      ready &= add("virtual_display", state_e::ready, "Virtual display", "The Hermes-KMS device opens with no session.");
+    } else if (!facts.hermes_kms_host_without_session) {
+      ready &= add("virtual_display", state_e::unknown, "Virtual display", "No usable Hermes-KMS host render node was found.", "Check that Hermes-KMS is loaded and has a host card on seat0. " + std::string {docs_pointer});
+    } else if (*facts.hermes_kms_host_without_session) {
+      ready &= add("virtual_display", state_e::ready, "Virtual display", "The Hermes-KMS host render node has read access for this account without a seat grant.");
     } else {
-      ready &= add("virtual_display", state_e::missing, "Virtual display", "The Hermes-KMS device belongs to root until someone is on the seat.", "Run `sudo /usr/lib/hermes-kms/hermes-kms-setup configure --user auto`, from the hermes-kms-seatd package (hermes-kms-seatd-git on Arch).");
+      ready &= add("virtual_display", state_e::missing, "Virtual display", "This account needs persistent read access to the Hermes-KMS host render node.", "As the Hermes account, run `bash scripts/install.sh --prelogin-access` from a Hermes checkout, then reboot. " + std::string {docs_pointer});
     }
 
     report.ready = ready;
@@ -602,7 +612,7 @@ namespace platf::prelogin {
 
     facts.input_without_session = opens_without_seat_grant("/dev/uinput");
     facts.virtual_display_backend = config::video.virtual_display_backend;
-    facts.hermes_kms_without_session = hermes_kms_opens_without_seat_grant();
+    facts.hermes_kms_host_without_session = hermes_kms_host_access("/sys/class/drm", "/dev/dri");
     return facts;
   }
 

@@ -117,12 +117,12 @@ export function formatDuration(seconds: number): string {
   ).join(' ')
 }
 
-export function clientIcon(name: string): [string, string] {
+export function clientIcon(name: string): string[] {
   if (/\bxbox\b/i.test(name)) return ['fa-brands', 'fa-xbox']
   if (/\b(playstation|ps[45])\b/i.test(name)) return ['fa-brands', 'fa-playstation']
   if (/\b(steam deck|rog ally|legion go|handheld)\b/i.test(name)) return ['fa-solid', 'fa-gamepad']
   if (/\b(tv|television|shield|chromecast|tvos)\b/i.test(name)) return ['fa-solid', 'fa-tv']
-  if (/\b(ipad|tablet)\b/i.test(name)) return ['fa-solid', 'fa-tablet-screen-button']
+  if (/\b(ipad|tablet)\b/i.test(name)) return ['fa-solid', 'fa-tablet-screen-button', 'fa-rotate-90']
   if (/\b(iphone|pixel|android|phone|galaxy)\b/i.test(name)) return ['fa-solid', 'fa-mobile-screen-button']
   return ['fa-solid', 'fa-desktop']
 }

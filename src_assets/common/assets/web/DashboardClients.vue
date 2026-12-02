@@ -36,7 +36,7 @@ async function selectDevice(id: string, event: MouseEvent) {
         <li v-for="device in devices" :key="device.id">
           <button type="button" class="device-row" :aria-pressed="device.id === selected.id"
                   aria-controls="dashboard-client-detail" @click="selectDevice(device.id, $event)">
-            <span class="device-icon"><i :class="clientIcon(device.name)" aria-hidden="true"></i></span>
+            <span class="device-icon" aria-hidden="true"><i :class="clientIcon(device.name)"></i></span>
             <span class="device-label">
               <strong>{{ device.name || $t('dashboard.unnamed_device') }}</strong>
               <small v-if="device.lastConnected">{{ $t('dashboard.last_connected', { at: date.format(device.lastConnected) }) }}</small>
@@ -127,7 +127,30 @@ async function selectDevice(id: string, event: MouseEvent) {
   background: var(--hermes-highlight);
 }
 
-.device-icon { color: var(--hermes-accent-text); }
+.device-icon {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: var(--hermes-control-radius);
+  color: var(--bs-secondary-color);
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  font-size: 1rem;
+}
+
+.device-icon:has(.fa-mobile-screen-button) { color: #036c78; }
+.device-icon:has(.fa-tablet-screen-button) { color: #6842a8; }
+.device-icon:has(.fa-tv) { color: #795311; }
+.device-icon:has(.fa-gamepad) { color: #9e345f; }
+.device-icon:has(.fa-xbox) { color: #286427; }
+.device-icon:has(.fa-playstation) { color: var(--hermes-accent-text); }
+
+[data-bs-theme="dark"] .device-icon:has(.fa-mobile-screen-button) { color: #69d8e6; }
+[data-bs-theme="dark"] .device-icon:has(.fa-tablet-screen-button) { color: #c5a7ff; }
+[data-bs-theme="dark"] .device-icon:has(.fa-tv) { color: #f0c375; }
+[data-bs-theme="dark"] .device-icon:has(.fa-gamepad) { color: #ffa3c5; }
+[data-bs-theme="dark"] .device-icon:has(.fa-xbox) { color: #9bdd86; }
+
 .device-label { min-width: 0; font-size: .87rem; overflow-wrap: anywhere; }
 .device-label small { display: block; color: var(--bs-secondary-color); margin-top: .12rem; }
 

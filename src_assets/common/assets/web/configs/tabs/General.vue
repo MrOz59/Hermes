@@ -2,6 +2,7 @@
 import { ref, onMounted } from 'vue'
 import type { Configuration, PreparationCommand, ServerCommand } from '../../config-types'
 import Checkbox from '../../Checkbox.vue'
+import { hermesDocs } from '../../links'
 
 const props = defineProps<{
   platform: string;
@@ -149,7 +150,7 @@ onMounted(() => {
       <label class="form-label">{{ $t('config.server_cmd') }}</label>
       <div class="form-text">{{ $t('config.server_cmd_desc') }}</div>
       <div class="form-text">
-        <a href="https://github.com/MrOz59/Hermes/blob/main/docs/configuration.md#server_cmd" target="_blank">{{ $t('_common.learn_more') }}</a>
+        <a :href="hermesDocs.serverCommands" target="_blank" rel="noopener noreferrer">{{ $t('_common.learn_more') }}</a>
       </div>
       <table class="table" v-if="serverCmd.length > 0">
         <thead>

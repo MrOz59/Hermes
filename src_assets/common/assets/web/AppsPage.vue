@@ -2,6 +2,7 @@
 import { defineComponent } from 'vue'
 import Navbar from './Navbar.vue'
 import Checkbox from './Checkbox.vue'
+import { hermesDocs } from './links'
 import { Dropdown } from 'bootstrap'
 
 import type { PreparationCommand } from './config-types'
@@ -101,6 +102,7 @@ export default defineComponent({
   },
   data() {
     return {
+      hermesDocs,
       apps: [] as Application[],
       showEditForm: false,
       actionDisabled: false,
@@ -548,29 +550,37 @@ export default defineComponent({
 
 <template>
   <Navbar></Navbar>
-  <div class="container">
-    <div class="my-4" v-if="!showEditForm">
-        <h1>{{ $t('apps.applications_title') }}</h1>
-        <div>{{ $t('apps.applications_desc') }}</div>
-        <div>{{ $t('apps.applications_reorder_desc') }}</div>
-        <div class="pre-wrap">{{ $t('apps.applications_tips') }}</div>
-    </div>
-    <div class="my-4" v-else>
-        <h1>{{ editForm.name || "&lt; NO NAME &gt;"}}</h1>
-        <div>
-          <button @click="showEditForm = false" class="btn btn-secondary me-2 mt-2">
-            <i class="fas fa-xmark"></i> {{ $t('_common.cancel') }}
-          </button>
-          <button class="btn btn-primary me-2 mt-2" :disabled="actionDisabled || !editForm.name.trim()" @click="save">
-            <i class="fas fa-floppy-disk"></i> {{ $t('_common.save') }}
-          </button>
-          <button class="btn btn-success mt-2" @click="exportLauncherFile(editForm)" :disabled="!editForm.uuid">
-            <i class="fas fa-arrow-up-from-bracket"></i> {{ $t('apps.export_launcher_file') }}
-          </button>
-        </div>
-    </div>
-    <div class="card p-4" v-if="!showEditForm && showLibrary">
-      <h5>{{ $t('apps.library_title') }}</h5>
+  <main class="container workspace-page">
+    <header class="workspace-heading">
+      <h1>{{ showEditForm ? editForm.name || $t('apps.app_name') : $t('apps.applications_title') }}</h1>
+      <div v-if="showEditForm" class="workspace-toolbar">
+        <button @click="showEditForm = false" class="btn btn-outline-secondary">
+          <i class="fa-solid fa-xmark" aria-hidden="true"></i> {{ $t('_common.cancel') }}
+        </button>
+        <button class="btn btn-primary" :disabled="actionDisabled || !editForm.name.trim()" @click="save">
+          <i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> {{ $t('_common.save') }}
+        </button>
+        <button class="btn btn-outline-primary" @click="exportLauncherFile(editForm)" :disabled="!editForm.uuid">
+          <i class="fa-solid fa-arrow-up-from-bracket" aria-hidden="true"></i> {{ $t('apps.export_launcher_file') }}
+        </button>
+      </div>
+      <div v-else-if="!showLibrary" class="workspace-toolbar">
+        <button class="btn btn-primary" @click="newApp" :disabled="actionDisabled">
+          <i class="fa-solid fa-plus" aria-hidden="true"></i> {{ $t('apps.add_new') }}
+        </button>
+        <button class="btn btn-outline-primary" @click="openLibrary" :disabled="actionDisabled" v-if="platform === 'linux'">
+          <i class="fa-solid fa-gamepad" aria-hidden="true"></i> {{ $t('apps.library_open') }}
+        </button>
+        <button class="btn btn-outline-secondary" @click="alphabetizeApps" :disabled="actionDisabled" v-if="!listReordered">
+          <i class="fa-solid fa-arrow-down-a-z" aria-hidden="true"></i> {{ $t('apps.alphabetize') }}
+        </button>
+        <button class="btn btn-warning" @click="saveOrder" :disabled="actionDisabled" v-else>
+          <i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> {{ $t('apps.save_order') }}
+        </button>
+      </div>
+    </header>
+    <section class="portal-panel" v-if="!showEditForm && showLibrary" aria-labelledby="library-title">
+      <h2 id="library-title" class="portal-heading">{{ $t('apps.library_title') }}</h2>
       <p class="text-muted">{{ $t('apps.library_desc') }}</p>
       <div v-if="libraryLoading" class="text-center my-4">
         <span class="spinner-border position-static" role="status"></span>
@@ -607,9 +617,11 @@ export default defineComponent({
           <i class="fas fa-plus"></i> {{ $t('apps.library_import', { count: librarySelected.length }) }}
         </button>
       </div>
-    </div>
-    <div class="card p-4" v-if="!showEditForm && !showLibrary">
-      <table class="table">
+    </section>
+    <section class="workspace-table-panel" v-if="!showEditForm && !showLibrary" :aria-label="$t('apps.applications_title')">
+      <p class="workspace-table-note">{{ $t('apps.applications_reorder_desc') }}</p>
+      <div class="table-responsive">
+      <table class="table workspace-table">
         <thead>
           <tr>
             <th scope="col">{{ $t('apps.name') }}</th>
@@ -629,41 +641,45 @@ export default defineComponent({
             @dragend="onDragEnd()"
             @drop="onDrop($event, app, i)"
           >
-            <td @dblclick="exportLauncherFile(app)">{{app.name || ' '}}</td>
-            <td v-if="app.uuid" class="text-end">
-              <button class="btn btn-primary me-1" :disabled="actionDisabled" @click="editApp(app)">
-                <i class="fas fa-edit"></i>
-              </button>
-              <button class="btn btn-danger me-1" :disabled="actionDisabled" @click="showDeleteForm(app)">
-                <i class="fas fa-trash"></i>
-              </button>
-              <button class="btn btn-warning" :disabled="actionDisabled" @click="closeApp()" v-if="currentApp === app.uuid">
-                <i class="fas fa-stop"></i>
-              </button>
-              <a class="btn btn-success" :aria-disabled="actionDisabled" :class="{ disabled: actionDisabled }" @click.prevent="launchApp($event, app)" :href="'art://launch?host_uuid=' + hostUUID + '&host_name=' + hostName + '&app_uuid=' + app.uuid + '&app_name=' + app.name" v-else>
-                <i class="fas fa-play"></i>
-              </a>
+            <td @dblclick="exportLauncherFile(app)">
+              <div class="workspace-row-name">
+                <i class="fa-solid fa-grip-vertical workspace-drag" aria-hidden="true"></i>
+                <span>{{ app.name || ' ' }}</span>
+              </div>
+            </td>
+            <td v-if="app.uuid">
+              <div class="workspace-row-actions">
+                <button class="btn btn-sm btn-outline-primary" :aria-label="$t('apps.edit')" :title="$t('apps.edit')"
+                        :disabled="actionDisabled" @click="editApp(app)">
+                  <i class="fa-solid fa-pen" aria-hidden="true"></i>
+                </button>
+                <button class="btn btn-sm btn-outline-danger" :aria-label="$t('apps.delete')" :title="$t('apps.delete')"
+                        :disabled="actionDisabled" @click="showDeleteForm(app)">
+                  <i class="fa-solid fa-trash" aria-hidden="true"></i>
+                </button>
+                <button class="btn btn-sm btn-warning" :aria-label="$t('apps.close')" :title="$t('apps.close')"
+                        :disabled="actionDisabled" @click="closeApp()" v-if="currentApp === app.uuid">
+                  <i class="fa-solid fa-stop" aria-hidden="true"></i>
+                </button>
+                <a class="btn btn-sm btn-primary" :aria-label="$t('apps.launch')" :title="$t('apps.launch')"
+                   :aria-disabled="actionDisabled" :class="{ disabled: actionDisabled }" @click.prevent="launchApp($event, app)"
+                   :href="'art://launch?host_uuid=' + hostUUID + '&host_name=' + hostName + '&app_uuid=' + app.uuid + '&app_name=' + app.name" v-else>
+                  <i class="fa-solid fa-play" aria-hidden="true"></i>
+                </a>
+              </div>
             </td>
             <td v-else></td>
           </tr>
         </tbody>
       </table>
-      <div class="mt-2">
-        <button class="btn btn-primary" @click="newApp" :disabled="actionDisabled">
-          <i class="fas fa-plus"></i> {{ $t('apps.add_new') }}
-        </button>
-        <button class="btn btn-outline-primary ms-2" @click="openLibrary" :disabled="actionDisabled" v-if="platform === 'linux'">
-          <i class="fas fa-gamepad"></i> {{ $t('apps.library_open') }}
-        </button>
-        <button class="btn btn-secondary float-end" @click="alphabetizeApps" :disabled="actionDisabled" v-if="!listReordered">
-          <i class="fas fa-sort-alpha-up"></i> {{ $t('apps.alphabetize') }}
-        </button>
-        <button class="btn btn-warning float-end" @click="saveOrder" :disabled="actionDisabled" v-if="listReordered">
-          <i class="fas fa-floppy-disk"></i> {{ $t('apps.save_order') }}
-        </button>
       </div>
-    </div>
-    <div class="edit-form card mt-2" v-else-if="showEditForm">
+      <details class="workspace-table-help">
+        <summary>{{ $t('apps.application_shortcuts') }}</summary>
+        <p>{{ $t('apps.applications_desc') }}</p>
+        <p class="pre-wrap">{{ $t('apps.applications_tips') }}</p>
+      </details>
+    </section>
+    <div class="edit-form card" v-else-if="showEditForm">
       <div class="p-4">
         <!-- Application Name -->
         <div class="mb-3">
@@ -1078,7 +1094,7 @@ export default defineComponent({
 
           <div class="form-text">
             <a
-              href="https://github.com/MrOz59/Hermes/blob/main/docs/app_examples.md"
+              :href="hermesDocs.appExamples"
               target="_blank"
               class="text-decoration-none"
             >
@@ -1102,7 +1118,7 @@ export default defineComponent({
         </div>
       </div>
     </div>
-  </div>
+  </main>
 </template>
 
 <style>
@@ -1171,7 +1187,8 @@ export default defineComponent({
         }
 
         .actions-col {
-          min-width: 150px;
+          width: 1%;
+          min-width: 8.5rem;
         }
 
         .pre-wrap {
@@ -1179,6 +1196,6 @@ export default defineComponent({
         }
 
         .dragover {
-          border-top: 2px solid #ffc400;
+          border-top: 2px solid var(--hermes-accent);
         }
 </style>

@@ -1,48 +1,54 @@
+<script setup lang="ts">
+import PortalLink from './PortalLink.vue'
+import { hestiaProject } from './links'
+
+const clients = [
+  { platform: 'Linux', name: 'Hestia', icon: 'fa-brands fa-linux', iconAccent: 'hermes-icon-amber', href: hestiaProject },
+  { platform: 'Windows', name: 'Hestia', icon: 'fa-brands fa-windows', href: hestiaProject },
+  { platform: 'macOS', name: 'Hestia', icon: 'fa-brands fa-apple', iconAccent: 'hermes-icon-neutral', href: hestiaProject },
+  { platform: 'Android', name: 'Hestia', icon: 'fa-brands fa-android', iconAccent: 'hermes-icon-green', href: hestiaProject },
+  { platform: 'Android', name: 'Artemis', icon: 'fa-solid fa-mobile-screen-button', iconAccent: 'hermes-icon-teal', href: 'https://github.com/ClassicOldSong/moonlight-android' },
+  { platform: 'iOS / tvOS', name: 'Moonlight', icon: 'fa-solid fa-moon', iconAccent: 'hermes-icon-violet', href: 'https://apps.apple.com/us/app/moonlight-game-streaming/id1000551566' },
+]
+</script>
+
 <template>
-    <div class="card p-2">
-        <div class="card-body">
-            <h2>{{ $t('client_card.clients') }}</h2>
-            <br>
-            <p>{{ $t('client_card.clients_desc') }}</p>
-            <div class="card-group p-4 align-items-center">
-                <a v-for="{ platform, icon, name, link } of clients" class="btn m-1" :class="[link && 'btn-success' || 'btn-secondary']" :href="link || undefined" target="_blank" @click="shouldOpen($event, link ?? undefined)"><i v-if="icon" :class="icon"></i> <span class="platform-text">{{ platform }}</span> [ {{ name }} ] </a>
-            </div>
-            <i>* {{ $t('client_card.generic_moonlight_clients_desc') }}</i>
-        </div>
+  <section class="portal-panel" aria-labelledby="clients-heading">
+    <h2 id="clients-heading" class="portal-heading">
+      <i class="fa-solid fa-gamepad hermes-icon-rose" aria-hidden="true"></i>
+      {{ $t('dashboard.client_downloads') }}
+    </h2>
+    <ul class="portal-grid client-grid">
+      <li v-for="{ platform, icon, iconAccent, name, href } of clients" :key="`${name}-${platform}`">
+        <PortalLink :href="href" :icon="icon" :icon-accent="iconAccent" :label="name" :detail="platform" />
+      </li>
+    </ul>
+    <div class="client-more">
+      <a href="https://moonlight-stream.org/" target="_blank" rel="noopener noreferrer">
+        {{ $t('client_card.more_moonlight_clients') }}
+      </a>
     </div>
+  </section>
 </template>
 
 <style scoped>
-    .platform-text {
-        font-weight: bold;
-    }
+.client-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12.5rem), 1fr));
+}
+
+.client-more {
+  display: flex;
+  justify-content: flex-end;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: .4rem 1rem;
+  margin-top: 1rem;
+  color: var(--bs-secondary-color);
+  font-size: .875rem;
+}
+
+.client-more a {
+  font-weight: 600;
+  text-underline-offset: .18em;
+}
 </style>
-
-<script setup lang="ts">
-    const clients = [
-        {
-            platform: 'Desktop',
-            icon: 'fa-solid fa-desktop',
-            name: 'Hestia',
-            link: 'https://github.com/MrOz59/Hestia'
-        },
-        {
-            platform: 'Android',
-            icon: 'fa-brands fa-android',
-            name: 'Artemis',
-            link: 'https://github.com/ClassicOldSong/moonlight-android'
-        },
-        {
-            platform: 'iOS',
-            icon: 'fa-brands fa-apple',
-            name: 'Coming soon...',
-            link: ''
-        }
-    ]
-
-    const shouldOpen = (e: MouseEvent, link?: string) => {
-        if (!link) {
-            e.preventDefault();
-        }
-    }
-</script>

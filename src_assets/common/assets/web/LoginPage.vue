@@ -1,14 +1,11 @@
 <script lang="ts">
 import { defineComponent, reactive, ref } from "vue"
-import { loadAutoTheme } from './theme'
 import { apiFetch, logPageContext } from './diagnostics'
 
 logPageContext('login')
 
 export default defineComponent({
   setup() {
-    loadAutoTheme()
-
     const error = ref<string | null>('');
     const success = ref(false);
     const loading = ref(false);
@@ -84,39 +81,37 @@ export default defineComponent({
 </script>
 
 <template>
-  <main role="main" style="max-width: 1200px; margin: 1em auto">
-    <div class="d-flex justify-content-center">
-      <div class="card p-2">
-        <header>
-          <h1 class="mb-0">
-            <img src="/images/logo-hermes-45.png" height="45" alt="">
-            {{ $t('welcome.greeting') }}
-          </h1>
-        </header>
-        <form @submit.prevent="login" class="mt-4">
-          <div class="mb-2">
-            <label for="usernameInput" class="form-label">{{ $t('_common.username') }}</label>
-            <input type="text" class="form-control" id="usernameInput" autocomplete="username"
-              v-model="passwordData.username" required autofocus/>
-          </div>
-          <div class="mb-2">
-            <label for="passwordInput" class="form-label">{{ $t('_common.password') }}</label>
-            <input type="password" class="form-control" id="passwordInput" autocomplete="password"
-              v-model="passwordData.password" required />
-          </div>
-          <div class="mb-3 form-check">
-            <label for="savePassword" class="form-check-label">{{ $t('login.save_password') }}</label>
-            <input type="checkbox" class="form-check-input" id="savePassword" v-model="savePassword"/>
-          </div>
-          <button type="submit" class="btn btn-primary w-100 mb-2" v-bind:disabled="loading">
-            {{ $t('welcome.login') }}
-          </button>
-          <div class="alert alert-danger" v-if="error"><b>{{ $t('_common.error') }}</b> {{error}}</div>
-          <div class="alert alert-success" v-if="success">
-            <b>{{ $t('_common.success') }}</b> {{ $t('welcome.login_success') }}
-          </div>
-        </form>
-      </div>
+  <main class="auth-layout">
+    <div class="portal-panel auth-panel">
+      <header>
+        <h1 class="auth-heading">
+          <span><img src="/assets/images/logo-hermes.svg" width="34" height="34" alt=""></span>
+          {{ $t('welcome.greeting') }}
+        </h1>
+      </header>
+      <form @submit.prevent="login" class="mt-4">
+        <div class="mb-2">
+          <label for="usernameInput" class="form-label">{{ $t('_common.username') }}</label>
+          <input type="text" class="form-control" id="usernameInput" autocomplete="username"
+            v-model="passwordData.username" required autofocus/>
+        </div>
+        <div class="mb-2">
+          <label for="passwordInput" class="form-label">{{ $t('_common.password') }}</label>
+          <input type="password" class="form-control" id="passwordInput" autocomplete="password"
+            v-model="passwordData.password" required />
+        </div>
+        <div class="mb-3 form-check">
+          <label for="savePassword" class="form-check-label">{{ $t('login.save_password') }}</label>
+          <input type="checkbox" class="form-check-input" id="savePassword" v-model="savePassword"/>
+        </div>
+        <button type="submit" class="btn btn-primary w-100 mb-2" v-bind:disabled="loading">
+          {{ $t('welcome.login') }}
+        </button>
+        <div class="alert alert-danger" v-if="error"><b>{{ $t('_common.error') }}</b> {{error}}</div>
+        <div class="alert alert-success" v-if="success">
+          <b>{{ $t('_common.success') }}</b> {{ $t('welcome.login_success') }}
+        </div>
+      </form>
     </div>
   </main>
 </template>

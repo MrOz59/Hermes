@@ -65,47 +65,43 @@ export default defineComponent({
 </script>
 
 <template>
-  <main role="main" style="max-width: 1200px; margin: 1em auto">
-    <div class="d-flex gap-4">
-      <div class="card p-2">
-        <header>
-          <h1 class="mb-0">
-            <img src="/images/logo-hermes-45.png" height="45" alt="">
-            {{ $t('welcome.greeting') }}
-          </h1>
-        </header>
-        <p class="my-2 align-self-start">{{ $t('welcome.create_creds') }}</p>
-        <div class="alert alert-warning">
-          {{ $t('welcome.create_creds_alert') }}
+  <main class="auth-layout auth-layout-with-resources">
+    <div class="portal-panel auth-panel">
+      <header>
+        <h1 class="auth-heading">
+          <span><img src="/assets/images/logo-hermes.svg" width="34" height="34" alt=""></span>
+          {{ $t('welcome.greeting') }}
+        </h1>
+      </header>
+      <p class="my-2 align-self-start">{{ $t('welcome.create_creds') }}</p>
+      <div class="alert alert-warning">
+        {{ $t('welcome.create_creds_alert') }}
+      </div>
+      <form @submit.prevent="save">
+        <div class="mb-2">
+          <label for="usernameInput" class="form-label">{{ $t('_common.username') }}</label>
+          <input type="text" class="form-control" id="usernameInput" autocomplete="username"
+            v-model="passwordData.newUsername" />
         </div>
-        <form @submit.prevent="save">
-          <div class="mb-2">
-            <label for="usernameInput" class="form-label">{{ $t('_common.username') }}</label>
-            <input type="text" class="form-control" id="usernameInput" autocomplete="username"
-              v-model="passwordData.newUsername" />
-          </div>
-          <div class="mb-2">
-            <label for="passwordInput" class="form-label">{{ $t('_common.password') }}</label>
-            <input type="password" class="form-control" id="passwordInput" autocomplete="new-password"
-              v-model="passwordData.newPassword" required />
-          </div>
-          <div class="mb-2">
-            <label for="confirmPasswordInput" class="form-label">{{ $t('welcome.confirm_password') }}</label>
-            <input type="password" class="form-control" id="confirmPasswordInput" autocomplete="new-password"
-              v-model="passwordData.confirmNewPassword" required />
-          </div>
-          <button type="submit" class="btn btn-primary w-100 mb-2" v-bind:disabled="loading">
-            {{ $t('welcome.login') }}
-          </button>
-          <div class="alert alert-danger" v-if="error"><b>{{ $t('_common.error') }}</b> {{error}}</div>
-          <div class="alert alert-success" v-if="success">
-            <b>{{ $t('_common.success') }}</b> {{ $t('welcome.welcome_success') }}
-          </div>
-        </form>
-      </div>
-      <div>
-        <Resource-Card></Resource-Card>
-      </div>
+        <div class="mb-2">
+          <label for="passwordInput" class="form-label">{{ $t('_common.password') }}</label>
+          <input type="password" class="form-control" id="passwordInput" autocomplete="new-password"
+            v-model="passwordData.newPassword" required />
+        </div>
+        <div class="mb-2">
+          <label for="confirmPasswordInput" class="form-label">{{ $t('welcome.confirm_password') }}</label>
+          <input type="password" class="form-control" id="confirmPasswordInput" autocomplete="new-password"
+            v-model="passwordData.confirmNewPassword" required />
+        </div>
+        <button type="submit" class="btn btn-primary w-100 mb-2" v-bind:disabled="loading">
+          {{ $t('welcome.login') }}
+        </button>
+        <div class="alert alert-danger" v-if="error"><b>{{ $t('_common.error') }}</b> {{error}}</div>
+        <div class="alert alert-success" v-if="success">
+          <b>{{ $t('_common.success') }}</b> {{ $t('welcome.welcome_success') }}
+        </div>
+      </form>
     </div>
+    <ResourceCard />
   </main>
 </template>

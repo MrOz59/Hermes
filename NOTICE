@@ -1,3 +1,10 @@
 ©2018 Valve Corporation. Steam and the Steam logo are trademarks and/or
 registered trademarks of Valve Corporation in the U.S. and/or other countries. All
 rights reserved.
+
+The Hermes Web UI includes Instrument Serif and Literata under the SIL Open
+Font License 1.1. Their complete copyright and license notices are shipped
+with the font files in src_assets/common/assets/web/public/assets/fonts/.
+
+Instrument Serif Project Authors: https://github.com/Instrument/instrument-serif
+Literata Project Authors: https://github.com/googlefonts/literata

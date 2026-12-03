@@ -1,33 +1,51 @@
+<script setup lang="ts">
+import PortalLink from './PortalLink.vue'
+import { hermesDocs } from './links'
+
+const resources = [
+  { label: 'resource_card.github_docs', icon: 'fa-solid fa-book-open', iconAccent: 'hermes-icon-teal', href: hermesDocs.gettingStarted },
+  { label: 'navbar.troubleshoot', icon: 'fa-solid fa-life-ring', iconAccent: 'hermes-icon-amber', href: hermesDocs.troubleshooting },
+  { label: 'resource_card.github_discussions', icon: 'fa-brands fa-github', iconAccent: 'hermes-icon-violet', href: 'https://github.com/MrOz59/Hermes/discussions' },
+]
+
+const legal = [
+  { label: 'resource_card.license', icon: 'fa-solid fa-scale-balanced', iconAccent: 'hermes-icon-neutral', href: 'https://github.com/MrOz59/Hermes/blob/main/LICENSE' },
+  { label: 'resource_card.third_party_notice', icon: 'fa-solid fa-file-lines', href: 'https://github.com/MrOz59/Hermes/blob/main/NOTICE' },
+]
+</script>
+
 <template>
-    <div class="card p-2 mt-4">
-        <div class="card-body">
-            <h2>{{ $t('resource_card.resources') }}</h2>
-            <br>
-            <p>{{ $t('resource_card.resources_desc') }}</p>
-            <div class="card-group p-4 align-items-center">
-                <a class="btn btn-secondary m-1" href="https://github.com/MrOz59/Hermes/discussions" target="_blank">
-                    <i class="fab fa-fw fa-github"></i> {{ $t('resource_card.github_discussions') }}</a>
-                <a class="btn btn-secondary m-1" href="https://github.com/MrOz59/Hermes/tree/main/docs" target="_blank">
-                    <i class="fab fa-fw fa-github"></i> {{ $t('resource_card.github_docs') }}</a>
-                <a class="btn btn-secondary m-1" href="https://github.com/MrOz59/Hermes/blob/main/docs/troubleshooting.md" target="_blank">
-                    <i class="fab fa-fw fa-github"></i> {{ $t('navbar.troubleshoot') }}</a>
-            </div>
-        </div>
-    </div>
-    <!-- Legal -->
-    <div class="card p-2 mt-4">
-        <div class="card-body">
-            <h2>{{ $t('resource_card.legal') }}</h2>
-            <br>
-            <p>{{ $t('resource_card.legal_desc') }}</p>
-            <div class="card-group p-4 align-items-center">
-                <a class="btn btn-danger m-1" href="https://github.com/MrOz59/Hermes/blob/main/LICENSE"
-                    target="_blank">
-                    <i class="fas fa-fw fa-file-alt"></i> {{ $t('resource_card.license') }}</a>
-                <a class="btn btn-danger m-1" href="https://github.com/MrOz59/Hermes/blob/main/NOTICE"
-                    target="_blank">
-                    <i class="fas fa-fw fa-exclamation"></i> {{ $t('resource_card.third_party_notice') }}</a>
-            </div>
-        </div>
-    </div>
+  <section class="portal-panel" aria-labelledby="resources-heading">
+    <h2 id="resources-heading" class="portal-heading">
+      <i class="fa-solid fa-compass hermes-icon-amber" aria-hidden="true"></i>
+      {{ $t('resource_card.resources') }}
+    </h2>
+    <ul class="portal-grid">
+      <li v-for="{ label, icon, iconAccent, href } of resources" :key="label">
+        <PortalLink :href="href" :icon="icon" :icon-accent="iconAccent" :label="$t(label)" />
+      </li>
+    </ul>
+    <section class="portal-legal" aria-labelledby="legal-heading">
+      <h3 id="legal-heading">{{ $t('resource_card.legal') }}</h3>
+      <ul class="portal-grid">
+        <li v-for="{ label, icon, iconAccent, href } of legal" :key="label">
+          <PortalLink :href="href" :icon="icon" :icon-accent="iconAccent" :label="$t(label)" />
+        </li>
+      </ul>
+    </section>
+  </section>
 </template>
+
+<style scoped>
+.portal-legal {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--hermes-line);
+}
+
+.portal-legal h3 {
+  margin-bottom: .65rem;
+  font-size: .9rem;
+  font-weight: 650;
+}
+</style>

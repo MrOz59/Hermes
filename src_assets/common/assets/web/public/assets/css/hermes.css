@@ -1,85 +1,489 @@
-/* Hide pages while localization is loading */
+@font-face {
+    font-family: 'Instrument Serif';
+    src: url('../fonts/instrument-serif-regular.woff2') format('woff2');
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+}
+
+/* Literata cyrillic-ext */
+@font-face {
+    font-family: 'Literata';
+    font-style: normal;
+    font-weight: 400 700;
+    font-display: swap;
+    src: url('../fonts/literata-cyrillic-ext.woff2') format('woff2');
+    unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+
+/* Literata cyrillic */
+@font-face {
+    font-family: 'Literata';
+    font-style: normal;
+    font-weight: 400 700;
+    font-display: swap;
+    src: url('../fonts/literata-cyrillic.woff2') format('woff2');
+    unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+
+/* Literata greek-ext */
+@font-face {
+    font-family: 'Literata';
+    font-style: normal;
+    font-weight: 400 700;
+    font-display: swap;
+    src: url('../fonts/literata-greek-ext.woff2') format('woff2');
+    unicode-range: U+1F00-1FFF;
+}
+
+/* Literata greek */
+@font-face {
+    font-family: 'Literata';
+    font-style: normal;
+    font-weight: 400 700;
+    font-display: swap;
+    src: url('../fonts/literata-greek.woff2') format('woff2');
+    unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+
+/* Literata vietnamese */
+@font-face {
+    font-family: 'Literata';
+    font-style: normal;
+    font-weight: 400 700;
+    font-display: swap;
+    src: url('../fonts/literata-vietnamese.woff2') format('woff2');
+    unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+
+/* Literata latin-ext */
+@font-face {
+    font-family: 'Literata';
+    font-style: normal;
+    font-weight: 400 700;
+    font-display: swap;
+    src: url('../fonts/literata-latin-ext.woff2') format('woff2');
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+/* Literata latin */
+@font-face {
+    font-family: 'Literata';
+    font-style: normal;
+    font-weight: 400 700;
+    font-display: swap;
+    src: url('../fonts/literata-latin.woff2') format('woff2');
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* Wait for the selected locale before showing page content. */
 [v-cloak] {
     display: none;
 }
 
-/*
- * Hermes theme.
- * Bootstrap loads first; this file loads last, so overriding the Bootstrap
- * CSS custom properties here re-skins the whole UI (buttons, links, badges,
- * focus rings, navbar) without touching the layout. Anyone used to
- * Sunshine/Apollo sees the same structure -- only the accent palette changes.
- *
- * Primary: violet. --bs-primary drives btn-primary, links, and emphasis;
- * --bs-primary-rgb feeds the rgba() forms Bootstrap uses for focus shadows.
- */
-:root,
-[data-bs-theme=light],
-[data-bs-theme=dark] {
-    --bs-primary: #7c3aed;
-    --bs-primary-rgb: 124, 58, 237;
-    --bs-link-color: #7c3aed;
-    --bs-link-color-rgb: 124, 58, 237;
-    --bs-link-hover-color: #6d28d9;
-    --bs-link-hover-color-rgb: 109, 40, 217;
+/* These selectors outrank Bootstrap’s base theme in the built pages. */
+:root[data-bs-theme] {
+    --bs-body-font-family: 'Literata', 'Noto Serif', Georgia, serif;
+    --hermes-display-font: 'Instrument Serif', var(--bs-body-font-family);
+    --hermes-accent: #3975ce;
+    --hermes-accent-text: #174d9d;
+    --hermes-line: #b8c6dd;
+    --hermes-outline: #aabbd5;
+    --hermes-panel-radius: .85rem;
+    --hermes-control-radius: .55rem;
+    --hermes-panel: #dfe5ed;
+    --hermes-panel-shadow: 0 1px 2px #182b4314, 0 12px 28px -18px #263d7052;
+    --hermes-tile: #d6e2f4;
+    --hermes-highlight: #d0e1fb;
+    --hermes-header-bg: linear-gradient(108deg, #583675, #463b87 46%, #215589 100%);
+    --hermes-dashboard-bg: #c6d4e4;
+    --hermes-plot-surface: #d5e1ee;
+    --hermes-violet: #63319b;
+    --hermes-teal: #08685d;
+    --hermes-amber: #79510d;
+    --hermes-rose: #9c315a;
+    --hermes-green: #246337;
+    --bs-body-bg: #d5deed;
+    --bs-body-bg-rgb: 213, 222, 237;
+    --bs-body-color: #14213a;
+    --bs-body-color-rgb: 20, 33, 58;
+    --bs-secondary-color: #3e4e68;
+    --bs-secondary-bg: #c9d7eb;
+    --bs-tertiary-bg: #d6e2f4;
+    --bs-border-color: var(--hermes-line);
+    --bs-primary: #1756a1;
+    --bs-primary-rgb: 23, 86, 161;
+    --bs-link-color: #1756a1;
+    --bs-link-color-rgb: 23, 86, 161;
+    --bs-link-hover-color: #123d72;
+    --bs-link-hover-color-rgb: 18, 61, 114;
+    --bs-primary-bg-subtle: var(--hermes-highlight);
+    --bs-primary-border-subtle: #b7d3f7;
+    --bs-primary-text-emphasis: #174d88;
 }
 
-/* Subtle/emphasis tints used by alerts, table-active rows, etc. */
-[data-bs-theme=light] {
-    --bs-primary-bg-subtle: #ede9fe;
-    --bs-primary-border-subtle: #c4b5fd;
-    --bs-primary-text-emphasis: #5b21b6;
+:root[data-bs-theme="dark"] {
+    --hermes-accent: #78aafd;
+    --hermes-accent-text: #a5cbff;
+    --hermes-line: #354762;
+    --hermes-outline: #435876;
+    --hermes-panel: #19253b;
+    --hermes-panel-shadow: 0 1px 2px #0006, 0 12px 30px -18px #000c;
+    --hermes-tile: #23334f;
+    --hermes-highlight: #29466a;
+    --hermes-header-bg: linear-gradient(108deg, #392450, #2d2c58 46%, #163c64 100%);
+    --hermes-dashboard-bg: #111c2e;
+    --hermes-plot-surface: #131e31;
+    --hermes-violet: #d1adff;
+    --hermes-teal: #76e4ce;
+    --hermes-amber: #f1c479;
+    --hermes-rose: #f5a3bd;
+    --hermes-green: #a1df91;
+    --bs-body-bg: #0e1422;
+    --bs-body-bg-rgb: 14, 20, 34;
+    --bs-body-color: #edf2fc;
+    --bs-body-color-rgb: 237, 242, 252;
+    --bs-secondary-color: #b1c1d9;
+    --bs-secondary-bg: #30415e;
+    --bs-tertiary-bg: #23334f;
+    --bs-border-color: var(--hermes-line);
+    --bs-primary: #70a8f8;
+    --bs-primary-rgb: 112, 168, 248;
+    --bs-link-color: #9bc4ff;
+    --bs-link-color-rgb: 155, 196, 255;
+    --bs-link-hover-color: #c2dbff;
+    --bs-link-hover-color-rgb: 194, 219, 255;
+    --bs-primary-bg-subtle: var(--hermes-highlight);
+    --bs-primary-border-subtle: #3d648f;
+    --bs-primary-text-emphasis: #9bc4ff;
 }
 
-[data-bs-theme=dark] {
-    --bs-primary-bg-subtle: #2e1065;
-    --bs-primary-border-subtle: #5b21b6;
-    --bs-primary-text-emphasis: #c4b5fd;
+main h1 {
+    position: relative;
+    font-family: var(--hermes-display-font);
+    font-size: clamp(2.2rem, 5vw, 3rem);
+    font-weight: 400;
+    line-height: 1.06;
+    overflow-wrap: anywhere;
 }
 
-/*
- * Buttons: Bootstrap's .btn-primary hardcodes its blue in the compiled CSS, so
- * re-point it at the violet explicitly (background, border, and the hover/
- * active/focus states) to keep the accent consistent.
- */
-.btn-primary {
-    --bs-btn-bg: #7c3aed;
-    --bs-btn-border-color: #7c3aed;
-    --bs-btn-hover-bg: #6d28d9;
-    --bs-btn-hover-border-color: #6d28d9;
-    --bs-btn-active-bg: #5b21b6;
-    --bs-btn-active-border-color: #5b21b6;
-    --bs-btn-disabled-bg: #7c3aed;
-    --bs-btn-disabled-border-color: #7c3aed;
+main h1::after {
+    position: absolute;
+    inset-inline-start: 0;
+    inset-block-end: -.24rem;
+    width: min(100%, 3rem);
+    height: 1px;
+    background: var(--hermes-accent);
+    content: '';
 }
 
-.btn-outline-primary {
-    --bs-btn-color: #7c3aed;
-    --bs-btn-border-color: #7c3aed;
-    --bs-btn-hover-bg: #7c3aed;
-    --bs-btn-hover-border-color: #7c3aed;
-    --bs-btn-active-bg: #6d28d9;
-    --bs-btn-active-border-color: #6d28d9;
+main .auth-heading::after {
+    inset-inline-start: 3.4rem;
 }
 
-/*
- * The navbar's violet background + light text live in Navbar.vue's own scoped
- * <style> (it owns the .header/.navbar-background rules with !important). We
- * only ensure the brand text/logo is light here; everything else is handled
- * there to avoid two sources fighting on specificity.
- */
-.navbar-background .navbar-brand {
-    color: #ffffff !important;
+:where(a, button, input, select, textarea):focus-visible {
+    outline: 2px solid var(--hermes-accent-text);
+    outline-offset: 3px;
 }
 
-[data-bs-theme=dark] .element {
+:root .btn-primary {
+    --bs-btn-color: #fff;
+    --bs-btn-bg: #1756a1;
+    --bs-btn-border-color: #1756a1;
+    --bs-btn-hover-color: #fff;
+    --bs-btn-hover-bg: #15467f;
+    --bs-btn-hover-border-color: #15467f;
+    --bs-btn-active-bg: #123d72;
+    --bs-btn-active-border-color: #123d72;
+    --bs-btn-disabled-bg: #1756a1;
+    --bs-btn-disabled-border-color: #1756a1;
+    --bs-btn-focus-shadow-rgb: 23, 86, 161;
+}
+
+:root[data-bs-theme="dark"] .btn-primary {
+    --bs-btn-color: #0c213b;
+    --bs-btn-bg: #70a8f8;
+    --bs-btn-border-color: #70a8f8;
+    --bs-btn-hover-color: #0c213b;
+    --bs-btn-hover-bg: #9bc4ff;
+    --bs-btn-hover-border-color: #9bc4ff;
+    --bs-btn-active-color: #0c213b;
+    --bs-btn-active-bg: #6599df;
+    --bs-btn-active-border-color: #6599df;
+    --bs-btn-disabled-color: #0c213b;
+    --bs-btn-disabled-bg: #70a8f8;
+    --bs-btn-disabled-border-color: #70a8f8;
+    --bs-btn-focus-shadow-rgb: 112, 168, 248;
+}
+
+:root .btn-outline-primary {
+    --bs-btn-color: var(--hermes-accent-text);
+    --bs-btn-border-color: var(--hermes-accent);
+    --bs-btn-hover-color: var(--bs-body-color);
+    --bs-btn-hover-bg: var(--hermes-highlight);
+    --bs-btn-hover-border-color: var(--hermes-accent);
+    --bs-btn-active-color: var(--bs-body-color);
+    --bs-btn-active-bg: var(--hermes-highlight);
+    --bs-btn-active-border-color: var(--hermes-accent);
+    --bs-btn-disabled-color: var(--hermes-accent-text);
+    --bs-btn-disabled-border-color: var(--hermes-accent);
+    --bs-btn-focus-shadow-rgb: var(--bs-primary-rgb);
+}
+
+:root .card {
+    --bs-card-bg: var(--hermes-panel);
+    --bs-card-border-color: var(--hermes-outline);
+    --bs-card-border-radius: var(--hermes-panel-radius);
+    --bs-card-inner-border-radius: calc(var(--hermes-panel-radius) - 1px);
+}
+
+:root :is(.form-control, .form-select):focus {
+    border-color: var(--hermes-accent);
+    box-shadow: 0 0 0 .25rem rgba(var(--bs-primary-rgb), .2);
+}
+
+[data-bs-theme="dark"] .element {
     color: var(--bs-primary-text-emphasis);
     background-color: var(--bs-primary-bg-subtle);
 }
 
-@media (prefers-color-scheme: dark) {
-    .element {
-        color: var(--bs-primary-text-emphasis);
-        background-color: var(--bs-primary-bg-subtle);
+.portal-panel {
+    min-width: 0;
+    padding: clamp(.85rem, 2vw, 1.2rem);
+    border: 1px solid var(--hermes-outline);
+    border-radius: var(--hermes-panel-radius);
+    background: var(--hermes-panel);
+}
+
+.portal-heading {
+    display: flex;
+    align-items: center;
+    gap: .55rem;
+    margin: 0 0 .7rem;
+    font-size: clamp(1.05rem, 2.25vw, 1.2rem);
+    font-weight: 700;
+    letter-spacing: -.02em;
+}
+
+.portal-heading > i {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    inline-size: 1.75rem;
+    block-size: 1.75rem;
+    border-radius: var(--hermes-control-radius);
+    border: 1px solid color-mix(in srgb, currentColor 27%, transparent);
+    background: linear-gradient(145deg, color-mix(in srgb, currentColor 22%, transparent), color-mix(in srgb, currentColor 9%, transparent));
+    font-size: .9em;
+}
+
+:where(.portal-heading, .configuration-link, .diagnostics-panel h2, .header .navbar-nav .nav-link) > i {
+    color: var(--hermes-icon-color, var(--hermes-accent-text));
+}
+
+.hermes-icon-violet { --hermes-icon-color: var(--hermes-violet); }
+.hermes-icon-teal { --hermes-icon-color: var(--hermes-teal); }
+.hermes-icon-amber { --hermes-icon-color: var(--hermes-amber); }
+.hermes-icon-rose { --hermes-icon-color: var(--hermes-rose); }
+.hermes-icon-green { --hermes-icon-color: var(--hermes-green); }
+.hermes-icon-neutral { --hermes-icon-color: var(--bs-secondary-color); }
+
+.portal-grid {
+    display: grid;
+    gap: .6rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.auth-layout {
+    display: grid;
+    align-items: start;
+    justify-content: center;
+    grid-template-columns: minmax(0, 29rem);
+    gap: 1rem;
+    min-height: 100vh;
+    padding: clamp(1.25rem, 7vw, 5rem) 1rem;
+}
+
+.auth-layout-with-resources {
+    grid-template-columns: minmax(0, 32rem) minmax(0, 22rem);
+}
+
+.auth-panel {
+    padding: clamp(1.2rem, 5vw, 2rem);
+}
+
+.auth-heading {
+    display: flex;
+    align-items: center;
+    gap: .65rem;
+    margin: 0;
+    font-size: clamp(1.9rem, 4vw, 2.5rem);
+}
+
+.auth-heading span {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: var(--hermes-panel-radius);
+    background: #1c3556;
+}
+
+.auth-heading img {
+    display: block;
+}
+
+@media (max-width: 767px) {
+    .auth-layout-with-resources {
+        grid-template-columns: minmax(0, 32rem);
     }
+}
+
+.workspace-page {
+    display: grid;
+    gap: 1rem;
+    max-width: 75rem;
+    padding-block: clamp(1.4rem, 3vw, 2.5rem);
+}
+
+.workspace-heading,
+.workspace-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .55rem;
+}
+
+.workspace-heading {
+    justify-content: space-between;
+    gap: .8rem 1.2rem;
+    padding-bottom: .75rem;
+    border-bottom: 1px solid var(--hermes-line);
+}
+
+.workspace-heading h1 {
+    margin: 0;
+}
+
+.workspace-table-panel {
+    min-width: 0;
+    border: 1px solid var(--hermes-outline);
+    border-radius: var(--hermes-panel-radius);
+    background: var(--hermes-panel);
+}
+
+.workspace-table-note,
+.workspace-table-help {
+    margin: 0;
+    padding: .85rem 1rem;
+    color: var(--bs-secondary-color);
+    font-size: .875rem;
+}
+
+.workspace-table-help summary {
+    cursor: pointer;
+    color: var(--hermes-accent-text);
+    font-weight: 650;
+}
+
+.workspace-table-help p {
+    margin: .55rem 0 0;
+}
+
+.workspace-table {
+    --bs-table-bg: transparent;
+    margin: 0;
+    vertical-align: middle;
+}
+
+.workspace-table thead {
+    background: var(--hermes-tile);
+}
+
+.workspace-table thead th,
+.workspace-table tbody td {
+    padding: .6rem 1rem;
+}
+
+.workspace-row-name {
+    display: flex;
+    align-items: center;
+    gap: .55rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.workspace-drag {
+    color: var(--bs-secondary-color);
+    cursor: grab;
+}
+
+.workspace-row-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: .3rem;
+}
+
+.workspace-row-actions .btn {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    min-width: 2rem;
+    min-height: 2rem;
+}
+
+:where(.portal-panel, .workspace-table-panel, .configuration-panel, .password-panel, .diagnostics-panel, .card) {
+    box-shadow: var(--hermes-panel-shadow);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    @keyframes hermes-reveal {
+        from { opacity: 0; }
+        to { opacity: 1; }
+    }
+
+    @keyframes hermes-title-rise {
+        from { opacity: 0; transform: translateY(4px); }
+    }
+
+    @keyframes hermes-title-rule {
+        from { opacity: 0; scale: 0 1; }
+    }
+
+    main h1 {
+        animation: hermes-title-rise 260ms ease-out both;
+    }
+
+    main h1::after {
+        transform-origin: left;
+        animation: hermes-title-rule 280ms ease-out 70ms both;
+    }
+
+    [dir="rtl"] main h1::after {
+        transform-origin: right;
+    }
+
+    main :where(.portal-panel, .workspace-table-panel, .configuration-navigation, .configuration-panel, .password-panel, .diagnostics-panel, .card, .pairing-form) {
+        animation: hermes-reveal 220ms ease-out;
+    }
+
+    :is(.portal-link, .navbar .nav-link, .configuration-link, .workspace-table-help summary, .btn, .form-control, .form-select) {
+        transition: background-color 160ms ease-out, color 160ms ease-out,
+            border-color 160ms ease-out, box-shadow 160ms ease-out, transform 160ms ease-out;
+    }
+
+    :is(.btn, .portal-link, .navbar .nav-link, .configuration-link):active:not(:disabled, .disabled) {
+        transform: scale(.98);
+    }
+
+    .workspace-table tbody tr > * {
+        transition: background-color 160ms ease-out;
+    }
+}
+
+.workspace-table tbody tr:is(:hover, :focus-within) > * {
+    background-color: var(--hermes-tile);
 }

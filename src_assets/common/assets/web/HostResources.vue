@@ -22,7 +22,7 @@ function bounded(value: number, ceiling: number) {
 <template>
   <section class="portal-panel" aria-labelledby="host-resources-heading">
     <h2 id="host-resources-heading" class="portal-heading">
-      <i class="fa-solid fa-server" aria-hidden="true"></i> {{ $t('dashboard.host_resources') }}
+      <i class="fa-solid fa-server hermes-icon-violet" aria-hidden="true"></i> {{ $t('dashboard.host_resources') }}
     </h2>
     <div class="resource-grid">
       <article v-for="resource in resources" :key="resource.id" class="resource-card" :class="'resource-' + resource.id"
@@ -42,10 +42,10 @@ function bounded(value: number, ceiling: number) {
             <span :style="{ width: bounded(resource.usage, 100) + '%' }"></span>
           </div>
         </div>
-        <div v-if="resource.temperature_c !== null" class="resource-reading">
+        <div v-if="resource.temperature_c !== null" class="resource-reading resource-reading--temperature">
           <span>{{ $t('dashboard.temperature') }}</span>
           <strong>{{ $t('dashboard.celsius', { value: number.format(resource.temperature_c) }) }}</strong>
-          <div class="resource-track temperature" role="meter" :aria-label="$t('dashboard.temperature')"
+          <div class="resource-track" role="meter" :aria-label="$t('dashboard.temperature')"
                aria-valuemin="0" :aria-valuemax="Math.max(120, resource.temperature_c)" :aria-valuenow="resource.temperature_c"
                :aria-valuetext="$t('dashboard.celsius', { value: number.format(resource.temperature_c) })">
             <span :style="{ width: bounded(resource.temperature_c * 100 / 120, 100) + '%' }"></span>
@@ -67,18 +67,19 @@ function bounded(value: number, ceiling: number) {
 }
 
 .resource-card {
+  --resource-color: var(--hermes-accent-text);
   display: grid;
   align-content: start;
   gap: .48rem;
   padding: .7rem .8rem;
   border: 1px solid var(--hermes-line);
+  border-inline-start: 3px solid var(--resource-color);
   border-radius: var(--hermes-control-radius);
-  background: var(--hermes-tile);
-  --resource-color: var(--hermes-accent-text);
+  background: color-mix(in srgb, var(--resource-color) 9%, var(--hermes-tile));
 }
 
-.resource-gpu { --resource-color: light-dark(#6842a8, #c5a7ff); }
-.resource-ram { --resource-color: light-dark(#08786d, #61dcc8); }
+.resource-gpu { --resource-color: var(--hermes-violet); }
+.resource-ram { --resource-color: var(--hermes-teal); }
 
 .resource-card h3 {
   margin: 0;
@@ -93,6 +94,7 @@ function bounded(value: number, ceiling: number) {
 .resource-model { margin: 0; font-size: .84rem; overflow-wrap: anywhere; }
 
 .resource-reading {
+  --reading-color: var(--resource-color);
   display: grid;
   grid-template-columns: 1fr auto;
   gap: .22rem .5rem;
@@ -101,25 +103,26 @@ function bounded(value: number, ceiling: number) {
   color: var(--bs-secondary-color);
 }
 
+.resource-reading--temperature { --reading-color: var(--hermes-amber); }
+
 .resource-reading strong {
   color: var(--bs-body-color);
+  font-size: .9rem;
   font-variant-numeric: lining-nums tabular-nums;
 }
 
 .resource-track {
   grid-column: 1 / -1;
-  height: .38rem;
+  height: .47rem;
   overflow: hidden;
   border-radius: 1rem;
-  background: var(--bs-secondary-bg);
+  background: color-mix(in srgb, var(--reading-color) 10%, var(--bs-secondary-bg));
 }
 
 .resource-track span {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: var(--resource-color);
+  background: var(--reading-color);
 }
-
-.temperature span { opacity: .72; }
 </style>

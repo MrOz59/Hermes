@@ -19,6 +19,8 @@ run `scripts/bump-version.sh <major|minor|patch>` — it moves everything under
 
 ### Fixed
 
+- Keep the current Web UI page open when its navigation link is selected again.
+- Keep GPU and memory meter fills visible in the dashboard's light theme.
 - Load the Hermes logo from the packaged Web UI assets on the dashboard, sign-in, and first-run pages.
 - A Detached Plasma desktop no longer starts a second, locked KDE Wallet daemon on the user's wallet files. Apps there asked for the wallet password, two daemons wrote one wallet file, and a browser told its key was empty could replace it, leaving the main desktop's browser unable to read its saved passwords. Apps in a Detached desktop now use the host's wallet daemon, which is already unlocked; a Detached desktop starts its own only when the host runs none (from PunkUnity).
 - Hermes no longer logs an error for each Hermes-KMS session card it can't open while looking for displays. Those cards are root-only until a session is given one, so the skip is logged at debug level (from PunkUnity).
@@ -26,9 +28,12 @@ run `scripts/bump-version.sh <major|minor|patch>` — it moves everything under
 
 ### Changed
 
+- Draw solid bandwidth traces, mark sampling gaps, and highlight client-reported video frame loss.
 - Redesign the Hermes Web UI across the dashboard, applications, pairing, configuration, diagnostics, and sign-in pages with responsive layouts, platform-specific Hestia links, and current documentation links.
 - Keep the mobile Web UI header on one line with a compact theme control and collapsible navigation.
-- Draw solid bandwidth traces, mark sampling gaps, and highlight client-reported video frame loss.
+- Use a landscape tablet icon and distinct device colors in the Paired devices list.
+- Refine the Web UI with tinted cards, a purple-to-blue header, and colored icons. Add space above readiness alerts and remove external-link arrows.
+- Label the pairing and client permissions tab Device Management.
 
 ## [0.8.0] - 2026-12-01
 

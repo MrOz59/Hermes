@@ -220,11 +220,16 @@ export default defineComponent({
   <Navbar></Navbar>
   <main id="content" class="container portal-home">
     <header class="portal-page-header">
-      <h1>{{ $t('index.welcome') }}</h1>
+      <div class="portal-page-title">
+        <h1>{{ $t('index.welcome') }}</h1>
+        <p v-if="dashboard" class="portal-active" :class="{ 'portal-active-live': dashboard.active_streams > 0 }">
+          <span class="portal-active-dot" aria-hidden="true"></span>
+          {{ $t('dashboard.active_streams', { count: dashboard.active_streams }) }}
+        </p>
+      </div>
       <a class="portal-website" :href="hermesWebsite" target="_blank" rel="noopener noreferrer" :aria-label="$t('resource_card.website')">
         <i class="fa-solid fa-globe" aria-hidden="true"></i>
         <span class="d-none d-sm-inline">{{ $t('resource_card.website') }}</span>
-        <i class="fa-solid fa-arrow-up-right-from-square portal-website-arrow" aria-hidden="true"></i>
       </a>
     </header>
     <div class="alert alert-danger" v-if="hasStartupErrors">
@@ -242,10 +247,12 @@ export default defineComponent({
     <Announcement-Feed v-if="config && announcementsEnabled" :version="config.version"></Announcement-Feed>
     <div class="portal-status">
       <section v-if="config" class="portal-panel" aria-labelledby="version-heading">
-        <h2 id="version-heading" class="portal-heading">
-          <i class="fa-solid fa-circle-arrow-up" aria-hidden="true"></i>
-          Hermes {{ config.version }}
-        </h2>
+        <div class="portal-status-heading">
+          <h2 id="version-heading" class="portal-heading mb-0">
+            <i class="fa-solid fa-circle-arrow-up hermes-icon-green" aria-hidden="true"></i>
+            Hermes {{ config.version }}
+          </h2>
+        </div>
         <div v-if="updateLoading" class="text-body-secondary">
           {{ $t('index.loading_latest') }}
         </div>
@@ -291,8 +298,8 @@ export default defineComponent({
       </section>
       <section class="portal-panel" aria-labelledby="readiness-heading">
         <div class="portal-status-heading">
-          <h2 id="readiness-heading" class="portal-heading">
-            <i class="fa-solid fa-gauge-high" aria-hidden="true"></i>
+          <h2 id="readiness-heading" class="portal-heading mb-0">
+            <i class="fa-solid fa-gauge-high hermes-icon-teal" aria-hidden="true"></i>
             {{ $t('index.host_readiness') }}
           </h2>
           <button type="button" class="btn btn-outline-primary btn-sm portal-refresh" :aria-label="$t('index.refresh_status')"
@@ -326,17 +333,15 @@ export default defineComponent({
             </div>
           </template>
         </div>
-        <p v-if="dashboard" class="portal-active" :class="{ 'text-success-emphasis': dashboard.active_streams > 0 }">
-          <span class="portal-active-dot" aria-hidden="true"></span>
-          {{ $t('dashboard.active_streams', { count: dashboard.active_streams }) }}
-        </p>
       </section>
     </div>
-    <StreamBandwidthCard
-      :selectable-sessions="dashboard?.clients.flatMap(client => client.live.map(stream => stream.id))"
-      @select-stream="selectStream"
-    />
-    <HostResources v-if="dashboard" :hardware="dashboard.hardware" />
+    <div class="portal-monitoring">
+      <StreamBandwidthCard
+        :selectable-sessions="dashboard?.clients.flatMap(client => client.live.map(stream => stream.id))"
+        @select-stream="selectStream"
+      />
+      <HostResources v-if="dashboard" :hardware="dashboard.hardware" />
+    </div>
     <DashboardClients v-if="dashboard" :clients="dashboard.clients" :selected-id="selectedClientId"
                       @select="selectedClientId = $event" />
     <p v-else-if="dashboardUnavailable" class="text-body-secondary small mb-0" role="status">{{ $t('dashboard.unavailable') }}</p>
@@ -351,7 +356,12 @@ export default defineComponent({
 </template>
 
 <style scoped>
+:global(body:has(.portal-home)) {
+  background-color: var(--hermes-dashboard-bg);
+}
+
 .portal-home {
+  --hermes-panel-shadow: none;
   display: grid;
   gap: 1rem;
   max-width: 75rem;
@@ -364,13 +374,23 @@ export default defineComponent({
   justify-content: space-between;
   flex-wrap: wrap;
   gap: .8rem 1.2rem;
-  padding-bottom: .75rem;
-  border-bottom: 1px solid var(--hermes-line);
+  padding: clamp(.75rem, 1.5vw, 1.2rem);
+  border: 1px solid var(--hermes-outline);
+  border-radius: var(--hermes-panel-radius);
+  background: var(--hermes-panel);
 }
 
 .portal-page-header h1 {
   margin: 0;
   -webkit-text-stroke: .22px currentColor;
+}
+
+.portal-page-title {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .65rem 1.2rem;
 }
 
 .portal-website {
@@ -381,7 +401,7 @@ export default defineComponent({
   padding: .45rem .75rem;
   border: 1px solid var(--hermes-line);
   border-radius: var(--hermes-control-radius);
-  background: var(--hermes-panel);
+  background: color-mix(in srgb, var(--hermes-panel) 78%, transparent);
   color: var(--hermes-accent-text);
   text-decoration: none;
   font-size: .88rem;
@@ -394,11 +414,8 @@ export default defineComponent({
   color: var(--hermes-accent-text);
 }
 
-.portal-website-arrow {
-  font-size: .66rem;
-}
-
 .portal-status,
+.portal-monitoring,
 .portal-directory {
   display: grid;
   gap: 1rem;
@@ -408,6 +425,13 @@ export default defineComponent({
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
 }
 
+.portal-status .portal-panel {
+  --status-color: var(--hermes-teal);
+  border-block-start: 2px solid color-mix(in srgb, var(--status-color) 42%, var(--hermes-outline));
+}
+
+.portal-status .portal-panel[aria-labelledby="version-heading"] { --status-color: var(--hermes-green); }
+
 .portal-directory {
   grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
   align-items: start;
@@ -415,15 +439,17 @@ export default defineComponent({
 
 .portal-status-heading {
   display: flex;
-  align-items: start;
+  align-items: center;
   justify-content: space-between;
   gap: .5rem;
+  min-block-size: 2.5rem;
+  margin-block-end: .85rem;
 }
 
 .portal-refresh {
   flex: none;
-  width: 2.25rem;
-  min-height: 2.25rem;
+  width: 2.5rem;
+  min-height: 2.5rem;
 }
 
 .readiness-result {
@@ -466,15 +492,28 @@ export default defineComponent({
 }
 
 .portal-active {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: .45rem;
-  margin: .55rem 0 0;
+  margin: 0;
+  padding: .3rem .65rem;
+  border: 1px solid var(--hermes-line);
+  border-radius: 2rem;
+  background: var(--hermes-panel);
   color: var(--bs-secondary-color);
-  font-size: .85rem;
+  font-size: .82rem;
+  font-weight: 650;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.portal-active-live {
+  background: color-mix(in srgb, var(--hermes-teal) 17%, var(--hermes-panel));
+  border-color: color-mix(in srgb, var(--hermes-teal) 42%, var(--hermes-line));
+  color: var(--hermes-teal);
 }
 
 .portal-active-dot {
+  flex: none;
   width: .45rem;
   height: .45rem;
   border-radius: 50%;
@@ -490,13 +529,19 @@ export default defineComponent({
 
 @media (max-width: 575.98px) {
   .portal-home { gap: .7rem; padding-block: .85rem; }
-  .portal-page-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .portal-page-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: .5rem; }
   .portal-page-header h1 { font-size: clamp(1.9rem, 8vw, 2.5rem); }
+  .portal-page-title { flex-direction: column; align-items: flex-start; }
   .portal-website { justify-content: center; width: 2.75rem; height: 2.75rem; padding: 0; }
-  .portal-website-arrow { display: none; }
-  .portal-status { gap: .55rem; }
+  .portal-status, .portal-monitoring { gap: .7rem; }
   .portal-status .alert { padding: .45rem .55rem; font-size: .86rem; }
   .portal-status .portal-heading { margin-bottom: .45rem; }
+}
+
+@media (min-width: 62rem) {
+  .portal-monitoring:has(> .bandwidth-card--plotted + section) {
+    grid-template-columns: minmax(0, 1.85fr) minmax(0, 1fr);
+  }
 }
 
 @media (max-width: 800px) {

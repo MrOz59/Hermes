@@ -26,7 +26,7 @@ async function selectDevice(id: string, event: MouseEvent) {
 <template>
   <section class="portal-panel" aria-labelledby="paired-devices-heading">
     <h2 id="paired-devices-heading" class="portal-heading">
-      <i class="fa-solid fa-network-wired" aria-hidden="true"></i> {{ $t('dashboard.paired_devices') }}
+      <i class="fa-solid fa-network-wired hermes-icon-rose" aria-hidden="true"></i> {{ $t('dashboard.paired_devices') }}
     </h2>
     <p v-if="!devices.length" class="text-body-secondary mb-0">
       {{ $t('dashboard.no_devices') }} <a href="./pin">{{ $t('dashboard.pair_device') }}</a>
@@ -36,7 +36,7 @@ async function selectDevice(id: string, event: MouseEvent) {
         <li v-for="device in devices" :key="device.id">
           <button type="button" class="device-row" :aria-pressed="device.id === selected.id"
                   aria-controls="dashboard-client-detail" @click="selectDevice(device.id, $event)">
-            <span class="device-icon"><i :class="clientIcon(device.name)" aria-hidden="true"></i></span>
+            <span class="device-icon" aria-hidden="true"><i :class="clientIcon(device.name)"></i></span>
             <span class="device-label">
               <strong>{{ device.name || $t('dashboard.unnamed_device') }}</strong>
               <small v-if="device.lastConnected">{{ $t('dashboard.last_connected', { at: date.format(device.lastConnected) }) }}</small>
@@ -122,12 +122,42 @@ async function selectDevice(id: string, event: MouseEvent) {
   text-align: start;
 }
 
-.device-row:is(:hover, [aria-pressed="true"]) {
+.device-row:hover {
   border-color: var(--hermes-accent);
   background: var(--hermes-highlight);
 }
 
-.device-icon { color: var(--hermes-accent-text); }
+.device-row[aria-pressed="true"] {
+  border-color: var(--hermes-accent);
+  background: linear-gradient(120deg, var(--hermes-highlight), color-mix(in srgb, var(--hermes-teal) 12%, var(--hermes-tile)));
+  box-shadow: inset 3px 0 var(--hermes-accent);
+}
+
+.device-icon {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  border-radius: var(--hermes-control-radius);
+  color: var(--bs-secondary-color);
+  background: linear-gradient(148deg, color-mix(in srgb, currentColor 23%, transparent), color-mix(in srgb, currentColor 11%, transparent));
+  font-size: 1rem;
+}
+
+.device-icon:has(.fa-mobile-screen-button) { color: #036c78; }
+.device-icon:has(.fa-tablet-screen-button) { color: #6842a8; }
+.device-icon:has(.fa-tv) { color: #795311; }
+.device-icon:has(.fa-gamepad) { color: #9e345f; }
+.device-icon:has(.fa-xbox) { color: #286427; }
+.device-icon:has(.fa-playstation) { color: var(--hermes-accent-text); }
+
+[data-bs-theme="dark"] .device-icon:has(.fa-mobile-screen-button) { color: #69d8e6; }
+[data-bs-theme="dark"] .device-icon:has(.fa-tablet-screen-button) { color: #c5a7ff; }
+[data-bs-theme="dark"] .device-icon:has(.fa-tv) { color: #f0c375; }
+[data-bs-theme="dark"] .device-icon:has(.fa-gamepad) { color: #ffa3c5; }
+[data-bs-theme="dark"] .device-icon:has(.fa-xbox) { color: #9bdd86; }
+
 .device-label { min-width: 0; font-size: .87rem; overflow-wrap: anywhere; }
 .device-label small { display: block; color: var(--bs-secondary-color); margin-top: .12rem; }
 
@@ -139,7 +169,15 @@ async function selectDevice(id: string, event: MouseEvent) {
   font-size: .75rem;
 }
 
-.device-streaming { color: var(--bs-success-text-emphasis); }
+.device-list .device-state {
+  padding: .2rem .45rem;
+  border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+  border-radius: 2rem;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  font-weight: 650;
+}
+
+.device-streaming { color: var(--hermes-teal); }
 .device-dot { width: .42rem; height: .42rem; flex: none; border-radius: 50%; background: currentColor; }
 
 .device-detail {
@@ -147,8 +185,9 @@ async function selectDevice(id: string, event: MouseEvent) {
   gap: .55rem;
   min-width: 0;
   padding: .75rem;
-  border: 1px solid var(--hermes-line);
-  border-radius: var(--hermes-control-radius);
+  border: 1px solid var(--hermes-outline);
+  border-radius: var(--hermes-panel-radius);
+  background: color-mix(in srgb, var(--hermes-panel), var(--hermes-highlight) 22%);
 }
 
 .device-heading {
@@ -160,12 +199,20 @@ async function selectDevice(id: string, event: MouseEvent) {
 }
 
 .device-heading h3 { margin: 0; font-weight: 700; font-size: 1rem; overflow-wrap: anywhere; }
-.live-stream { display: grid; gap: .45rem; background: var(--hermes-tile); padding: .6rem; border-radius: var(--hermes-control-radius); }
+.live-stream {
+  display: grid;
+  gap: .6rem;
+  padding: .65rem;
+  border: 1px solid var(--hermes-line);
+  border-radius: var(--hermes-control-radius);
+  background: var(--hermes-tile);
+}
 .live-stream strong { font-size: .87rem; }
 .live-values, .history-list dl { display: grid; gap: .35rem .6rem; margin: 0; }
 .live-values { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .live-values dt, .history-list dt { color: var(--bs-secondary-color); font-size: .75rem; font-weight: 400; }
 .live-values dd, .history-list dd { margin: 0; font-variant-numeric: lining-nums tabular-nums; font-size: .84rem; }
+.live-values dd { color: var(--hermes-accent-text); font-weight: 650; }
 .device-history summary { color: var(--hermes-accent-text); padding-block: .35rem; font-size: .85rem; }
 .history-list li { border-top: 1px solid var(--hermes-line); padding-block: .45rem; }
 .history-list dl { grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr)); }

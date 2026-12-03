@@ -2,6 +2,7 @@
 defineProps<{
   href: string
   icon: string
+  iconAccent?: string
   label: string
   detail?: string
 }>()
@@ -9,14 +10,13 @@ defineProps<{
 
 <template>
   <a class="portal-link" :href="href" target="_blank" rel="noopener noreferrer">
-    <span class="portal-link-icon">
+    <span class="portal-link-icon" :class="iconAccent">
       <i :class="icon" aria-hidden="true"></i>
     </span>
     <span class="portal-link-copy">
       <span class="portal-link-label">{{ label }}</span>
       <span v-if="detail" class="portal-link-detail">{{ detail }}</span>
     </span>
-    <i class="fa-solid fa-arrow-up-right-from-square portal-link-arrow" aria-hidden="true"></i>
   </a>
 </template>
 
@@ -24,14 +24,14 @@ defineProps<{
 .portal-link {
   position: relative;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: .75rem;
   min-height: 3.4rem;
   padding: .55rem .65rem;
   border: 1px solid var(--hermes-line);
   border-radius: var(--hermes-control-radius);
-  background: var(--hermes-panel);
+  background: var(--hermes-tile);
   color: var(--bs-body-color);
   text-decoration: none;
 }
@@ -92,8 +92,8 @@ defineProps<{
   width: 2rem;
   height: 2rem;
   border-radius: var(--hermes-control-radius);
-  background: var(--hermes-highlight);
-  color: var(--hermes-accent-text);
+  background: color-mix(in srgb, currentColor 13%, transparent);
+  color: var(--hermes-icon-color, var(--hermes-accent-text));
   font-size: .95rem;
 }
 
@@ -112,15 +112,6 @@ defineProps<{
   color: var(--bs-secondary-color);
   font-size: .8rem;
   line-height: 1.25;
-}
-
-.portal-link-arrow {
-  color: var(--bs-secondary-color);
-  font-size: .7rem;
-}
-
-.portal-link:is(:hover, :focus-visible) .portal-link-arrow {
-  color: var(--hermes-accent-text);
 }
 
 </style>

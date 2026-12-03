@@ -9,13 +9,18 @@ const hasMcppDocs = globSync(localDocs.filter(pattern => pattern.startsWith('mcp
   cwd: fileURLToPath(new URL('../../', import.meta.url)),
 }).length > 0
 
+const hestia = (file: string) => companionPath(remoteSources[0], file)
+const kms = (file: string) => companionPath(remoteSources[1], file)
+
+// Each imported page belongs to its product sidebar. Project cross-links to
+// those same pages without taking over their navigation.
 const companionProjects: SidebarsConfig['project'] = remoteSources.map(source => ({
   type: 'category',
   label: source.title,
-  link: { type: 'doc', id: companionPath(source, 'README') },
-  items: source.paths
-    .filter(file => file !== 'README.md')
-    .map(file => companionPath(source, file.replace(/\.mdx?$/i, ''))),
+  items: source.paths.map(file => ({
+    type: 'ref',
+    id: companionPath(source, file.replace(/\.mdx?$/i, '')),
+  })),
 }))
 
 const sidebars: SidebarsConfig = {
@@ -29,7 +34,7 @@ const sidebars: SidebarsConfig = {
     {
       type: 'category',
       label: 'Manage your host',
-      items: ['docs/configuration', 'docs/app_examples', 'docs/gamestream_migration'],
+      items: ['docs/configuration', 'docs/app_examples', 'docs/detached-sessions', 'docs/gamestream_migration'],
     },
     {
       type: 'category',
@@ -44,6 +49,57 @@ const sidebars: SidebarsConfig = {
         'docs/guides',
         { type: 'doc', id: 'docs/awesome_sunshine', label: 'Community tools' },
       ],
+    },
+  ],
+  hestia: [
+    'docs/hestia/overview',
+    {
+      type: 'category',
+      label: 'Install and connect',
+      collapsed: false,
+      items: [
+        'docs/hestia/first-stream',
+        { type: 'doc', id: hestia('README'), label: 'Hestia-rs README' },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Client development',
+      items: [hestia('docs/FRONTENDS'), hestia('docs/ARCHITECTURE'), hestia('docs/VIDEO')],
+    },
+    hestia('docs/ROADMAP'),
+  ],
+  hermesKms: [
+    'docs/hermes-kms/overview',
+    {
+      type: 'category',
+      label: 'Install and operate',
+      collapsed: false,
+      items: [
+        'docs/hermes-kms/installing',
+        { type: 'doc', id: kms('README'), label: 'Hermes-KMS README' },
+        kms('docs/installer-contract'),
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Displays and capture',
+      items: [
+        kms('docs/configfs'),
+        kms('docs/hdr-capture'),
+        { type: 'ref', id: 'docs/hermes_kms_hdr' },
+        { type: 'ref', id: 'docs/detached-sessions' },
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Driver development',
+      items: [kms('docs/driver-design'), kms('docs/references')],
+    },
+    {
+      type: 'category',
+      label: 'Releases and roadmap',
+      items: [kms('docs/releases/v0.4.1'), kms('CHANGELOG'), kms('docs/roadmap')],
     },
   ],
   developers: [

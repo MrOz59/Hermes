@@ -9,14 +9,14 @@ const publishedUrl = process.env.HERMES_DOCS_URL;
 const companionDocs = remoteSources.flatMap(source => source.paths.map(path => companionPath(source, path)));
 
 export default {
-  title: 'Hermes documentation',
-  tagline: 'Self-hosted game streaming on Linux',
+  title: 'Hermes and Hestia documentation',
+  tagline: 'The self-hosted game streaming stack for Linux',
   url: publishedUrl ?? 'http://localhost:3000',
   baseUrl: process.env.HERMES_DOCS_BASE_URL ?? '/',
   noIndex: !publishedUrl,
 
   favicon: 'hermes.ico',
-  staticDirectories: ['.generated', '../../src_assets/common/branding'],
+  staticDirectories: ['.generated', 'static', '../../src_assets/common/branding'],
   onBrokenLinks: 'throw',
   onBrokenAnchors: 'throw',
   onDuplicateRoutes: 'throw',
@@ -60,15 +60,25 @@ export default {
       title: 'Hermes',
       logo: {alt: '', src: 'hermes.svg', width: 28, height: 28},
       items: [
-        {type: 'docSidebar', sidebarId: 'guides', label: 'Guides', position: 'left'},
+        {type: 'docSidebar', sidebarId: 'guides', label: 'Hermes', position: 'left'},
+        {type: 'docSidebar', sidebarId: 'hestia', label: 'Hestia', position: 'left'},
+        {type: 'docSidebar', sidebarId: 'hermesKms', label: 'Hermes-KMS', position: 'left'},
         {type: 'docSidebar', sidebarId: 'developers', label: 'Developers', position: 'left'},
         {type: 'docSidebar', sidebarId: 'project', label: 'Project', position: 'left'},
-        {href: repository + '/releases', label: 'Releases', position: 'right'},
-        {href: repository, label: 'GitHub', position: 'right'},
+        {href: repository + '/releases', label: 'Releases', className: 'docs-action-link docs-action-link--releases', position: 'right'},
+        {href: repository, label: 'GitHub', className: 'docs-action-link docs-action-link--github', position: 'right'},
       ],
     },
     footer: {
       links: [
+        {
+          title: 'The stack',
+          items: [
+            {label: 'Hermes', to: '/getting_started'},
+            {label: 'Hestia', to: '/hestia'},
+            {label: 'Hermes-KMS', to: '/hermes-kms'},
+          ],
+        },
         {
           title: 'Guides',
           items: [
@@ -89,8 +99,8 @@ export default {
           title: 'Project',
           items: [
             {label: 'Roadmap', to: '/product-roadmap'},
-            {label: 'Releases', href: repository + '/releases'},
-            {label: 'GitHub', href: repository},
+            {label: 'Releases', className: 'docs-action-link docs-action-link--releases', href: repository + '/releases'},
+            {label: 'GitHub', className: 'docs-action-link docs-action-link--github', href: repository},
           ],
         },
       ],

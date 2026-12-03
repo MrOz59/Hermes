@@ -5,6 +5,7 @@
 #define BOOST_BIND_GLOBAL_PLACEHOLDERS
 
 // standard includes
+#include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <utility>
@@ -198,37 +199,71 @@ namespace http {
 
   bool download_file(const std::string &url, const std::string &file, long ssl_version) {
     // sonar complains about weak ssl and tls versions; however sonar cannot detect the fix
-    CURL *curl = curl_easy_init();  // NOSONAR
+    util::safe_ptr<CURL, curl_easy_cleanup> curl {curl_easy_init()};  // NOSONAR
     if (!curl) {
       BOOST_LOG(error) << "Couldn't create CURL instance";
       return false;
     }
 
-    if (std::string file_dir = file_handler::get_parent_directory(file); !file_handler::make_directory(file_dir)) {
-      BOOST_LOG(error) << "Couldn't create directory ["sv << file_dir << ']';
-      curl_easy_cleanup(curl);
+    const fs::path destination {file};
+    const auto directory = destination.parent_path();
+    std::error_code ec;
+    if (!directory.empty()) {
+      fs::create_directories(directory, ec);
+    }
+    if (ec) {
+      BOOST_LOG(error) << "Couldn't create directory ["sv << directory << "]: "sv << ec.message();
       return false;
     }
 
-    FILE *fp = fopen(file.c_str(), "wb");
-    if (!fp) {
-      BOOST_LOG(error) << "Couldn't open ["sv << file << ']';
-      curl_easy_cleanup(curl);
+    // Create a separate file on the destination filesystem for each download.
+    const auto temporary = directory / (".hermes-download-"s + uuid_util::uuid_t::generate().string());
+    util::safe_ptr_v2<std::FILE, int, std::fclose> output {std::fopen(temporary.string().c_str(), "wbx")};
+    if (!output) {
+      BOOST_LOG(error) << "Couldn't open temporary download for ["sv << file << ']';
+      return false;
+    }
+    auto cleanup = util::fail_guard([&]() {
+      output.reset();
+      std::error_code ignored;
+      fs::remove(temporary, ignored);
+    });
+
+    const curl_write_callback write_body = [](char *data, std::size_t size, std::size_t count, void *stream) {
+      return std::fwrite(data, 1, size * count, static_cast<std::FILE *>(stream));
+    };
+    curl_easy_setopt(curl.get(), CURLOPT_SSLVERSION, ssl_version);  // NOSONAR
+    curl_easy_setopt(curl.get(), CURLOPT_URL, url.c_str());
+    curl_easy_setopt(curl.get(), CURLOPT_WRITEFUNCTION, write_body);
+    curl_easy_setopt(curl.get(), CURLOPT_WRITEDATA, output.get());
+    curl_easy_setopt(curl.get(), CURLOPT_SSLVERSION, CURL_SSLVERSION_TLSv1_2);
+    curl_easy_setopt(curl.get(), CURLOPT_FAILONERROR, 1L);
+    // The cover endpoint checks the requested host before calling this helper.
+    curl_easy_setopt(curl.get(), CURLOPT_FOLLOWLOCATION, 0L);
+
+    const auto result = curl_easy_perform(curl.get());
+    long status = 0;
+    curl_off_t bytes = 0;
+    curl_easy_getinfo(curl.get(), CURLINFO_RESPONSE_CODE, &status);
+    curl_easy_getinfo(curl.get(), CURLINFO_SIZE_DOWNLOAD_T, &bytes);
+    if (result != CURLE_OK || status != 200 || bytes <= 0) {
+      BOOST_LOG(error) << "Couldn't download ["sv << url << "]: HTTP "sv << status << ", "sv << bytes
+                       << " bytes, curl: "sv << curl_easy_strerror(result);
       return false;
     }
 
-    curl_easy_setopt(curl, CURLOPT_SSLVERSION, ssl_version);  // NOSONAR
-    curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
-    curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, fwrite);
-    curl_easy_setopt(curl, CURLOPT_WRITEDATA, fp);
-    curl_easy_setopt(curl, CURLOPT_SSLVERSION, CURL_SSLVERSION_TLSv1_2);
-    CURLcode result = curl_easy_perform(curl);
-    if (result != CURLE_OK) {
-      BOOST_LOG(error) << "Couldn't download ["sv << url << ", code:" << result << ']';
+    if (std::fclose(output.release()) != 0) {
+      BOOST_LOG(error) << "Couldn't finish writing the download for ["sv << file << ']';
+      return false;
     }
-    curl_easy_cleanup(curl);
-    fclose(fp);
-    return result == CURLE_OK;
+
+    fs::rename(temporary, destination, ec);
+    if (ec) {
+      BOOST_LOG(error) << "Couldn't replace ["sv << file << "]: "sv << ec.message();
+      return false;
+    }
+    cleanup.disable();
+    return true;
   }
 
   std::string url_escape(const std::string &url) {

@@ -85,45 +85,33 @@ function xAt(time: number): number {
 
 function drawSeries(points: BandwidthPoint[]) {
   const trace: string[] = []
-  const fill: string[] = []
   const loss: string[] = []
   const lossMarks: string[] = []
-  let firstX = 0
-  let previous: { x: number; y: number; position: string } | null = null
+  let previous = ''
 
   for (const { time, mbps, lossReported } of points) {
-    const x = xAt(time)
+    const x = xAt(time).toFixed(1)
     if (mbps === null) {
-      if (previous) fill.push(`V${plotBottom}H${firstX}Z`)
-      previous = null
+      previous = ''
       // Place a report received across a gap at the edge of the plot.
       // It has a time, but there is no Mbps coordinate for it.
-      if (lossReported) lossMarks.push(`M${x.toFixed(1)} 1v8`)
+      if (lossReported) lossMarks.push(`M${x} 1v8`)
       continue
     }
     const y = plotTop + (1 - mbps / maxRate.value) * (plotBottom - plotTop)
-    const position = `${x.toFixed(1)} ${y.toFixed(1)}`
+    const position = `${x} ${y.toFixed(1)}`
     if (previous) {
-      // Controls stay between the measured endpoints so the curve cannot
-      // overshoot either rate. A missing sample ends the curve above.
-      const mid = ((previous.x + x) / 2).toFixed(1)
-      const curve = `C${mid} ${previous.y.toFixed(1)} ${mid} ${y.toFixed(1)} ${position}`
-      trace.push(curve)
-      fill.push(curve)
-      if (lossReported) loss.push(`M${previous.position}${curve}`)
+      trace.push(`L${position}`)
+      if (lossReported) loss.push(`M${previous}L${position}`)
     } else {
       // Show a round point even before the second reading is available.
-      firstX = Number(x.toFixed(1))
       trace.push(`M${position}h0`)
-      fill.push(`M${firstX} ${plotBottom}L${position}`)
     }
     if (lossReported) lossMarks.push(`M${position}h0`)
-    previous = { x, y, position }
+    previous = position
   }
-  if (previous) fill.push(`V${plotBottom}H${firstX}Z`)
   return {
     trace: trace.join(' '),
-    fill: fill.join(' '),
     loss: loss.join(' '),
     lossMarks: lossMarks.join(' '),
   }
@@ -239,21 +227,9 @@ onBeforeUnmount(() => {
             <svg class="bandwidth-plot" :viewBox="'0 0 ' + width + ' ' + height" preserveAspectRatio="none"
                  role="img" :aria-label="$t('video_bandwidth.chart_label')"
                  :aria-describedby="hasLoss || gaps.length ? 'bandwidth-events' : undefined">
-              <defs>
-                <linearGradient v-for="line in plottedSeries" :key="line.id" :id="'bandwidth-fill-' + line.id"
-                                x1="0" x2="0" y1="0" y2="100%">
-                  <stop offset="0%" :style="{ stopColor: palette[line.color % palette.length] }" stop-opacity=".36"></stop>
-                  <stop offset="52%" :style="{ stopColor: palette[line.color % palette.length] }" stop-opacity=".12"></stop>
-                  <stop offset="100%" :style="{ stopColor: palette[line.color % palette.length] }" stop-opacity="0"></stop>
-                </linearGradient>
-              </defs>
               <rect v-for="gap in gaps" :key="gap.to" class="bandwidth-gap"
                     :x="xAt(gap.from)" :width="xAt(gap.to) - xAt(gap.from)" :y="plotTop" :height="plotBottom - plotTop"></rect>
               <line v-for="y in [plotTop, height / 2, plotBottom]" :key="y" x1="0" :y1="y" :x2="width" :y2="y"></line>
-              <path v-for="line in plottedSeries" :key="line.id" :d="line.fill"
-                    :fill="'url(#bandwidth-fill-' + line.id + ')'"></path>
-              <path v-for="line in plottedSeries" :key="line.id" class="bandwidth-ridge" :d="line.trace"
-                    :style="{ color: palette[line.color % palette.length] }"></path>
               <path v-for="line in plottedSeries" :key="line.id" class="bandwidth-trace" :d="line.trace"
                     :style="{ color: palette[line.color % palette.length] }"></path>
               <template v-for="line in plottedSeries" :key="line.id">
@@ -430,7 +406,6 @@ button.bandwidth-readout:hover { border-color: var(--hermes-accent); }
   border: 1px solid var(--hermes-accent);
   border-radius: var(--hermes-control-radius);
   background: var(--hermes-panel);
-  box-shadow: var(--hermes-panel-shadow);
   pointer-events: none;
   color: var(--bs-body-color);
 }
@@ -469,7 +444,7 @@ button.bandwidth-readout:hover { border-color: var(--hermes-accent); }
   fill-opacity: .16;
 }
 
-:is(.bandwidth-trace, .bandwidth-ridge, .bandwidth-loss, .bandwidth-loss-mark),
+:is(.bandwidth-trace, .bandwidth-loss, .bandwidth-loss-mark),
 .bandwidth-key path {
   fill: none;
   stroke: currentColor;
@@ -477,11 +452,6 @@ button.bandwidth-readout:hover { border-color: var(--hermes-accent); }
   stroke-linecap: round;
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
-}
-
-.bandwidth-plot .bandwidth-ridge {
-  stroke-width: 7.5;
-  stroke-opacity: .17;
 }
 
 .bandwidth-plot :is(.bandwidth-loss, .bandwidth-loss-mark) {

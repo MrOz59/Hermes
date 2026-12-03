@@ -42,7 +42,7 @@ function bounded(value: number, ceiling: number) {
             <span :style="{ width: bounded(resource.usage, 100) + '%' }"></span>
           </div>
         </div>
-        <div v-if="resource.temperature_c !== null" class="resource-reading">
+        <div v-if="resource.temperature_c !== null" class="resource-reading resource-reading--temperature">
           <span>{{ $t('dashboard.temperature') }}</span>
           <strong>{{ $t('dashboard.celsius', { value: number.format(resource.temperature_c) }) }}</strong>
           <div class="resource-track" role="meter" :aria-label="$t('dashboard.temperature')"
@@ -68,7 +68,6 @@ function bounded(value: number, ceiling: number) {
 
 .resource-card {
   --resource-color: var(--hermes-accent-text);
-  --resource-end: #2856b7;
   display: grid;
   align-content: start;
   gap: .48rem;
@@ -76,22 +75,11 @@ function bounded(value: number, ceiling: number) {
   border: 1px solid var(--hermes-line);
   border-inline-start: 3px solid var(--resource-color);
   border-radius: var(--hermes-control-radius);
-  background: linear-gradient(140deg, color-mix(in srgb, var(--resource-color) 13%, var(--hermes-tile)), var(--hermes-tile) 85%);
+  background: color-mix(in srgb, var(--resource-color) 9%, var(--hermes-tile));
 }
 
-.resource-gpu {
-  --resource-color: var(--hermes-violet);
-  --resource-end: #773693;
-}
-
-.resource-ram {
-  --resource-color: var(--hermes-teal);
-  --resource-end: #0d6f57;
-}
-
-[data-bs-theme="dark"] .resource-cpu { --resource-end: #61cafa; }
-[data-bs-theme="dark"] .resource-gpu { --resource-end: #eda0e4; }
-[data-bs-theme="dark"] .resource-ram { --resource-end: #65e4aa; }
+.resource-gpu { --resource-color: var(--hermes-violet); }
+.resource-ram { --resource-color: var(--hermes-teal); }
 
 .resource-card h3 {
   margin: 0;
@@ -106,6 +94,7 @@ function bounded(value: number, ceiling: number) {
 .resource-model { margin: 0; font-size: .84rem; overflow-wrap: anywhere; }
 
 .resource-reading {
+  --reading-color: var(--resource-color);
   display: grid;
   grid-template-columns: 1fr auto;
   gap: .22rem .5rem;
@@ -113,6 +102,8 @@ function bounded(value: number, ceiling: number) {
   font-size: .8rem;
   color: var(--bs-secondary-color);
 }
+
+.resource-reading--temperature { --reading-color: var(--hermes-amber); }
 
 .resource-reading strong {
   color: var(--bs-body-color);
@@ -125,13 +116,13 @@ function bounded(value: number, ceiling: number) {
   height: .47rem;
   overflow: hidden;
   border-radius: 1rem;
-  background: color-mix(in srgb, var(--resource-color) 10%, var(--bs-secondary-bg));
+  background: color-mix(in srgb, var(--reading-color) 10%, var(--bs-secondary-bg));
 }
 
 .resource-track span {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, var(--resource-color), var(--resource-end));
+  background: var(--reading-color);
 }
 </style>

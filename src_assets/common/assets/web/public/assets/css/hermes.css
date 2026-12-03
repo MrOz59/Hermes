@@ -91,15 +91,13 @@
     --hermes-outline: #aabbd5;
     --hermes-panel-radius: .85rem;
     --hermes-control-radius: .55rem;
-    --hermes-panel: #e9edf7;
-    --hermes-panel-surface: linear-gradient(152deg, #eaf0f9, #e2e9f5);
+    --hermes-panel: #dfe5ed;
     --hermes-panel-shadow: 0 1px 2px #182b4314, 0 12px 28px -18px #263d7052;
     --hermes-tile: #d6e2f4;
     --hermes-highlight: #d0e1fb;
     --hermes-header-bg: linear-gradient(108deg, #583675, #463b87 46%, #215589 100%);
-    --hermes-dashboard-bg: radial-gradient(ellipse at 9% 0, #cdbce3, transparent 62%), linear-gradient(113deg, #d7dcea, #c7d8ec);
-    --hermes-title-surface: linear-gradient(112deg, #e5d9f2, #dce6f8 66%, #d2e8ef);
-    --hermes-plot-surface: linear-gradient(180deg, #dce8fa, #d0def3);
+    --hermes-dashboard-bg: #c6d4e4;
+    --hermes-plot-surface: #d5e1ee;
     --hermes-violet: #63319b;
     --hermes-teal: #08685d;
     --hermes-amber: #79510d;
@@ -130,14 +128,12 @@
     --hermes-line: #354762;
     --hermes-outline: #435876;
     --hermes-panel: #19253b;
-    --hermes-panel-surface: linear-gradient(153deg, #202d46, #17243a);
     --hermes-panel-shadow: 0 1px 2px #0006, 0 12px 30px -18px #000c;
     --hermes-tile: #23334f;
     --hermes-highlight: #29466a;
     --hermes-header-bg: linear-gradient(108deg, #392450, #2d2c58 46%, #163c64 100%);
-    --hermes-dashboard-bg: radial-gradient(ellipse at 9% 0, #251b34, transparent 62%), linear-gradient(112deg, #10121b, #0c1625);
-    --hermes-title-surface: linear-gradient(112deg, #2d2245, #202c49 66%, #173749);
-    --hermes-plot-surface: linear-gradient(180deg, #131f38, #0c1527);
+    --hermes-dashboard-bg: #111c2e;
+    --hermes-plot-surface: #131e31;
     --hermes-violet: #d1adff;
     --hermes-teal: #76e4ce;
     --hermes-amber: #f1c479;
@@ -256,7 +252,7 @@ main .auth-heading::after {
     padding: clamp(.85rem, 2vw, 1.2rem);
     border: 1px solid var(--hermes-outline);
     border-radius: var(--hermes-panel-radius);
-    background: var(--hermes-panel) var(--hermes-panel-surface);
+    background: var(--hermes-panel);
 }
 
 .portal-heading {

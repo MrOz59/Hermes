@@ -177,8 +177,9 @@ driver has to match the Hermes build — see the pairing table in the
 * **The desktop extends onto a black output at boot** — an `initial_enabled=1` in `/etc/modprobe.d/hermes-kms.conf`,
   left by an older package or written by hand, overrides the packaged default. Set it to `0`;
   `cat /sys/module/hermes_kms/parameters/initial_enabled` shows what is loaded.
-* **An HDR request streams SDR** — the log says why: the output does not offer HDR (load the driver with
-  `hdr_enable=1 color_depth=10`), or the driver does not report frame colour (it needs UAPI 14, i.e. v0.4.0 or newer).
+* **An HDR request streams SDR**. Check the Hermes log for the output's HDR capability and driver frame-colour support.
+  Update Hermes-KMS to a build with HDR10 enabled by default and reboot to load it. Check any local module overrides
+  and whether the virtual display's mode range supports 640×480 at 60 Hz.
   See [Hermes-KMS HDR10](hermes_kms_hdr.md).
 
 ### KMS Streaming fails

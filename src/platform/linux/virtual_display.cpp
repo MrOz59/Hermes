@@ -8409,7 +8409,7 @@ namespace VDISPLAY {
       return {false, nullptr};
     }
     if (!state.hdr_supported) {
-      return {false, "the virtual output does not offer HDR (Hermes-KMS needs hdr_enable=1 color_depth=10)"};
+      return {false, "the virtual output does not offer HDR (check that the loaded Hermes-KMS driver and output mode support HDR)"};
     }
     if (!driver_reports_frame_color) {
       return {false, "this Hermes-KMS driver does not report each frame's colour (UAPI 14), so HDR frames cannot be recognized"};

@@ -31,19 +31,18 @@ cannot supply the new HDR contract, so with one an HDR request streams SDR.
 
 ## Setup and compatibility
 
-HDR10 needs the Hermes-KMS backend (`virtual_display_backend = hermes_kms`),
-which is opt-in and labeled experimental; EVDI, the default, has no HDR path.
-Use Hermes-KMS v0.4.0 or newer (UAPI 14) loaded with `hdr_enable=1
-color_depth=10`; both are load-time options, so put them in a file of their own
-and reboot:
+Select Hermes-KMS as the virtual-display backend during host installation.
+With a driver build that advertises HDR10 by default and KDE Plasma Wayland,
+enable **HDR** in Hestia RS and start or resume a virtual-display stream.
+Hermes enables HDR on the virtual output when the stream starts. Hestia RS on
+Android selects direct hardware playback for HDR10 when the display and
+decoder support it.
 
-```sh
-printf '%s\n' 'options hermes_kms hdr_enable=1 color_depth=10' | sudo tee /etc/modprobe.d/hermes-kms-hdr.conf
-```
-
-Preserve `initial_enabled=0` and the normal manual/on-demand output lifecycle.
-Enable HDR for the virtual output in KDE and enable HDR in the client. Hermes
-does not alter module autoload or desktop settings automatically.
+An installed driver update takes effect after reboot. The earlier 0.4.0 and
+0.4.1 releases need explicit `hdr_enable=1 color_depth=10` module options to
+offer HDR. A new build uses automatic depth with HDR advertisement enabled.
+Local module options can override those defaults. The older EVDI backend
+provides SDR virtual displays.
 
 HDR for Gamescope inside an isolated session, with an optional Gamescope patch,
 was proposed in [#46](https://github.com/MrOz59/Hermes/pull/46) and is not part
@@ -114,14 +113,14 @@ screens. Driver VM and shader tests do not replace those measurements.
 
 ## KDE reconnects and client color mode
 
-Before a shared KDE virtual-display launch or resume, Hermes matches that owned
+Before a KDE virtual-display launch or resume, Hermes matches that owned
 output's HDR and wide-gamut settings to the incoming client's HDR request. It
 waits for frame-associated metadata to confirm the new encoding before probing
 encoders. This prevents KDE's remembered HDR setting from breaking a subsequent
 SDR mobile session. Physical output color settings are not changed.
 
 An HDR request streams SDR, with a warning in the log, when the output does not
-offer HDR (the driver was loaded without `hdr_enable=1`) or the driver does not
+offer HDR or the driver does not
 report frame colour (UAPI below 14). The output is switched to SDR, as for an SDR
 client, so the session starts as it did before HDR capture existed instead of
 being refused.

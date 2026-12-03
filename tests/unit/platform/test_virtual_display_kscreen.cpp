@@ -501,12 +501,12 @@ TEST(KScreenHdr, HdrRequestStreamsHdrOnlyWhenOutputAndDriverCanCarryIt) {
 }
 
 TEST(KScreenHdr, HdrRequestFallsBackToSdrInsteadOfRefusingTheSession) {
-  // The default driver load: the output does not offer HDR at all.
+  // An older driver or an SDR-only connector.
   const VDISPLAY::kscreen_hdr_state_t plain {false, false, false, false};
   const auto no_hdr_output = VDISPLAY::virtualDisplayHdrMode(true, plain, true);
   EXPECT_FALSE(no_hdr_output.hdr);
   ASSERT_NE(no_hdr_output.sdr_reason, nullptr);
-  EXPECT_NE(std::string {no_hdr_output.sdr_reason}.find("hdr_enable=1"), std::string::npos);
+  EXPECT_NE(std::string {no_hdr_output.sdr_reason}.find("virtual output does not offer HDR"), std::string::npos);
 
   // hdr_enable=1 on a driver that cannot say which frames are PQ (UAPI 13).
   const VDISPLAY::kscreen_hdr_state_t capable {true, true, true, true};

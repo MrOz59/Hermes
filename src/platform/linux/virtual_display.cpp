@@ -7658,7 +7658,9 @@ namespace VDISPLAY {
           // drives the connector at the mode it adopted, and the capture path
           // follows the compositor. Move it too - after the lock is released,
           // because resolving the connector takes vdisplay_mutex again.
-          push_mode_for = vdinfo.name;
+          if (!vdinfo.hermes_kms_seat_managed || host_compositor_reachable()) {
+            push_mode_for = vdinfo.name;
+          }
         }
 
         BOOST_LOG(info) << "[VDISPLAY] Display settings updated successfully.";
@@ -8280,13 +8282,17 @@ namespace VDISPLAY {
   }
 
   bool activateVirtualDisplayOutput(const std::string &displayName) {
+    // The server can still carry a Wayland environment after logout. Only
+    // use its layout protocols when that compositor is actually reachable.
+    const bool compositor_reachable = host_compositor_reachable();
+
     // KWin is configured when the display is created - enabled, placed and
     // driven at the requested mode in one kscreen-doctor transaction - so
     // activation only has to confirm the mode still holds. A mode KWin declines
     // is a warning there, not a failed activation: the output is composited and
     // capturable either way, and failing here would tear the session down over
     // a resolution mismatch the user can see.
-    if (window_system == window_system_e::WAYLAND && kscreen::is_active(displayName)) {
+    if (compositor_reachable && window_system == window_system_e::WAYLAND && kscreen::is_active(displayName)) {
       int width = 0;
       int height = 0;
       int refresh_mhz = 0;
@@ -8306,7 +8312,7 @@ namespace VDISPLAY {
     }
 
 #ifdef HERMES_BUILD_WAYLAND
-    if (window_system == window_system_e::WAYLAND) {
+    if (compositor_reachable && window_system == window_system_e::WAYLAND) {
       int width = 0;
       int height = 0;
       int refresh_mhz = 0;
@@ -8384,7 +8390,7 @@ namespace VDISPLAY {
     // out and the greeter is back - still carries that session's display
     // variables, and every layout backend it would reach through them is gone.
     // That is the same position as never having had a session.
-    if (!host_compositor_reachable()) {
+    if (!compositor_reachable) {
       // Started before anyone logged in, there is no session to drive a layout
       // through - but whatever owns the seat, the login greeter included,
       // adopts a hotplugged connector on its own. Wait for it to, and stream

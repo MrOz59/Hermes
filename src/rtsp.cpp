@@ -14,7 +14,6 @@ extern "C" {
 #include <array>
 #include <cctype>
 #include <format>
-#include <limits>
 #include <set>
 #include <unordered_map>
 #include <utility>
@@ -34,6 +33,7 @@ extern "C" {
 #include "stream.h"
 #include "sync.h"
 #include "video.h"
+#include "video_rate_control.h"
 
 namespace asio = boost::asio;
 
@@ -1175,7 +1175,6 @@ namespace rtsp_stream {
     stream::config_t config;
 
     using bitrate_t = decltype(config.monitor.bitrate);
-    constexpr std::int64_t max_bitrate_kbps = std::numeric_limits<bitrate_t>::max();
     std::int64_t configuredBitrateKbps;
     config.audio.flags[audio::config_t::HOST_AUDIO] = session.host_audio;
     // An isolated session records the sink that was made for it at launch,
@@ -1218,8 +1217,8 @@ namespace rtsp_stream {
       config.monitor.height = util::from_view(args.at("x-nv-video[0].clientViewportHt"sv));
       config.monitor.width = util::from_view(args.at("x-nv-video[0].clientViewportWd"sv));
       config.monitor.framerate = util::from_view(args.at("x-nv-video[0].maxFPS"sv));
-      config.monitor.bitrate = static_cast<bitrate_t>(
-        std::clamp(util::from_view(args.at("x-nv-vqos[0].bw.maximumBitrateKbps"sv)), std::int64_t {0}, max_bitrate_kbps)
+      config.monitor.bitrate = video::rate_control::clamp<bitrate_t>(
+        util::from_view(args.at("x-nv-vqos[0].bw.maximumBitrateKbps"sv))
       );
       config.monitor.slicesPerFrame = util::from_view(args.at("x-nv-video[0].videoEncoderSlicesPerFrame"sv));
       config.monitor.numRefFrames = util::from_view(args.at("x-nv-video[0].maxNumReferenceFrames"sv));
@@ -1247,8 +1246,8 @@ namespace rtsp_stream {
 
       config.monitor.input_only = session.input_only;
 
-      configuredBitrateKbps = std::clamp(
-        util::from_view(args.at("x-ml-video.configuredBitrateKbps"sv)), std::int64_t {0}, max_bitrate_kbps
+      configuredBitrateKbps = video::rate_control::clamp<bitrate_t>(
+        util::from_view(args.at("x-ml-video.configuredBitrateKbps"sv))
       );
 
       if (!configuredBitrateKbps) {
@@ -1266,10 +1265,13 @@ namespace rtsp_stream {
       BOOST_LOG(info) << "Host Streaming bitrate is [" << configuredBitrateKbps << "kbps]";
 
       // Hack: Restore bitrate for warp mode
-      size_t warp_factor = std::round((float)config.monitor.framerate * 1000 / session.fps);
-      if (config::video.limit_framerate && warp_factor >= 2) {
-        configuredBitrateKbps *= static_cast<std::int64_t>(warp_factor);
-        BOOST_LOG(info) << "Warp factor [" << warp_factor << "] engaged";
+      if (config::video.limit_framerate && session.fps > 0 && config.monitor.framerate > 0) {
+        const auto requested_fps_millihz = std::int64_t {config.monitor.framerate} * 1'000;
+        const auto warp_factor = (requested_fps_millihz + session.fps / 2) / session.fps;
+        if (warp_factor >= 2) {
+          configuredBitrateKbps *= warp_factor;
+          BOOST_LOG(info) << "Warp factor [" << warp_factor << "] engaged";
+        }
       }
 
     } catch (std::out_of_range &) {
@@ -1336,7 +1338,7 @@ namespace rtsp_stream {
       // traffic (capped at 10% reduction).
       configuredBitrateKbps -= std::min((std::int64_t) 500, configuredBitrateKbps / 10);
 
-      config.monitor.bitrate = static_cast<bitrate_t>(std::min(configuredBitrateKbps, max_bitrate_kbps));
+      config.monitor.bitrate = video::rate_control::clamp<bitrate_t>(configuredBitrateKbps);
       BOOST_LOG(debug) << "Final adjusted video encoding bitrate is "sv << config.monitor.bitrate << " Kbps"sv;
     }
 

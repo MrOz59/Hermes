@@ -34,6 +34,7 @@ extern "C" {
 #include "platform/common.h"
 #include "sync.h"
 #include "video.h"
+#include "video_rate_control.h"
 
 #ifdef HAVE_PYROWAVE
   // pyrowave.h refuses to compile unless the Vulkan types come first.
@@ -1820,7 +1821,7 @@ namespace video {
         }
       }
 
-      const auto bitrate = config.bitrate * 1'000LL;
+      const auto bitrate = rate_control::bits_per_second(config.bitrate);
       ctx->rc_max_rate = bitrate;
       ctx->bit_rate = bitrate;
 
@@ -1836,19 +1837,19 @@ namespace video {
       }
 
       if (!(encoder.flags & NO_RC_BUF_LIMIT)) {
-        auto buffer_size = bitrate / config.framerate;
+        int buffer_framerate = config.framerate;
+        int vbv_increase = 0;
         if (!hardware && (ctx->slices > 1 || config.videoFormat == 1)) {
           // Use a larger rc_buffer_size for software encoding when slices are enabled,
           // because libx264 can severely degrade quality if the buffer is too small.
           // libx265 encounters this issue more frequently, so always scale the
           // buffer by 1.5x for software HEVC encoding.
-          buffer_size = bitrate / ((config.framerate * 10) / 15);
-        } else if (encoder.name == "nvenc" && config::video.nv_legacy.vbv_percentage_increase > 0) {
-          buffer_size += buffer_size * config::video.nv_legacy.vbv_percentage_increase / 100;
+          buffer_framerate = static_cast<int>(std::int64_t {config.framerate} * 10 / 15);
+        } else if (encoder.name == "nvenc") {
+          vbv_increase = config::video.nv_legacy.vbv_percentage_increase;
         }
-        using buffer_size_t = decltype(ctx->rc_buffer_size);
-        ctx->rc_buffer_size = static_cast<buffer_size_t>(
-          std::min<long long>(buffer_size, std::numeric_limits<buffer_size_t>::max())
+        ctx->rc_buffer_size = rate_control::vbv_buffer_bits<decltype(ctx->rc_buffer_size)>(
+          bitrate, buffer_framerate, vbv_increase
         );
       }
 

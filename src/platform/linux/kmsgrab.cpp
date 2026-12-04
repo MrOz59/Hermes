@@ -2411,7 +2411,8 @@ namespace platf {
 #ifdef HERMES_BUILD_VAAPI
         if (mem_type == mem_type_e::vaapi) {
           // Encode on the real GPU, importing the Hermes DMA-BUFs (vram=true).
-          return va::make_avcodec_encode_device(width, height, dup(encode_render_fd.el), img_offset_x, img_offset_y, true);
+          const bool pq_rgb10 = source_color.supported() && source_color.pq() && hermes_ten_bit_format(source_fourcc);
+          return va::make_avcodec_encode_device(width, height, dup(encode_render_fd.el), img_offset_x, img_offset_y, true, pq_rgb10);
         }
 #endif
 #ifdef HERMES_BUILD_CUDA

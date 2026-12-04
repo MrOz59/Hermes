@@ -2782,6 +2782,18 @@ encoding.
   </tbody>
 </table>
 
+### hevc_hdr10plus
+
+Set `hevc_hdr10plus = enabled` to try HDR10+ Profile A with a compatible client. The default is `disabled`.
+Hermes needs Linux, Hermes-KMS capture of a 10-bit PQ virtual display, VAAPI HEVC Main10 encoding and
+OpenGL 4.3 on the encoding GPU. Use the virtual display's native resolution. Select HDR and HEVC in
+Hestia. Hestia requests dynamic metadata only when the active Android display and the selected decoder
+both advertise HDR10+.
+
+Hermes derives metadata from each captured picture and records the first HDR10+ picture in the host log.
+Hestia records the request and receipt of dynamic metadata in the stream report. An eligible HDR10
+stream can still play when this experimental path is unavailable. The statistics readback can add latency.
+
 ### av1_mode
 
 <table>

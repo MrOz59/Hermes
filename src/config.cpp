@@ -170,6 +170,7 @@ namespace config {
 
     0,  // hevc_mode
     0,  // av1_mode
+    false,  // hevc_hdr10plus
 
     2,  // min_threads
     100,  // default_scale_factor
@@ -874,6 +875,7 @@ namespace config {
     int_f(vars, "qp", video.qp);
     int_between_f(vars, "hevc_mode", video.hevc_mode, {0, 3});
     int_between_f(vars, "av1_mode", video.av1_mode, {0, 3});
+    bool_f(vars, "hevc_hdr10plus", video.hevc_hdr10plus);
     int_f(vars, "min_threads", video.min_threads);
     string_f(vars, "sw_preset", video.sw.sw_preset);
     if (!video.sw.sw_preset.empty()) {

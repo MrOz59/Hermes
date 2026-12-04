@@ -70,6 +70,8 @@ namespace video {
     // Explicit native detached endpoints; empty preserves existing capture.
     std::string kwin_wayland_socket;
     std::string kwin_pipewire_socket;
+    // Both peers opted into in-band Profile A metadata on 10-bit HEVC.
+    bool hevc_hdr10plus {false};
   };
 
   platf::mem_type_e map_base_dev_type(AVHWDeviceType type);

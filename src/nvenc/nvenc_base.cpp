@@ -6,7 +6,9 @@
 #include "nvenc_base.h"
 
 // standard includes
+#include <algorithm>
 #include <format>
+#include <limits>
 
 // local includes
 #include "src/config.h"
@@ -245,13 +247,21 @@ namespace nvenc {
                                                                                             NV_ENC_MULTI_PASS_DISABLED;
 
     enc_config.rcParams.enableAQ = config.adaptive_quantization;
-    enc_config.rcParams.averageBitRate = client_config.bitrate * 1000;
+    using bitrate_t = decltype(enc_config.rcParams.averageBitRate);
+    const auto bitrate = std::min<long long>(
+      client_config.bitrate * 1'000LL, std::numeric_limits<bitrate_t>::max()
+    );
+    enc_config.rcParams.averageBitRate = static_cast<bitrate_t>(bitrate);
 
     if (get_encoder_cap(NV_ENC_CAPS_SUPPORT_CUSTOM_VBV_BUF_SIZE)) {
-      enc_config.rcParams.vbvBufferSize = client_config.bitrate * 1000 / client_config.framerate;
+      auto buffer_size = bitrate / client_config.framerate;
       if (config.vbv_percentage_increase > 0) {
-        enc_config.rcParams.vbvBufferSize += enc_config.rcParams.vbvBufferSize * config.vbv_percentage_increase / 100;
+        buffer_size += buffer_size * config.vbv_percentage_increase / 100;
       }
+      using buffer_size_t = decltype(enc_config.rcParams.vbvBufferSize);
+      enc_config.rcParams.vbvBufferSize = static_cast<buffer_size_t>(
+        std::min<long long>(buffer_size, std::numeric_limits<buffer_size_t>::max())
+      );
     }
 
     auto set_h264_hevc_common_format_config = [&](auto &format_config) {

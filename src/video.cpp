@@ -3,8 +3,10 @@
  * @brief Definitions for video.
  */
 // standard includes
+#include <algorithm>
 #include <atomic>
 #include <bitset>
+#include <limits>
 #include <list>
 #include <mutex>
 #include <thread>
@@ -1818,7 +1820,7 @@ namespace video {
         }
       }
 
-      auto bitrate = config.bitrate * 1000;
+      const auto bitrate = config.bitrate * 1'000LL;
       ctx->rc_max_rate = bitrate;
       ctx->bit_rate = bitrate;
 
@@ -1834,19 +1836,20 @@ namespace video {
       }
 
       if (!(encoder.flags & NO_RC_BUF_LIMIT)) {
+        auto buffer_size = bitrate / config.framerate;
         if (!hardware && (ctx->slices > 1 || config.videoFormat == 1)) {
           // Use a larger rc_buffer_size for software encoding when slices are enabled,
           // because libx264 can severely degrade quality if the buffer is too small.
           // libx265 encounters this issue more frequently, so always scale the
           // buffer by 1.5x for software HEVC encoding.
-          ctx->rc_buffer_size = bitrate / ((config.framerate * 10) / 15);
-        } else {
-          ctx->rc_buffer_size = bitrate / config.framerate;
-
-          if (encoder.name == "nvenc" && config::video.nv_legacy.vbv_percentage_increase > 0) {
-            ctx->rc_buffer_size += ctx->rc_buffer_size * config::video.nv_legacy.vbv_percentage_increase / 100;
-          }
+          buffer_size = bitrate / ((config.framerate * 10) / 15);
+        } else if (encoder.name == "nvenc" && config::video.nv_legacy.vbv_percentage_increase > 0) {
+          buffer_size += buffer_size * config::video.nv_legacy.vbv_percentage_increase / 100;
         }
+        using buffer_size_t = decltype(ctx->rc_buffer_size);
+        ctx->rc_buffer_size = static_cast<buffer_size_t>(
+          std::min<long long>(buffer_size, std::numeric_limits<buffer_size_t>::max())
+        );
       }
 
       // Rolling intra refresh lets a client recover from a lost frame

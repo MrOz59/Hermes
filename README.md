@@ -272,18 +272,13 @@ image-based installs and the zero-copy validation tooling.
 
 #### HDR10
 
-HDR10 capture on a Hermes-KMS display landed in 0.6.0 and is still under
-validation. It needs the driver to advertise HDR, which is off by default and
-can only be set at load time:
-
-```bash
-printf '%s\n' 'options hermes_kms hdr_enable=1 color_depth=10' | sudo tee /etc/modprobe.d/hermes-kms-hdr.conf
-```
-
-Reboot, enable HDR for the virtual output in KDE, and enable HDR in the client.
+On a KDE Plasma Wayland host using a Hermes-KMS driver with HDR10 advertisement
+enabled by default, turn on HDR in Hestia RS to stream in HDR10. Hermes switches
+the virtual output to HDR for that session. The host needs a Main 10 encoder
+and the client needs an HDR10 display and decoder.
 On AMD the frame stays on the GPU through VAAPI; on NVIDIA the CPU-copy path
-converts it to P010 in CUDA for NVENC. A client that asks for HDR on an output
-that cannot provide it streams SDR with a warning instead of being refused.
+converts it to P010 in CUDA for NVENC. Hermes logs when the virtual output can
+only provide SDR.
 Details are in [docs/hermes_kms_hdr.md](docs/hermes_kms_hdr.md).
 
 #### Experimental: multi-output and independent sessions

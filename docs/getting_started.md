@@ -622,12 +622,12 @@ All shortcuts start with `Ctrl+Alt+Shift`, just like Moonlight.
 ### HDR Support
 Streaming HDR content is experimental.
 
-On a Hermes-KMS virtual display, HDR10 capture targets AMD through VAAPI (Intel shares the path but is untested) and
-NVIDIA through NVENC, by way of the CPU copy that backend always uses there. It needs `virtual_display_backend = hermes_kms`, Hermes-KMS
-v0.4.0 or newer loaded with `hdr_enable=1 color_depth=10`, HDR enabled for the virtual output in KDE, and HDR enabled
-in the client; EVDI has no HDR path. See [Hermes-KMS HDR10](hermes_kms_hdr.md).
+For a KDE Plasma Wayland virtual display, select the Hermes-KMS backend during
+host setup and use a driver that advertises HDR10 by default. Turn on HDR in
+Hestia RS on a compatible display. Hermes enables HDR on the virtual output
+before capture. AMD uses VAAPI and NVIDIA uses NVENC. See [Hermes-KMS HDR10](hermes_kms_hdr.md).
 
-* General HDR support information and requirements:
+* For physical display capture:
 
   * HDR must be activated in the host OS, which may require an HDR-capable display or EDID emulator dongle
     connected to your host PC.

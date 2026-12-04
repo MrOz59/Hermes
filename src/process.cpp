@@ -2021,6 +2021,12 @@ exec "$@"
       VDISPLAY::removeVirtualDisplay(launch_session->display_guid);
       return 503;
     }
+    if (!isolated_session &&
+        !VDISPLAY::configureVirtualDisplayHdr(display_name, launch_session->enable_hdr)) {
+      launch_session->launch_error_message = "The virtual display could not apply the requested HDR/SDR mode.";
+      VDISPLAY::removeVirtualDisplay(launch_session->display_guid);
+      return 503;
+    }
 
     launch_session->virtual_display = true;
     launch_session->session_scoped_virtual_display = true;
@@ -4010,7 +4016,8 @@ exec "$@"
           this->display_name = vdisplayName;
 
           if (!VDISPLAY::configureVirtualDisplayHdr(this->display_name, launch_session->enable_hdr)) {
-            return -1;
+            launch_session->launch_error_message = "The virtual display could not apply the requested HDR/SDR mode.";
+            return 503;
           }
 
           // When using virtual display, we don't care which display user configured to use.

@@ -18,6 +18,7 @@ sources = [
     "../../src/entry_handler.cpp",
     "../../src/file_handler.cpp",
     "../../src/globals.cpp",
+    "../../src/hevc_hdr10plus.cpp",
     "../../src/httpcommon.cpp",
     "../../src/input.cpp",
     "../../src/logging.cpp",

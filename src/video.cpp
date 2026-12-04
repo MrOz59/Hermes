@@ -5,6 +5,7 @@
 // standard includes
 #include <atomic>
 #include <bitset>
+#include <deque>
 #include <list>
 #include <mutex>
 #include <thread>
@@ -26,6 +27,7 @@ extern "C" {
 #include "config.h"
 #include "display_device.h"
 #include "globals.h"
+#include "hevc_hdr10plus.h"
 #include "input.h"
 #include "logging.h"
 #include "nvenc/nvenc_base.h"
@@ -443,6 +445,8 @@ namespace video {
       replacements = std::move(other.replacements);
       sps = std::move(other.sps);
       vps = std::move(other.vps);
+      hdr10plus_pending = std::move(other.hdr10plus_pending);
+      hdr10plus_sent = other.hdr10plus_sent;
 
       inject = other.inject;
       frame_submitted = other.frame_submitted;
@@ -507,6 +511,8 @@ namespace video {
     std::unique_ptr<platf::avcodec_encode_device_t> device;
 
     std::vector<packet_raw_t::replace_t> replacements;
+    std::deque<std::pair<int64_t, std::vector<std::uint8_t>>> hdr10plus_pending;
+    bool hdr10plus_sent {false};
 
     cbs::nal_t sps;
     cbs::nal_t vps;
@@ -1336,6 +1342,15 @@ namespace video {
     }
     session.frame_submitted = true;
 
+    if (ctx->codec_id == AV_CODEC_ID_HEVC && ctx->color_trc == AVCOL_TRC_SMPTE2084 && !session.device->hdr10plus.empty()) {
+      // Delayed packets must use the statistics of their original input frame.
+      constexpr std::size_t max_pending = 64;
+      if (session.hdr10plus_pending.size() == max_pending) {
+        session.hdr10plus_pending.pop_front();
+      }
+      session.hdr10plus_pending.emplace_back(frame_nr, session.device->hdr10plus);
+    }
+
     size_t packet_bytes = 0;
     auto record_frame_metrics = [&]() {
       const auto encode_ms = std::chrono::duration<double, std::milli>(
@@ -1370,6 +1385,24 @@ namespace video {
             session.filler_stripped = true;
           }
           av_shrink_packet(av_packet, static_cast<int>(stripped));
+        }
+      }
+
+      if (!session.hdr10plus_pending.empty() && av_packet->size > 0) {
+        auto &pending = session.hdr10plus_pending;
+        const auto match = std::ranges::find(pending, av_packet->pts, [](const auto &entry) { return entry.first; });
+        if (match != pending.end()) {
+          const auto size = static_cast<std::size_t>(av_packet->size);
+          const auto access_unit = hdr10plus::insert_hevc({av_packet->data, size}, match->second);
+          pending.erase(match);
+          if (access_unit && access_unit->size() <= std::numeric_limits<int>::max() &&
+              av_grow_packet(av_packet, static_cast<int>(access_unit->size() - size)) == 0) {
+            std::ranges::copy(*access_unit, av_packet->data);
+            if (!session.hdr10plus_sent) {
+              BOOST_LOG(info) << "Streaming HEVC HDR10+ with per-frame Profile A metadata.";
+              session.hdr10plus_sent = true;
+            }
+          }
         }
       }
 
@@ -1945,6 +1978,10 @@ namespace video {
     }
 
     encode_device_final->apply_colorspace();
+    if (config.hevc_hdr10plus && !config.encoder_probe && ctx->codec_id == AV_CODEC_ID_HEVC &&
+        (!colorspace_is_hdr(colorspace) || !encode_device_final->enable_hdr10plus())) {
+      BOOST_LOG(info) << "HDR10+ is unavailable with the current capture and encoder. Streaming the available base video mode.";
+    }
 
     int64_t intra_refresh_frames = 0;
     if (encoder.name == "vaapi"sv && vaapi_intra_refresh_requested()) {

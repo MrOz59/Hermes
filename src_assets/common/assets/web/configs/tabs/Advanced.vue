@@ -102,6 +102,14 @@ const config = ref(props.config)
       <div class="form-text">{{ $t('config.hevc_mode_desc') }}</div>
     </div>
 
+    <Checkbox v-if="platform === 'linux'"
+              class="mb-3"
+              id="hevc_hdr10plus"
+              locale-prefix="config"
+              v-model="config.hevc_hdr10plus"
+              default="false"
+    ></Checkbox>
+
     <!-- AV1 Support -->
     <div class="mb-3">
       <label for="av1_mode" class="form-label">{{ $t('config.av1_mode') }}</label>

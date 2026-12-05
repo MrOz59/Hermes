@@ -73,6 +73,7 @@ namespace video {
     std::string kwin_pipewire_socket;
     // Both peers opted into in-band Profile A metadata on 10-bit HEVC.
     bool hevc_hdr10plus {false};
+    bool av1_hdr10plus {false};
     bool hevc_dolby_vision {false};
   };
 
@@ -510,6 +511,7 @@ namespace video {
 
   /** Configuration and last encoder probe for HEVC HDR10+ preflight. */
   std::string_view hevc_hdr10plus_status();
+  std::string_view av1_hdr10plus_status();
 
   /**
    * @brief Live per-frame pipeline metrics, for diagnostics/metrics.

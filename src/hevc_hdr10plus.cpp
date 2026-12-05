@@ -48,6 +48,27 @@ namespace video::hdr10plus {
              !metadata.params[0].color_saturation_mapping_flag;
     }
 
+    std::optional<std::uint64_t> read_leb128(view_t &data) {
+      std::uint64_t value = 0;
+      for (unsigned shift = 0; shift < 56 && !data.empty(); shift += 7) {
+        const auto byte = data.front();
+        data = data.subspan(1);
+        value |= std::uint64_t(byte & 0x7f) << shift;
+        if (!(byte & 0x80)) {
+          return value;
+        }
+      }
+      return std::nullopt;
+    }
+
+    void write_leb128(bytes_t &data, std::size_t value) {
+      while (value >= 128) {
+        data.push_back(static_cast<std::uint8_t>((value & 0x7f) | 0x80));
+        value >>= 7;
+      }
+      data.push_back(static_cast<std::uint8_t>(value));
+    }
+
     /// Read the SEI payload type or length, discarding the bytes it used.
     std::optional<std::size_t> read_sei_value(view_t &messages) {
       std::size_t value = 0;
@@ -242,6 +263,74 @@ namespace video::hdr10plus {
     result.reserve(size + t35.size() + 16);
     result.insert(result.end(), prefix.begin(), prefix.end());
     write_prefix_sei(result, t35, temporal_id_plus_one);
+    result.insert(result.end(), suffix.begin(), suffix.end());
+    return result;
+  }
+
+  std::optional<bytes_t> insert_av1(view_t access_unit, view_t t35) {
+    if (!is_profile_a(t35)) {
+      return std::nullopt;
+    }
+
+    constexpr std::uint8_t obu_sequence_header = 1;
+    constexpr std::uint8_t obu_temporal_delimiter = 2;
+    constexpr std::uint8_t obu_frame_header = 3;
+    constexpr std::uint8_t obu_metadata = 5;
+    constexpr std::uint8_t obu_frame = 6;
+    constexpr std::uint8_t metadata_itut_t35 = 4;
+
+    auto remaining = access_unit;
+    std::optional<std::size_t> insertion;
+    while (!remaining.empty()) {
+      const auto offset = access_unit.size() - remaining.size();
+      const auto header = remaining.front();
+      remaining = remaining.subspan(1);
+      if ((header & 0x83) != 0x02) {
+        return std::nullopt;  // Low-overhead OBUs carry a size field.
+      }
+      if (header & 0x04) {
+        if (remaining.empty() || remaining.front() != 0) {
+          return std::nullopt;  // Only the base temporal and spatial layer.
+        }
+        remaining = remaining.subspan(1);
+      }
+
+      const auto size = read_leb128(remaining);
+      if (!size || *size > remaining.size()) {
+        return std::nullopt;
+      }
+      auto payload = remaining.first(static_cast<std::size_t>(*size));
+      remaining = remaining.subspan(payload.size());
+      const auto type = (header >> 3) & 0xf;
+      if (type == obu_frame_header || type == obu_frame) {
+        if (insertion || payload.empty()) {
+          return std::nullopt;
+        }
+        insertion = offset;
+      } else if (insertion && (type == obu_sequence_header || type == obu_temporal_delimiter)) {
+        return std::nullopt;
+      } else if (type == obu_metadata) {
+        const auto metadata_type = read_leb128(payload);
+        if (!metadata_type || (*metadata_type == metadata_itut_t35 && is_hdr10plus(payload))) {
+          return std::nullopt;
+        }
+      }
+    }
+
+    if (!insertion) {
+      return std::nullopt;
+    }
+    bytes_t result;
+    const auto prefix = access_unit.first(*insertion);
+    const auto suffix = access_unit.subspan(*insertion);
+    result.reserve(access_unit.size() + t35.size() + 12);
+    result.insert(result.end(), prefix.begin(), prefix.end());
+    // AOMedia HDR10+ AV1 Metadata Handling Specification, sections 2.1 and 2.2.2.
+    result.push_back((obu_metadata << 3) | 0x02);
+    write_leb128(result, 1 + t35.size() + 1);
+    result.push_back(metadata_itut_t35);
+    result.insert(result.end(), t35.begin(), t35.end());
+    result.push_back(0x80);  // AV1 trailing_bits.
     result.insert(result.end(), suffix.begin(), suffix.end());
     return result;
   }

@@ -139,3 +139,33 @@ TEST(HevcHdr10Plus, SerializesLinearLightStatisticsFromPqCodes) {
   stats.component_peaks[0] = 0;
   EXPECT_TRUE(video::hdr10plus::make_profile_a(stats, 100).empty());
 }
+
+TEST(Av1Hdr10Plus, PlacesRegisteredMetadataAfterSequenceAndBeforeFrame) {
+  const auto t35 = profile_a_payload();
+  ASSERT_FALSE(t35.empty());
+  const std::vector<std::uint8_t> av1 {0x12, 0, 0x0a, 1, 0x80, 0x32, 1, 0x80};
+  const auto result = video::hdr10plus::insert_av1(av1, t35);
+  ASSERT_TRUE(result);
+  ASSERT_LT(t35.size() + 2, 128);
+  std::vector<std::uint8_t> expected {0x12, 0, 0x0a, 1, 0x80, 0x2a,
+                                   static_cast<std::uint8_t>(t35.size() + 2), 4};
+  expected.insert(expected.end(), t35.begin(), t35.end());
+  expected.insert(expected.end(), {0x80, 0x32, 1, 0x80});
+  EXPECT_EQ(*result, expected);
+  EXPECT_FALSE(video::hdr10plus::insert_av1(*result, t35));
+}
+
+TEST(Av1Hdr10Plus, LeavesIncompleteLayeredOrMultiplePicturesAlone) {
+  const auto t35 = profile_a_payload();
+  ASSERT_FALSE(t35.empty());
+  for (const auto &packet : std::vector<bytes_t> {
+         {0x12, 0, 0x0a, 1, 0x80},
+         {0x32, 4, 0x80},
+         {0x32, 0x80},
+         {0x30, 1, 0x80},
+         {0x36, 0x20, 1, 0x80},
+         {0x32, 1, 0x80, 0x32, 1, 0x80}
+       }) {
+    EXPECT_FALSE(video::hdr10plus::insert_av1(packet, t35));
+  }
+}

@@ -1,6 +1,6 @@
 /**
  * @file src/hevc_hdr10plus.h
- * @brief In-band HDR10+ metadata for a single HEVC access unit.
+ * @brief In-band HDR10+ metadata for HEVC and AV1.
  */
 #pragma once
 
@@ -33,6 +33,11 @@ namespace video::hdr10plus {
    * are all reasons to leave the original bytes alone.
    */
   std::optional<std::vector<std::uint8_t>> insert_hevc(
+    std::span<const std::uint8_t> access_unit,
+    std::span<const std::uint8_t> t35
+  );
+  /** Insert Profile A metadata before the picture in a low-overhead AV1 packet. */
+  std::optional<std::vector<std::uint8_t>> insert_av1(
     std::span<const std::uint8_t> access_unit,
     std::span<const std::uint8_t> t35
   );

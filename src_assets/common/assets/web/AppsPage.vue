@@ -204,7 +204,7 @@ export default defineComponent({
       this.listReordered = true;
     },
     setDropTarget(row: HTMLTableRowElement | null, clientY: number) {
-      this.dropApp = row ? Number(row.dataset.appIndex) : -1;
+      this.dropApp = row?.sectionRowIndex ?? -1;
       if (row) {
         const bounds = row.getBoundingClientRect();
         this.dropAfter = clientY >= bounds.top + bounds.height / 2;
@@ -257,7 +257,7 @@ export default defineComponent({
       if (this.touchDrag !== e.pointerId) {
         return;
       }
-      const row = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLTableRowElement>("tr[data-app-index]");
+      const row = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLTableRowElement>("tr.workspace-app-row");
       this.setDropTarget(row ?? null, e.clientY);
     },
     onTouchDragEnd(e: PointerEvent) {
@@ -657,7 +657,7 @@ export default defineComponent({
           <tr
             v-for="(app,i) in apps"
             :key="app.uuid"
-            :data-app-index="i"
+            class="workspace-app-row"
             :class="{'drop-before': dropApp === i && !dropAfter, 'drop-after': dropApp === i && dropAfter}"
             draggable="true"
             @dragstart="onDragStart($event, i)"

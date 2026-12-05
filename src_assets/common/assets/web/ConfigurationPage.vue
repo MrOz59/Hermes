@@ -195,6 +195,7 @@ export default defineComponent({
             "pyrowave": "disabled",
             "hevc_mode": 0,
             "hevc_hdr10plus": "disabled",
+            "hevc_dolby_vision": "disabled",
             "av1_mode": 0,
             "capture": "",
             "encoder": "",

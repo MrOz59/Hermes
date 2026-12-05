@@ -5377,6 +5377,7 @@ exec "$@"
           ctx.unlock_host_session = app_node.value("unlock-host-session", false);
           ctx.stop_detached = app_node.value("stop-detached", true);
           ctx.limit_fps = app_node.value("limit-fps", false);
+          ctx.game_hdr_mapping = app_node.value("game-hdr-mapping", false);
           ctx.dolby_vision_game = app_node.value("dolby-vision-game", false);
           ctx.isolation_method = app_node.value("isolation-method", "default");
           if (ctx.isolation_method != "default" &&

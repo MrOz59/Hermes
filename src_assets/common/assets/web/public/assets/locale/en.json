@@ -150,6 +150,8 @@
         "stop_desktop_steam_auto": "Auto (when the command runs steam)",
         "terminate_on_pause": "Terminate on Pause",
         "terminate_on_pause_desc": "Terminate the app when all clients are disconnected.",
+        "game_hdr_mapping": "Match HDR brightness to the client display (experimental)",
+        "game_hdr_mapping_desc": "Compress bright highlights for the client display before encoding. Requires HDR10 over HEVC, Hermes-KMS, VA-API, and a client that reports its display brightness.",
         "dolby_vision_game": "Dolby Vision Game metadata",
         "dolby_vision_game_desc": "Signal Game content so a compatible display can choose its low-latency mode. Enable Dolby Vision Game streaming under Advanced.",
         "limit_fps": "Limit the game to the stream's frame rate",

@@ -73,6 +73,8 @@ namespace video {
     std::string kwin_pipewire_socket;
     // Both peers opted into in-band Profile A metadata on 10-bit HEVC.
     bool hevc_hdr10plus {false};
+    // Peak HDR luminance reported by the client for host game tone mapping.
+    std::uint16_t game_hdr_peak_nits {};
     bool hevc_dolby_vision {false};
   };
 

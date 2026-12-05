@@ -7,6 +7,7 @@
 
 // local includes
 #include "graphics.h"
+#include "game_hdr_glsl.h"
 #include "src/file_handler.h"
 #include "src/logging.h"
 #include "src/video.h"
@@ -786,6 +787,14 @@ namespace egl {
     program[1].bind(color_matrix);
   }
 
+  void sws_t::apply_game_hdr_mapping(float source_peak_nits, float target_peak_nits) {
+    const float peaks[] {source_peak_nits / 10000.0f, target_peak_nits / 10000.0f};
+    for (int i = 0; i < 2; ++i) {
+      gl::ctx.UseProgram(program[i].handle());
+      gl::ctx.Uniform2fv(gl::ctx.GetUniformLocation(program[i].handle(), "game_hdr_peaks"), 1, peaks);
+    }
+  }
+
   std::optional<sws_t> sws_t::make(int in_width, int in_height, int out_width, int out_height, gl::tex_t &&tex) {
     sws_t sws;
 
@@ -833,7 +842,14 @@ namespace egl {
       for (int x = 0; x < count; ++x) {
         auto &compiled_source = compiled_sources[x];
 
-        compiled_source = gl::shader_t::compile(file_handler::read_file(sources[x]), shader_type[x % 2]);
+        auto source = file_handler::read_file(sources[x]);
+        if ((x == 0 || x == 2) && source.starts_with("#version")) {
+          const auto newline = source.find('\n');
+          if (newline != std::string::npos) {
+            source.insert(newline + 1, game_hdr_glsl);
+          }
+        }
+        compiled_source = gl::shader_t::compile(source, shader_type[x % 2]);
         gl_drain_errors;
 
         if (compiled_source.has_right()) {

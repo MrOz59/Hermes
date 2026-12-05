@@ -21,6 +21,7 @@
 
 // local includes
 #include "src/config.h"
+#include "src/hevc_dolby_vision.h"
 #include "src/logging.h"
 #include "src/thread_safe.h"
 #include "src/utility.h"
@@ -394,7 +395,10 @@ namespace platf {
     // Complete registered T.35 payload for the image currently in frame.
     std::vector<std::uint8_t> hdr10plus;
 
-    virtual bool enable_hdr10plus() { return false; }
+    std::optional<video::dolby_vision::scene_t> dolby_vision_scene;
+
+    /// Enable PQ statistics for the negotiated HEVC dynamic metadata mode.
+    virtual bool enable_hevc_dynamic_metadata(bool) { return false; }
 
     int convert(platf::img_t &img) override {
       return -1;

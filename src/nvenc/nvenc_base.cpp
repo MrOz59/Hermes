@@ -12,6 +12,7 @@
 #include "src/config.h"
 #include "src/logging.h"
 #include "src/utility.h"
+#include "src/video_rate_control.h"
 
 #define MAKE_NVENC_VER(major, minor) ((major) | ((minor) << 24))
 
@@ -245,13 +246,14 @@ namespace nvenc {
                                                                                             NV_ENC_MULTI_PASS_DISABLED;
 
     enc_config.rcParams.enableAQ = config.adaptive_quantization;
-    enc_config.rcParams.averageBitRate = client_config.bitrate * 1000;
+    enc_config.rcParams.averageBitRate = video::rate_control::clamp<decltype(enc_config.rcParams.averageBitRate)>(
+      video::rate_control::bits_per_second(client_config.bitrate)
+    );
 
     if (get_encoder_cap(NV_ENC_CAPS_SUPPORT_CUSTOM_VBV_BUF_SIZE)) {
-      enc_config.rcParams.vbvBufferSize = client_config.bitrate * 1000 / client_config.framerate;
-      if (config.vbv_percentage_increase > 0) {
-        enc_config.rcParams.vbvBufferSize += enc_config.rcParams.vbvBufferSize * config.vbv_percentage_increase / 100;
-      }
+      enc_config.rcParams.vbvBufferSize = video::rate_control::vbv_buffer_bits<decltype(enc_config.rcParams.vbvBufferSize)>(
+        enc_config.rcParams.averageBitRate, client_config.framerate, config.vbv_percentage_increase
+      );
     }
 
     auto set_h264_hevc_common_format_config = [&](auto &format_config) {

@@ -464,8 +464,12 @@ namespace va {
 
       if (statistics_buffer) {
         hdr10plus.clear();
+        dolby_vision_scene.reset();
         if (descriptor.sequence) {
-          collect_hdr10plus();
+          collect_pq_statistics();
+        } else if (collect_dolby_vision) {
+          // The blank first picture can be sent before real capture arrives.
+          dolby_vision_scene = video::dolby_vision::scene_t {0, 2081, 819};
         }
       }
       sws.convert(nv12->buf);
@@ -501,23 +505,24 @@ namespace va {
       }
     }
 
-    bool enable_hdr10plus() override {
+    bool enable_hevc_dynamic_metadata(bool dolby_vision) override {
       if (!pq_rgb10 || sws.in_width != sws.out_width || sws.in_height != sws.out_height) {
-        BOOST_LOG(info) << "HDR10+ requires unscaled full-range RGB10 PQ capture on Hermes-KMS.";
+        BOOST_LOG(info) << "HEVC dynamic metadata requires unscaled full-range RGB10 PQ capture on Hermes-KMS.";
         return false;
       }
       if (!gl::ctx.VERSION_4_3) {
-        BOOST_LOG(info) << "HDR10+ statistics require OpenGL 4.3 on the encoding GPU.";
+        BOOST_LOG(info) << "PQ statistics require OpenGL 4.3 on the encoding GPU.";
         return false;
       }
-      return init_hdr10plus();
+      collect_dolby_vision = dolby_vision;
+      return init_pq_statistics();
     }
 
   private:
-    bool init_hdr10plus() {
+    bool init_pq_statistics() {
       auto compiled = gl::shader_t::compile(egl::hdr10plus_compute_shader, GL_COMPUTE_SHADER);
       if (compiled.has_right()) {
-        BOOST_LOG(warning) << "Couldn't compile HDR10+ statistics shader: " << compiled.right();
+        BOOST_LOG(warning) << "Couldn't compile PQ statistics shader: " << compiled.right();
         return false;
       }
       statistics_program = gl::ctx.CreateProgram();
@@ -534,7 +539,7 @@ namespace va {
       return statistics_buffer != 0;
     }
 
-    void collect_hdr10plus() {
+    void collect_pq_statistics() {
       video::hdr10plus::pq_statistics_t stats {};
       static_assert(sizeof(stats) == (video::hdr10plus::pq_levels + 3) * sizeof(std::uint32_t));
       gl::ctx.BindBuffer(GL_SHADER_STORAGE_BUFFER, statistics_buffer);
@@ -548,15 +553,21 @@ namespace va {
       gl::ctx.BindBufferBase(GL_SHADER_STORAGE_BUFFER, 0, 0);
       gl::ctx.BindTexture(GL_TEXTURE_2D, 0);
       if (gl::ctx.GetError() == GL_NO_ERROR) {
-        hdr10plus = video::hdr10plus::make_profile_a(stats, std::uint64_t(width) * height);
+        const auto pixels = std::uint64_t(width) * height;
+        if (collect_dolby_vision) {
+          dolby_vision_scene = video::dolby_vision::summarize(stats, pixels);
+        } else {
+          hdr10plus = video::hdr10plus::make_profile_a(stats, pixels);
+        }
       }
-      if (hdr10plus.empty()) {
-        BOOST_LOG(warning) << "HDR10+ frame statistics failed; streaming HDR10.";
+      if (hdr10plus.empty() && !dolby_vision_scene) {
+        BOOST_LOG(warning) << "PQ frame statistics failed; streaming the HDR10 base layer.";
         gl::ctx.DeleteBuffers(1, &statistics_buffer);
         statistics_buffer = 0;
       }
     }
 
+    bool collect_dolby_vision {false};
     GLuint statistics_program {};
     GLuint statistics_buffer {};
     std::uint64_t sequence;

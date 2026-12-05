@@ -7,6 +7,7 @@
 // standard includes
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 // local includes
@@ -505,6 +506,9 @@ namespace video {
 
   /** @brief Snapshot of the last encoder probe result (thread-safe copy). */
   encoder_status_t get_encoder_status();
+
+  /** Configuration and last encoder probe for HEVC HDR10+ preflight. */
+  std::string_view hevc_hdr10plus_status();
 
   /**
    * @brief Live per-frame pipeline metrics, for diagnostics/metrics.

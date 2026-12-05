@@ -860,6 +860,27 @@ namespace video {
     return encoder_status_state;
   }
 
+  std::string_view hevc_hdr10plus_status() {
+#if defined(__linux__) && defined(HERMES_BUILD_VAAPI)
+    if (!config::video.hevc_hdr10plus) {
+      return "disabled";
+    }
+    if (config::video.virtual_display_backend != "hermes_kms") {
+      return "capture_backend";
+    }
+    const auto status = get_encoder_status();
+    if (!status.probed || status.encoder.empty()) {
+      return "encoder_unverified";
+    }
+    if (active_hevc_mode != 3 || status.encoder != "vaapi") {
+      return "encoder";
+    }
+    return "available";
+#else
+    return "unsupported_build";
+#endif
+  }
+
   // Live per-frame pipeline metrics. Accumulated over a window and averaged so
   // the diagnostics endpoint can show where per-frame time goes.
   static std::mutex pipeline_metrics_mutex;

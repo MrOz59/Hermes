@@ -1192,6 +1192,7 @@ namespace nvhttp {
       tree.put("root.Permission", std::to_string((uint32_t)named_cert_p->perm));
 
       tree.put("root.VirtualDisplayCapable", true);
+      tree.put("root.HermesHevcHdr10Plus", std::string {video::hevc_hdr10plus_status()});
       if (!!(named_cert_p->perm & PERM::_all_actions)) {
         tree.put("root.VirtualDisplayDriverReady", proc::vDisplayDriverStatus == VDISPLAY::DRIVER_STATUS::OK);
       } else {

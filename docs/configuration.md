@@ -2797,12 +2797,16 @@ stream can still play when this experimental path is unavailable. The statistics
 
 ### hevc_dolby_vision
 
-Enable **Dolby Vision Profile 8.1 (experimental)** in Advanced or set
-`hevc_dolby_vision = enabled`. It defaults to disabled. Select Dolby Vision in
-a compatible Hestia client. Hermes uses an unscaled Hermes-KMS RGB10 PQ virtual
-display and VAAPI HEVC Main10 encoding on a GPU with OpenGL 4.3. It derives the
-RPU from the captured picture and keeps the HDR10 base layer for fallback.
-Dolby Vision 2 requires separate playback support.
+Enable **Dolby Vision Game streaming (experimental)** in Advanced and
+**Dolby Vision Game metadata** on the game in Applications. Both settings
+default to off. Their configuration keys are `hevc_dolby_vision` in
+`hermes.conf` and `dolby-vision-game` on the application in `apps.json`.
+Select Dolby Vision in a compatible Hestia client.
+
+Hermes uses an unscaled Hermes-KMS RGB10 PQ display and VAAPI HEVC Main 10 on a
+GPU with OpenGL 4.3. It derives Profile 8.1 metadata from the captured picture,
+sets the Level 11 Game content type, and keeps the HDR10 base layer for
+fallback. The display determines whether to apply its low-latency game mode.
 
 ### av1_mode
 

@@ -63,6 +63,7 @@ const newApp = {
   "terminate-on-pause": false,
   "stop-detached": true,
   "limit-fps": false,
+  "dolby-vision-game": false,
   "gamepad": ""
 }
 
@@ -877,6 +878,14 @@ export default defineComponent({
                   label="apps.limit_fps"
                   desc="apps.limit_fps_desc"
                   v-model="editForm['limit-fps']"
+                  default="false"
+        ></Checkbox>
+        <Checkbox v-if="platform === 'linux'"
+                  class="mb-3"
+                  id="dolbyVisionGame"
+                  label="apps.dolby_vision_game"
+                  desc="apps.dolby_vision_game_desc"
+                  v-model="editForm['dolby-vision-game']"
                   default="false"
         ></Checkbox>
         <!-- stop detached commands with the app -->

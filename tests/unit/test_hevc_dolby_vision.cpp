@@ -2,6 +2,8 @@
  * @file tests/unit/test_hevc_dolby_vision.cpp
  * @brief Profile 8.1 access unit framing and PQ picture statistics.
  */
+#include <algorithm>
+
 #include <gtest/gtest.h>
 
 #include "src/hevc_dolby_vision.h"
@@ -39,4 +41,15 @@ TEST(HevcDolbyVision, BoundsLevelOnePqFromTheFullHistogram) {
   EXPECT_EQ(dark->max_pq, 2081);
   EXPECT_EQ(dark->avg_pq, 819);
   EXPECT_FALSE(dv::summarize(stats, 101));
+}
+
+TEST(HevcDolbyVision, SignalsGameContentInRefreshAndContinuationRpus) {
+  constexpr std::array<std::uint8_t, 7> picture {0, 0, 0, 1, 38, 1, 0x80};
+  // CM v4.0 Level 11 block from the reference RPU, including HEVC byte escaping.
+  constexpr std::array<std::uint8_t, 8> game_block {0x28, 0x58, 0x10, 0, 0, 3, 3, 0xfe};
+  for (const bool refresh : {false, true}) {
+    const auto result = dv::insert_hevc(picture, {2, 2500, 1600}, {}, refresh);
+    ASSERT_TRUE(result);
+    EXPECT_NE(std::search(result->begin(), result->end(), game_block.begin(), game_block.end()), result->end());
+  }
 }

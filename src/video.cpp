@@ -1412,7 +1412,7 @@ namespace video {
             std::ranges::copy(*access_unit, av_packet->data);
             if (!session.hevc_metadata_sent) {
               BOOST_LOG(info) << (dolby ?
-                "Streaming HEVC Dolby Vision Profile 8.1 with per-picture RPU metadata." :
+                "Streaming HEVC Dolby Vision Profile 8.1 with Game content metadata." :
                 "Streaming HEVC HDR10+ with per-frame Profile A metadata.");
               session.hevc_metadata_sent = true;
             }

@@ -49,7 +49,7 @@ namespace rtsp_stream {
   }
 
   static bool can_request_hevc_dolby_vision(const launch_session_t &session) {
-    return config::video.hevc_dolby_vision && session.enable_hdr &&
+    return config::video.hevc_dolby_vision && session.enable_hdr && session.dolby_vision_game &&
            config::video.virtual_display_backend == "hermes_kms" &&
            video::active_hevc_mode == 3 && video::get_encoder_status().encoder == "vaapi";
   }

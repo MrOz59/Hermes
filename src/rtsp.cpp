@@ -43,6 +43,14 @@ using asio::ip::udp;
 using namespace std::literals;
 
 namespace rtsp_stream {
+#if defined(__linux__) && defined(HERMES_BUILD_VAAPI)
+  static bool can_request_hevc_hdr10plus(const launch_session_t &session) {
+    return config::video.hevc_hdr10plus && session.enable_hdr &&
+           config::video.virtual_display_backend == "hermes_kms" &&
+           video::active_hevc_mode == 3 && video::get_encoder_status().encoder == "vaapi";
+  }
+#endif
+
   static void release_pending_virtual_display(launch_session_t &session) {
     if (session.isolated_session &&
         session.session_virtual_display_cleanup_pending) {
@@ -975,6 +983,11 @@ namespace rtsp_stream {
 
     // Tell the client about our supported features
     ss << "a=x-ss-general.featureFlags:" << (uint32_t) platf::get_capabilities() << std::endl;
+#if defined(__linux__) && defined(HERMES_BUILD_VAAPI)
+    if (can_request_hevc_hdr10plus(session)) {
+      ss << "a=x-hermes-video[0].hdr10plus:1\r\n";
+    }
+#endif
 
     // Always request new control stream encryption if the client supports it
     uint32_t encryption_flags_supported = SS_ENC_CONTROL_V2 | SS_ENC_AUDIO;
@@ -1145,11 +1158,14 @@ namespace rtsp_stream {
         client = line.substr(2);
       } else if (type == "a=") {
         auto pos = line.find(':');
+        if (pos == std::string_view::npos) {
+          continue;
+        }
 
         auto name = line.substr(2, pos - 2);
         auto val = line.substr(pos + 1);
 
-        if (val[val.size() - 1] == ' ') {
+        if (!val.empty() && val.back() == ' ') {
           val = val.substr(0, val.size() - 1);
         }
         args.emplace(name, val);
@@ -1160,6 +1176,7 @@ namespace rtsp_stream {
     args.try_emplace("x-nv-video[0].encoderCscMode"sv, "0"sv);
     args.try_emplace("x-nv-vqos[0].bitStreamFormat"sv, "0"sv);
     args.try_emplace("x-nv-video[0].dynamicRangeMode"sv, "0"sv);
+    args.try_emplace("x-hermes-video[0].hdr10plus"sv, "0"sv);
     args.try_emplace("x-nv-aqos.packetDuration"sv, "5"sv);
     args.try_emplace("x-nv-general.useReliableUdp"sv, "1"sv);
     args.try_emplace("x-nv-vqos[0].fec.minRequiredFecPackets"sv, "0"sv);
@@ -1226,6 +1243,11 @@ namespace rtsp_stream {
       config.monitor.videoFormat = util::from_view(args.at("x-nv-vqos[0].bitStreamFormat"sv));
       config.monitor.dynamicRange = util::from_view(args.at("x-nv-video[0].dynamicRangeMode"sv));
       config.monitor.chromaSamplingType = util::from_view(args.at("x-ss-video[0].chromaSamplingType"sv));
+#if defined(__linux__) && defined(HERMES_BUILD_VAAPI)
+      config.monitor.hevc_hdr10plus = can_request_hevc_hdr10plus(session) &&
+                                     config.monitor.videoFormat == 1 && config.monitor.dynamicRange == 1 &&
+                                     config.monitor.chromaSamplingType == 0 && args.at("x-hermes-video[0].hdr10plus"sv) == "1"sv;
+#endif
       config.monitor.enableIntraRefresh = util::from_view(args.at("x-ss-video[0].intraRefresh"sv));
 
       if (config::video.limit_framerate) {

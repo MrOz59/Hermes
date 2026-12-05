@@ -4,9 +4,7 @@
  */
 #pragma once
 
-#include <cstddef>
-#include <cstdint>
-#include <cstring>
+#include "annexb.h"
 
 namespace video::annexb {
 
@@ -17,22 +15,6 @@ namespace video::annexb {
   };
 
   namespace detail {
-    /// Offset of the next 00 00 01 start code at or after `from`, or `size`.
-    inline std::size_t find_start_code(const std::uint8_t *data, std::size_t from, std::size_t size) {
-      while (size >= 3 && from + 3 <= size) {
-        const auto *one = static_cast<const std::uint8_t *>(std::memchr(data + from + 2, 0x01, size - from - 2));
-        if (!one) {
-          break;
-        }
-        const auto at = static_cast<std::size_t>(one - data);
-        if (data[at - 1] == 0 && data[at - 2] == 0) {
-          return at - 2;
-        }
-        from = at - 1;
-      }
-      return size;
-    }
-
     /// Filler data: H.264 nal_unit_type 12, HEVC nal_unit_type 38 (FD_NUT).
     inline bool is_filler(std::uint8_t header, codec_e codec) {
       return codec == codec_e::h264 ? (header & 0x1f) == 12 : ((header >> 1) & 0x3f) == 38;
@@ -57,7 +39,7 @@ namespace video::annexb {
    *         with nothing but filler, is left whole and `size` is returned.
    */
   inline std::size_t strip_filler_data(std::uint8_t *data, std::size_t size, codec_e codec) {
-    auto code = detail::find_start_code(data, 0, size);
+    auto code = find_start_code(data, 0, size);
     if (code == size) {
       return size;
     }
@@ -68,7 +50,7 @@ namespace video::annexb {
     bool anything_else = false;
     while (begin < size) {
       const auto header = code + 3;
-      const auto next_code = header < size ? detail::find_start_code(data, header, size) : size;
+      const auto next_code = header < size ? find_start_code(data, header, size) : size;
       auto next_begin = next_code;
       while (next_code < size && next_begin > header && data[next_begin - 1] == 0) {
         --next_begin;

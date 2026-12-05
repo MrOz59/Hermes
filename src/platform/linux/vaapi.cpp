@@ -29,8 +29,11 @@ extern "C" {
 
 // local includes
 #include "graphics.h"
+#include "hdr10plus_glsl.h"
 #include "misc.h"
+#include "vaapi.h"
 #include "src/config.h"
+#include "src/hevc_hdr10plus.h"
 #include "src/logging.h"
 #include "src/platform/common.h"
 #include "src/utility.h"
@@ -428,6 +431,15 @@ namespace va {
 
   class va_vram_t: public va_t {
   public:
+    ~va_vram_t() override {
+      if (statistics_program) {
+        gl::ctx.DeleteProgram(statistics_program);
+      }
+      if (statistics_buffer) {
+        gl::ctx.DeleteBuffers(1, &statistics_buffer);
+      }
+    }
+
     int convert(platf::img_t &img) override {
       auto &descriptor = (egl::img_descriptor_t &) img;
 
@@ -450,11 +462,17 @@ namespace va {
 
       sws.load_vram(descriptor, offset_x, offset_y, rgb->tex[0]);
 
+      if (statistics_buffer) {
+        hdr10plus.clear();
+        if (descriptor.sequence) {
+          collect_hdr10plus();
+        }
+      }
       sws.convert(nv12->buf);
       return 0;
     }
 
-    int init(int in_width, int in_height, file_t &&render_device, int offset_x, int offset_y) {
+    int init(int in_width, int in_height, file_t &&render_device, int offset_x, int offset_y, bool pq_rgb10) {
       if (va_t::init(in_width, in_height, std::move(render_device))) {
         return -1;
       }
@@ -463,14 +481,73 @@ namespace va {
 
       this->offset_x = offset_x;
       this->offset_y = offset_y;
-
+      this->pq_rgb10 = pq_rgb10;
       return 0;
     }
 
+    bool enable_hdr10plus() override {
+      if (!pq_rgb10 || sws.in_width != sws.out_width || sws.in_height != sws.out_height) {
+        BOOST_LOG(info) << "HDR10+ requires unscaled full-range RGB10 PQ capture on Hermes-KMS.";
+        return false;
+      }
+      if (!gl::ctx.VERSION_4_3) {
+        BOOST_LOG(info) << "HDR10+ statistics require OpenGL 4.3 on the encoding GPU.";
+        return false;
+      }
+      return init_hdr10plus();
+    }
+
+  private:
+    bool init_hdr10plus() {
+      auto compiled = gl::shader_t::compile(egl::hdr10plus_compute_shader, GL_COMPUTE_SHADER);
+      if (compiled.has_right()) {
+        BOOST_LOG(warning) << "Couldn't compile HDR10+ statistics shader: " << compiled.right();
+        return false;
+      }
+      statistics_program = gl::ctx.CreateProgram();
+      const auto shader = compiled.left().handle();
+      gl::ctx.AttachShader(statistics_program, shader);
+      gl::ctx.LinkProgram(statistics_program);
+      GLint linked = GL_FALSE;
+      gl::ctx.GetProgramiv(statistics_program, GL_LINK_STATUS, &linked);
+      if (linked != GL_TRUE) {
+        return false;
+      }
+      gl::ctx.DetachShader(statistics_program, shader);
+      gl::ctx.GenBuffers(1, &statistics_buffer);
+      return statistics_buffer != 0;
+    }
+
+    void collect_hdr10plus() {
+      video::hdr10plus::pq_statistics_t stats {};
+      static_assert(sizeof(stats) == (video::hdr10plus::pq_levels + 3) * sizeof(std::uint32_t));
+      gl::ctx.BindBuffer(GL_SHADER_STORAGE_BUFFER, statistics_buffer);
+      gl::ctx.BufferData(GL_SHADER_STORAGE_BUFFER, sizeof(stats), &stats, GL_STREAM_READ);
+      gl::ctx.BindBufferBase(GL_SHADER_STORAGE_BUFFER, 0, statistics_buffer);
+      gl::ctx.UseProgram(statistics_program);
+      gl::ctx.BindTexture(GL_TEXTURE_2D, sws.loaded_texture);
+      gl::ctx.DispatchCompute(16, 16, 1);
+      gl::ctx.MemoryBarrier(GL_BUFFER_UPDATE_BARRIER_BIT);
+      gl::ctx.GetBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, sizeof(stats), &stats);
+      gl::ctx.BindBufferBase(GL_SHADER_STORAGE_BUFFER, 0, 0);
+      gl::ctx.BindTexture(GL_TEXTURE_2D, 0);
+      if (gl::ctx.GetError() == GL_NO_ERROR) {
+        hdr10plus = video::hdr10plus::make_profile_a(stats, std::uint64_t(width) * height);
+      }
+      if (hdr10plus.empty()) {
+        BOOST_LOG(warning) << "HDR10+ frame statistics failed; streaming HDR10.";
+        gl::ctx.DeleteBuffers(1, &statistics_buffer);
+        statistics_buffer = 0;
+      }
+    }
+
+    GLuint statistics_program {};
+    GLuint statistics_buffer {};
     std::uint64_t sequence;
     egl::rgb_t rgb;
 
     int offset_x, offset_y;
+    bool pq_rgb10 {false};
   };
 
   /**
@@ -674,10 +751,10 @@ namespace va {
     return capability;
   }
 
-  std::unique_ptr<platf::avcodec_encode_device_t> make_avcodec_encode_device(int width, int height, file_t &&card, int offset_x, int offset_y, bool vram) {
+  std::unique_ptr<platf::avcodec_encode_device_t> make_avcodec_encode_device(int width, int height, file_t &&card, int offset_x, int offset_y, bool vram, bool pq_rgb10) {
     if (vram) {
       auto egl = std::make_unique<va::va_vram_t>();
-      if (egl->init(width, height, std::move(card), offset_x, offset_y)) {
+      if (egl->init(width, height, std::move(card), offset_x, offset_y, pq_rgb10)) {
         return nullptr;
       }
 

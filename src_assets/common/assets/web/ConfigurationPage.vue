@@ -194,6 +194,7 @@ export default defineComponent({
             "ignore_encoder_probe_failure": "disabled",
             "pyrowave": "disabled",
             "hevc_mode": 0,
+            "hevc_hdr10plus": "disabled",
             "av1_mode": 0,
             "capture": "",
             "encoder": "",

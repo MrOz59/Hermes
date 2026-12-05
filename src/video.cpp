@@ -1620,31 +1620,31 @@ namespace video {
   }
 
   static hdr_info_t prepare_hdr_info(platf::display_t &display, platf::encode_device_t &device, const config_t &config) {
-    auto info = std::make_unique<hdr_info_raw_t>(false);
+    auto hdr_info = std::make_unique<hdr_info_raw_t>(false);
     if (!colorspace_is_hdr(device.colorspace)) {
-      return info;
+      return hdr_info;
     }
-    if (!display.get_hdr_metadata(info->metadata)) {
+    if (!display.get_hdr_metadata(hdr_info->metadata)) {
       BOOST_LOG(error) << "Couldn't get display hdr metadata when colorspace selection indicates it should have one";
-      return info;
+      return hdr_info;
     }
-    info->enabled = true;
+    hdr_info->enabled = true;
     const auto target = config.game_hdr_peak_nits;
-    const auto source = std::max(info->metadata.maxDisplayLuminance, info->metadata.maxContentLightLevel);
+    const auto source = std::max(hdr_info->metadata.maxDisplayLuminance, hdr_info->metadata.maxContentLightLevel);
     if (!target) {
-      return info;
+      return hdr_info;
     }
     if (source == 0 || source > 10000) {
       BOOST_LOG(info) << "Game HDR tone mapping needs a valid source peak";
     } else if (source <= target) {
       BOOST_LOG(info) << "Game HDR source peak " << source << " nits already fits the " << target << "-nit client display";
     } else if (device.enable_game_hdr_mapping(source, target)) {
-      apply_game_hdr_metadata(info->metadata, device.game_hdr_output_peak_nits);
+      apply_game_hdr_metadata(hdr_info->metadata, device.game_hdr_output_peak_nits);
       BOOST_LOG(info) << "Applying game HDR tone mapping from " << source << " to " << target << " nits";
     } else {
       BOOST_LOG(info) << "Game HDR tone mapping requires PQ RGB10 capture with VA-API";
     }
-    return info;
+    return hdr_info;
   }
 
   std::unique_ptr<avcodec_encode_session_t> make_avcodec_encode_session(

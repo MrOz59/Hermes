@@ -1252,9 +1252,11 @@ namespace rtsp_stream {
       config.monitor.hevc_hdr10plus = can_request_hevc_hdr10plus(session) &&
                                      config.monitor.videoFormat == 1 && config.monitor.dynamicRange == 1 &&
                                      config.monitor.chromaSamplingType == 0 && args.at("x-hermes-video[0].hdr10plus"sv) == "1"sv;
+      // The Profile 8.1 RPU mapping describes a limited-range base layer.
       config.monitor.hevc_dolby_vision = can_request_hevc_dolby_vision(session) &&
                                         config.monitor.videoFormat == 1 && config.monitor.dynamicRange == 1 &&
-                                        config.monitor.chromaSamplingType == 0 && args.at("x-hermes-video[0].dolbyVision81"sv) == "1"sv;
+                                        config.monitor.chromaSamplingType == 0 && (config.monitor.encoderCscMode & 1) == 0 &&
+                                        args.at("x-hermes-video[0].dolbyVision81"sv) == "1"sv;
       if (config.monitor.hevc_dolby_vision) {
         config.monitor.hevc_hdr10plus = false;
       }

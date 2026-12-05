@@ -47,6 +47,12 @@ namespace rtsp_stream {
   static bool can_request_hevc_hdr10plus(const launch_session_t &session) {
     return session.enable_hdr && video::hevc_hdr10plus_status() == "available";
   }
+
+  static bool can_request_hevc_dolby_vision(const launch_session_t &session) {
+    return config::video.hevc_dolby_vision && session.enable_hdr && session.dolby_vision_game &&
+           config::video.virtual_display_backend == "hermes_kms" &&
+           video::active_hevc_mode == 3 && video::get_encoder_status().encoder == "vaapi";
+  }
 #endif
 
   static void release_pending_virtual_display(launch_session_t &session) {
@@ -985,6 +991,9 @@ namespace rtsp_stream {
     if (can_request_hevc_hdr10plus(session)) {
       ss << "a=x-hermes-video[0].hdr10plus:1\r\n";
     }
+    if (can_request_hevc_dolby_vision(session)) {
+      ss << "a=x-hermes-video[0].dolbyVision81:1\r\n";
+    }
 #endif
 
     // Always request new control stream encryption if the client supports it
@@ -1175,6 +1184,7 @@ namespace rtsp_stream {
     args.try_emplace("x-nv-vqos[0].bitStreamFormat"sv, "0"sv);
     args.try_emplace("x-nv-video[0].dynamicRangeMode"sv, "0"sv);
     args.try_emplace("x-hermes-video[0].hdr10plus"sv, "0"sv);
+    args.try_emplace("x-hermes-video[0].dolbyVision81"sv, "0"sv);
     args.try_emplace("x-nv-aqos.packetDuration"sv, "5"sv);
     args.try_emplace("x-nv-general.useReliableUdp"sv, "1"sv);
     args.try_emplace("x-nv-vqos[0].fec.minRequiredFecPackets"sv, "0"sv);
@@ -1245,6 +1255,14 @@ namespace rtsp_stream {
       config.monitor.hevc_hdr10plus = can_request_hevc_hdr10plus(session) &&
                                      config.monitor.videoFormat == 1 && config.monitor.dynamicRange == 1 &&
                                      config.monitor.chromaSamplingType == 0 && args.at("x-hermes-video[0].hdr10plus"sv) == "1"sv;
+      // The Profile 8.1 RPU mapping describes a limited-range base layer.
+      config.monitor.hevc_dolby_vision = can_request_hevc_dolby_vision(session) &&
+                                        config.monitor.videoFormat == 1 && config.monitor.dynamicRange == 1 &&
+                                        config.monitor.chromaSamplingType == 0 && (config.monitor.encoderCscMode & 1) == 0 &&
+                                        args.at("x-hermes-video[0].dolbyVision81"sv) == "1"sv;
+      if (config.monitor.hevc_dolby_vision) {
+        config.monitor.hevc_hdr10plus = false;
+      }
 #endif
       config.monitor.enableIntraRefresh = util::from_view(args.at("x-ss-video[0].intraRefresh"sv));
 

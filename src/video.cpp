@@ -1610,6 +1610,43 @@ namespace video {
     return -1;
   }
 
+  static void apply_game_hdr_metadata(SS_HDR_METADATA &metadata, std::uint16_t target_peak) {
+    if (target_peak) {
+      metadata.maxDisplayLuminance = target_peak;
+      metadata.maxContentLightLevel = std::min(metadata.maxContentLightLevel, target_peak);
+      metadata.maxFrameAverageLightLevel = std::min(metadata.maxFrameAverageLightLevel, target_peak);
+      metadata.maxFullFrameLuminance = std::min(metadata.maxFullFrameLuminance, target_peak);
+    }
+  }
+
+  static hdr_info_t prepare_hdr_info(platf::display_t &display, platf::encode_device_t &device, const config_t &config) {
+    auto hdr_info = std::make_unique<hdr_info_raw_t>(false);
+    if (!colorspace_is_hdr(device.colorspace)) {
+      return hdr_info;
+    }
+    if (!display.get_hdr_metadata(hdr_info->metadata)) {
+      BOOST_LOG(error) << "Couldn't get display hdr metadata when colorspace selection indicates it should have one";
+      return hdr_info;
+    }
+    hdr_info->enabled = true;
+    const auto target = config.game_hdr_peak_nits;
+    const auto source = std::max(hdr_info->metadata.maxDisplayLuminance, hdr_info->metadata.maxContentLightLevel);
+    if (!target) {
+      return hdr_info;
+    }
+    if (source == 0 || source > 10000) {
+      BOOST_LOG(info) << "Game HDR tone mapping needs a valid source peak";
+    } else if (source <= target) {
+      BOOST_LOG(info) << "Game HDR source peak " << source << " nits already fits the " << target << "-nit client display";
+    } else if (device.enable_game_hdr_mapping(source, target)) {
+      apply_game_hdr_metadata(hdr_info->metadata, device.game_hdr_output_peak_nits);
+      BOOST_LOG(info) << "Applying game HDR tone mapping from " << source << " to " << target << " nits";
+    } else {
+      BOOST_LOG(info) << "Game HDR tone mapping requires PQ RGB10 capture with VA-API";
+    }
+    return hdr_info;
+  }
+
   std::unique_ptr<avcodec_encode_session_t> make_avcodec_encode_session(
     platf::display_t *disp,
     const encoder_t &encoder,
@@ -1929,6 +1966,7 @@ namespace video {
     if (colorspace_is_hdr(colorspace)) {
       SS_HDR_METADATA hdr_metadata;
       if (disp->get_hdr_metadata(hdr_metadata)) {
+        apply_game_hdr_metadata(hdr_metadata, encode_device->game_hdr_output_peak_nits);
         auto mdm = av_mastering_display_metadata_create_side_data(frame.get());
 
         mdm->display_primaries[0][0] = av_make_q(hdr_metadata.displayPrimaries[0].x, 50000);
@@ -2416,15 +2454,7 @@ namespace video {
     ctx.touch_port_events->raise(make_port(disp, ctx.config));
 
     // Update client with our current HDR display state
-    hdr_info_t hdr_info = std::make_unique<hdr_info_raw_t>(false);
-    if (colorspace_is_hdr(encode_device->colorspace)) {
-      if (disp->get_hdr_metadata(hdr_info->metadata)) {
-        hdr_info->enabled = true;
-      } else {
-        BOOST_LOG(error) << "Couldn't get display hdr metadata when colorspace selection indicates it should have one";
-      }
-    }
-    ctx.hdr_events->raise(std::move(hdr_info));
+    ctx.hdr_events->raise(prepare_hdr_info(*disp, *encode_device, ctx.config));
 
     auto session = make_encode_session(disp, encoder, ctx.config, img.width, img.height, std::move(encode_device));
     if (!session) {
@@ -2677,15 +2707,7 @@ namespace video {
       touch_port_event->raise(make_port(display.get(), config));
 
       // Update client with our current HDR display state
-      hdr_info_t hdr_info = std::make_unique<hdr_info_raw_t>(false);
-      if (colorspace_is_hdr(encode_device->colorspace)) {
-        if (display->get_hdr_metadata(hdr_info->metadata)) {
-          hdr_info->enabled = true;
-        } else {
-          BOOST_LOG(error) << "Couldn't get display hdr metadata when colorspace selection indicates it should have one";
-        }
-      }
-      hdr_event->raise(std::move(hdr_info));
+      hdr_event->raise(prepare_hdr_info(*display, *encode_device, config));
 
       encode_run(
         frame_nr,

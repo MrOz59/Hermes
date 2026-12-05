@@ -12,6 +12,7 @@ extern "C" {
 // standard includes
 #include <array>
 #include <cctype>
+#include <charconv>
 #include <format>
 #include <set>
 #include <unordered_map>
@@ -42,10 +43,17 @@ using namespace std::literals;
 
 namespace rtsp_stream {
 #if defined(__linux__) && defined(HERMES_BUILD_VAAPI)
-  static bool can_request_hevc_hdr10plus(const launch_session_t &session) {
-    return config::video.hevc_hdr10plus && session.enable_hdr &&
-           config::video.virtual_display_backend == "hermes_kms" &&
+  static bool supports_kms_hevc_hdr(const launch_session_t &session) {
+    return session.enable_hdr && config::video.virtual_display_backend == "hermes_kms" &&
            video::active_hevc_mode == 3 && video::get_encoder_status().encoder == "vaapi";
+  }
+
+  static bool can_request_hevc_hdr10plus(const launch_session_t &session) {
+    return config::video.hevc_hdr10plus && supports_kms_hevc_hdr(session);
+  }
+
+  static bool can_request_game_hdr_mapping(const launch_session_t &session) {
+    return session.game_hdr_mapping && !session.input_only && supports_kms_hevc_hdr(session);
   }
 #endif
 
@@ -982,6 +990,9 @@ namespace rtsp_stream {
     // Tell the client about our supported features
     ss << "a=x-ss-general.featureFlags:" << (uint32_t) platf::get_capabilities() << std::endl;
 #if defined(__linux__) && defined(HERMES_BUILD_VAAPI)
+    if (can_request_game_hdr_mapping(session)) {
+      ss << "a=x-hermes-video[0].gameHdrMapping:1\r\n";
+    }
     if (can_request_hevc_hdr10plus(session)) {
       ss << "a=x-hermes-video[0].hdr10plus:1\r\n";
     }
@@ -1242,6 +1253,19 @@ namespace rtsp_stream {
       config.monitor.hevc_hdr10plus = can_request_hevc_hdr10plus(session) &&
                                      config.monitor.videoFormat == 1 && config.monitor.dynamicRange == 1 &&
                                      config.monitor.chromaSamplingType == 0 && args.at("x-hermes-video[0].hdr10plus"sv) == "1"sv;
+      const auto target = args.find("x-hermes-video[0].gameHdrPeakNits"sv);
+      if (target != args.end() && !target->second.empty() &&
+          !config.monitor.hevc_hdr10plus && config.monitor.videoFormat == 1 &&
+          config.monitor.dynamicRange == 1 && config.monitor.chromaSamplingType == 0 &&
+          can_request_game_hdr_mapping(session)) {
+        const auto value = target->second;
+        const auto end = value.data() + value.size();
+        std::uint16_t peak = 0;
+        const auto [ptr, error] = std::from_chars(value.data(), end, peak);
+        if (error == std::errc {} && ptr == end && peak >= 100 && peak <= 10000) {
+          config.monitor.game_hdr_peak_nits = peak;
+        }
+      }
 #endif
       config.monitor.enableIntraRefresh = util::from_view(args.at("x-ss-video[0].intraRefresh"sv));
 

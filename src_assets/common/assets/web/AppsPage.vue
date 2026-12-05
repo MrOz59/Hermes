@@ -63,6 +63,7 @@ const newApp = {
   "terminate-on-pause": false,
   "stop-detached": true,
   "limit-fps": false,
+  "game-hdr-mapping": false,
   "gamepad": ""
 }
 
@@ -877,6 +878,14 @@ export default defineComponent({
                   label="apps.limit_fps"
                   desc="apps.limit_fps_desc"
                   v-model="editForm['limit-fps']"
+                  default="false"
+        ></Checkbox>
+        <Checkbox v-if="platform === 'linux'"
+                  class="mb-3"
+                  id="gameHdrMapping"
+                  label="apps.game_hdr_mapping"
+                  desc="apps.game_hdr_mapping_desc"
+                  v-model="editForm['game-hdr-mapping']"
                   default="false"
         ></Checkbox>
         <!-- stop detached commands with the app -->

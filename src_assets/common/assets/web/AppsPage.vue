@@ -73,7 +73,6 @@ type Application = typeof newApp & {
   uuid?: string;
   'working-dir'?: string;
   launching?: boolean;
-  dragover?: boolean;
 };
 
 function createApplicationDraft(): Application {
@@ -118,6 +117,9 @@ export default defineComponent({
       platform: "",
       currentApp: "",
       draggingApp: -1,
+      dropApp: -1,
+      dropAfter: false,
+      touchDrag: null as number | null,
       hostName: "",
       hostUUID: "",
       listReordered: false,
@@ -195,22 +197,43 @@ export default defineComponent({
       this.showLibrary = false;
       this.loadApps();
     },
+    moveApp(from: number, to: number) {
+      if (this.actionDisabled || from === to || !this.apps[from] || !this.apps[to]) {
+        return;
+      }
+      const [app] = this.apps.splice(from, 1);
+      this.apps.splice(to, 0, app);
+      this.listReordered = true;
+    },
+    setDropTarget(row: HTMLTableRowElement | null, clientY: number) {
+      this.dropApp = row?.sectionRowIndex ?? -1;
+      if (row) {
+        const bounds = row.getBoundingClientRect();
+        this.dropAfter = clientY >= bounds.top + bounds.height / 2;
+      }
+    },
+    finishDrag() {
+      if (this.draggingApp >= 0 && this.dropApp >= 0) {
+        const position = this.dropApp + Number(this.dropAfter);
+        this.moveApp(this.draggingApp, position - Number(position > this.draggingApp));
+      }
+      this.clearDrag();
+    },
+    clearDrag() {
+      this.draggingApp = -1;
+      this.dropApp = -1;
+      this.touchDrag = null;
+    },
     onDragStart(e: DragEvent, idx: number) {
-      if (this.showEditForm) {
+      if (this.actionDisabled || this.touchDrag !== null) {
         e.preventDefault();
         return;
       }
-
       this.draggingApp = idx;
-      this.apps.push({ ...newApp, name: "" })
-    },
-    onDragEnter(e: DragEvent, app: Application) {
-      if (this.draggingApp < 0) {
-        return;
+      if (e.dataTransfer) {
+        e.dataTransfer.effectAllowed = "move";
+        e.dataTransfer.setData("text/plain", this.apps[idx].uuid ?? "");
       }
-      e.preventDefault();
-      if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
-      app.dragover = true;
     },
     onDragOver(e: DragEvent) {
       if (this.draggingApp < 0) {
@@ -218,35 +241,38 @@ export default defineComponent({
       }
       e.preventDefault();
       if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
+      this.setDropTarget(e.currentTarget as HTMLTableRowElement, e.clientY);
     },
-    onDragLeave(app: Application) {
-      app.dragover = false;
+    onDrop(e: DragEvent) {
+      this.onDragOver(e);
+      this.finishDrag();
     },
-    onDragEnd() {
-      this.draggingApp = -1;
-      this.apps.pop();
-    },
-    onDrop(e: DragEvent, app: Application, idx: number) {
-      app.dragover = false;
-      if (this.draggingApp < 0) {
+    onTouchDragStart(e: PointerEvent, idx: number) {
+      if (e.pointerType === "mouse" || !e.isPrimary || this.actionDisabled || this.draggingApp >= 0) {
         return;
       }
-      e.preventDefault();
-
-      if (idx === this.draggingApp || idx - 1 === this.draggingApp) {
+      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+      this.touchDrag = e.pointerId;
+      this.draggingApp = idx;
+    },
+    onTouchDragMove(e: PointerEvent) {
+      if (this.touchDrag !== e.pointerId) {
         return;
       }
-
-      const draggedApp = this.apps[this.draggingApp];
-      this.apps.splice(this.draggingApp, 1);
-
-      if (idx > this.draggingApp) {
-        idx -= 1;
+      const row = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLTableRowElement>("tr.workspace-app-row");
+      this.setDropTarget(row ?? null, e.clientY);
+    },
+    onTouchDragEnd(e: PointerEvent) {
+      if (this.touchDrag !== e.pointerId) {
+        return;
       }
-
-      this.apps.splice(idx, 0, draggedApp);
-
-      this.listReordered = true;
+      this.onTouchDragMove(e);
+      this.finishDrag();
+    },
+    onTouchDragCancel(e: PointerEvent) {
+      if (this.touchDrag === e.pointerId) {
+        this.clearDrag();
+      }
     },
     alphabetizeApps() {
       let orderStat = 0;
@@ -298,7 +324,7 @@ export default defineComponent({
       })
       .then(r => r.json())
       .then((r: AppList) => {
-        this.apps = r.apps.filter(i => i.uuid).map(i => ({...i, launching: false, dragover: false}));
+        this.apps = r.apps.filter(i => i.uuid).map(i => ({...i, launching: false}));
         this.currentApp = r.current_app;
         this.hostName = r.host_name;
         this.hostUUID = r.host_uuid;
@@ -526,7 +552,6 @@ export default defineComponent({
       this.editForm["image-path"] = this.editForm["image-path"].toString().trim().replace(/"/g, '');
       delete this.editForm.id;
       delete this.editForm.launching;
-      delete this.editForm.dragover;
       fetch("./api/apps", {
         credentials: 'include',
         headers: {
@@ -634,23 +659,37 @@ export default defineComponent({
           <tr
             v-for="(app,i) in apps"
             :key="app.uuid"
-            :class="{dragover: app.dragover}"
+            class="workspace-app-row"
+            :class="{'drop-before': dropApp === i && !dropAfter, 'drop-after': dropApp === i && dropAfter}"
             draggable="true"
             @dragstart="onDragStart($event, i)"
-            @dragenter="onDragEnter($event, app)"
-            @dragover="onDragOver($event)"
-            @dragleave="onDragLeave(app)"
-            @dragend="onDragEnd()"
-            @drop="onDrop($event, app, i)"
+            @dragover="onDragOver"
+            @dragend="clearDrag"
+            @drop="onDrop"
           >
             <td @dblclick="exportLauncherFile(app)">
               <div class="workspace-row-name">
-                <i class="fa-solid fa-grip-vertical workspace-drag" aria-hidden="true"></i>
+                <span class="workspace-drag" aria-hidden="true"
+                      @pointerdown="onTouchDragStart($event, i)" @pointermove="onTouchDragMove"
+                      @pointerup="onTouchDragEnd" @pointercancel="onTouchDragCancel"
+                      @lostpointercapture="onTouchDragCancel">
+                  <i class="fa-solid fa-grip-vertical"></i>
+                </span>
                 <span>{{ app.name || ' ' }}</span>
               </div>
             </td>
             <td v-if="app.uuid">
               <div class="workspace-row-actions">
+                <button v-if="apps.length > 1" type="button" class="btn btn-sm btn-outline-secondary"
+                        :aria-label="$t('apps.move_up', { name: app.name })" :title="$t('apps.move_up', { name: app.name })"
+                        :disabled="actionDisabled || i === 0" @click="moveApp(i, i - 1)">
+                  <i class="fa-solid fa-arrow-up" aria-hidden="true"></i>
+                </button>
+                <button v-if="apps.length > 1" type="button" class="btn btn-sm btn-outline-secondary"
+                        :aria-label="$t('apps.move_down', { name: app.name })" :title="$t('apps.move_down', { name: app.name })"
+                        :disabled="actionDisabled || i === apps.length - 1" @click="moveApp(i, i + 1)">
+                  <i class="fa-solid fa-arrow-down" aria-hidden="true"></i>
+                </button>
                 <button class="btn btn-sm btn-outline-primary" :aria-label="$t('apps.edit')" :title="$t('apps.edit')"
                         :disabled="actionDisabled" @click="editApp(app)">
                   <i class="fa-solid fa-pen" aria-hidden="true"></i>
@@ -1213,7 +1252,21 @@ export default defineComponent({
           white-space: pre-wrap;
         }
 
-        .dragover {
+        .workspace-drag {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          flex: 0 0 1.75rem;
+          min-height: 2.25rem;
+          touch-action: none;
+          user-select: none;
+        }
+
+        .drop-before {
           border-top: 2px solid var(--hermes-accent);
+        }
+
+        .drop-after {
+          border-bottom: 2px solid var(--hermes-accent);
         }
 </style>

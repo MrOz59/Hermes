@@ -121,10 +121,14 @@ user's private runtime directory. The file contains a versioned JSON snapshot.
   reappears on the same `client_index` when that slot attaches again. The
   `announced_mask` keeps the initial value until the stream ends.
 
-Reopen the file on each read because updates replace it atomically. The state
-belongs to the client connection that launched the app. The snapshot clears at
-the end of that stream. Isolated sessions and streams resuming an existing app
-are outside this interface's scope.
+Reopen the file on each read because updates replace it atomically. If your
+launcher uses inotify, watch the containing directory for the snapshot filename.
+A watch on the file itself follows the old inode after a replacement. If the
+snapshot disappears, continue with normal SDL or evdev hot-plug handling.
+
+The state belongs to the client connection that launched the app. The snapshot
+clears at the end of that stream. Isolated sessions and streams resuming an
+existing app are outside this interface's scope.
 
 Start the launcher as the app's command so Hermes can continue setting up the
 stream while the launcher runs. A blocking prep command can delay the stream

@@ -389,6 +389,10 @@ namespace platf {
   struct avcodec_encode_device_t: encode_device_t {
     void *data {};
     AVFrame *frame {};
+    // Complete registered T.35 payload for the image currently in frame.
+    std::vector<std::uint8_t> hdr10plus;
+
+    virtual bool enable_hdr10plus() { return false; }
 
     int convert(platf::img_t &img) override {
       return -1;

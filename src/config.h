@@ -29,6 +29,7 @@ namespace config {
 
     int hevc_mode;
     int av1_mode;
+    bool hevc_hdr10plus;  // Experimental HDR10+ with Linux Hermes-KMS and VAAPI.
 
     int min_threads;  // Minimum number of threads/slices for CPU encoding
     int default_scale_factor;  // Host-side default resolution scale factor in percent; 100 = unchanged.

@@ -43,9 +43,7 @@ using namespace std::literals;
 namespace rtsp_stream {
 #if defined(__linux__) && defined(HERMES_BUILD_VAAPI)
   static bool can_request_hevc_hdr10plus(const launch_session_t &session) {
-    return config::video.hevc_hdr10plus && session.enable_hdr &&
-           config::video.virtual_display_backend == "hermes_kms" &&
-           video::active_hevc_mode == 3 && video::get_encoder_status().encoder == "vaapi";
+    return session.enable_hdr && video::hevc_hdr10plus_status() == "available";
   }
 #endif
 

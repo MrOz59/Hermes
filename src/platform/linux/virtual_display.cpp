@@ -1857,6 +1857,8 @@ namespace VDISPLAY {
     bool using_evdi;       // true while an EVDI display is connected
     bool using_hermes_kms; // true while a Hermes-KMS output owner fd is held
     bool hermes_kms_session_lifecycle; // driver can revoke this session's bindings (uapi >= 13)
+    bool hermes_kms_seat_managed {false}; // output adopted without a reachable desktop compositor
+    bool hermes_kms_sdr_only_supported {false};
     bool hermes_kms_sdr_only {false}; // connected SDR-only; every later SET_OUTPUT keeps the flag
     std::string broker_card; // configfs card the broker made for this display, empty when pooled
     bool using_hyprland_headless; // true while Hyprland owns a headless output for this display
@@ -2385,6 +2387,17 @@ namespace VDISPLAY {
 
   bool windowSystemAttached() {
     return window_system != window_system_e::NONE;
+  }
+
+  static bool host_compositor_reachable() {
+    if (!windowSystemAttached()) {
+      return false;
+    }
+    const auto variable = [](const char *name) {
+      const char *value = std::getenv(name);
+      return std::string {value ? value : ""};
+    };
+    return displayServerReachable(variable("WAYLAND_DISPLAY"), variable("DISPLAY"), variable("XDG_RUNTIME_DIR"));
   }
 
   /**
@@ -7088,7 +7101,7 @@ namespace VDISPLAY {
     std::optional<uid_t> session_owner_uid,
     virtual_display_layout_e layout,
     bool isolated_session,
-    bool sdr_only
+    bool hdr
   ) {
     std::lock_guard<std::mutex> lifecycle_lock(vdisplay_lifecycle_mutex);
     if (!kscreen::retry_pending_restores()) {
@@ -7197,6 +7210,10 @@ namespace VDISPLAY {
     const auto kscreen_before = kscreen::outputs();
 
     if (backend == VirtualDisplayBackend::HERMES_KMS) {
+      vdinfo.hermes_kms_seat_managed = !isolated_session && !host_compositor_reachable();
+      // KWin may restore an HDR profile as the user logs in. Keep the
+      // connector SDR-only if Hermes has no compositor session to configure.
+      const bool sdr_only = !hdr && (isolated_session || vdinfo.hermes_kms_seat_managed);
       hermes_kms::device_t device {};
       uint64_t session_id = 0;
       bool claimed = false;
@@ -7205,15 +7222,17 @@ namespace VDISPLAY {
 
       // An output kept connected for the login greeter is the one this display
       // has to use: releasing it to claim a fresh one would be the very unplug
-      // it was kept to avoid. It is already owned and lit, so only the mode and
-      // a capability for the new consumers are needed.
+      // it was kept to avoid. Apply the new session's mode and colour profile
+      // to the owned output before issuing a capability for its consumers.
       if (parked_display && !isolated_session) {
         uint64_t parked_session = parked_display->session_id;
+        const bool parked_sdr_only = sdr_only && parked_display->hermes_kms_sdr_only_supported;
         bool mode_set = false;
         // The driver rate-limits output changes; like a fresh claim, a refusal
         // for that reason is worth a moment's patience.
         for (unsigned int attempt = 0; attempt < 6 && !mode_set; ++attempt) {
-          mode_set = hermes_kms::set_output(parked_display->drm_fd, true, width, height, fps_hz, parked_session, false);
+          mode_set = hermes_kms::set_output(parked_display->drm_fd, true, width, height, fps_hz,
+                                           parked_session, false, parked_sdr_only);
           if (!mode_set) {
             if (errno != EAGAIN) {
               break;
@@ -7240,13 +7259,15 @@ namespace VDISPLAY {
           vdinfo.session_token = session_token;
           vdinfo.using_hermes_kms = true;
           vdinfo.hermes_kms_session_lifecycle = parked.hermes_kms_session_lifecycle;
+          vdinfo.hermes_kms_sdr_only_supported = parked.hermes_kms_sdr_only_supported;
+          vdinfo.hermes_kms_sdr_only = parked_sdr_only;
           vdinfo.connector_name = parked.connector_name;
           vdinfo.name = parked.name;
           display_name = parked.name;
           adopted = true;
           BOOST_LOG(info) << "[VDISPLAY/Hermes-KMS] Reusing " << display_name << " (connector "
                           << vdinfo.connector_name << "), which was kept connected for the login greeter, at "
-                          << width << 'x' << height << '@' << fps_hz;
+                          << width << 'x' << height << '@' << fps_hz << (parked_sdr_only ? " sdr-only" : "");
         } else {
           release_parked_locked("it could not be handed to the new session, so a fresh output is claimed instead.");
         }
@@ -7271,7 +7292,9 @@ namespace VDISPLAY {
           width,
           height,
           fps_hz,
-          session_id
+          session_id,
+          true,
+          sdr_only
         );
       }
 
@@ -7311,6 +7334,7 @@ namespace VDISPLAY {
         vdinfo.using_hermes_kms = true;
         vdinfo.hermes_kms_session_lifecycle =
           (device.caps.flags & hermes_kms::cap_session_lifecycle) != 0;
+        vdinfo.hermes_kms_sdr_only_supported = (device.caps.flags & hermes_kms::cap_sdr_only_output) != 0;
         vdinfo.hermes_kms_sdr_only = device.sdr_only;
         vdinfo.connector_name = hermes_kms::cstr(device.identity.connector_name);
         display_name = hermes_kms::cstr(device.identity.output_name);
@@ -7329,10 +7353,6 @@ namespace VDISPLAY {
                         << '@' << status.requested_refresh_hz
                         << " flags=0x" << std::hex << status.flags << std::dec
                         << (device.sdr_only ? " sdr-only" : "");
-        if (sdr_only && !device.sdr_only) {
-          BOOST_LOG(warning) << "[VDISPLAY/Hermes-KMS] The client asked for SDR, but this Hermes-KMS cannot "
-                                "connect an output as SDR only (uapi 15); a compositor may still turn HDR on.";
-        }
         if (!isolated_session &&
             !vdinfo.connector_name.empty()) {
           kscreen::activate_evdi_output(
@@ -7346,6 +7366,10 @@ namespace VDISPLAY {
             vdinfo.layout
           );
         }
+      }
+      if ((claimed || adopted) && sdr_only && !vdinfo.hermes_kms_sdr_only) {
+        BOOST_LOG(warning) << "[VDISPLAY/Hermes-KMS] The client asked for SDR, but this Hermes-KMS cannot "
+                              "connect an output as SDR only (uapi 15); a compositor may still turn HDR on.";
       }
       hermes_kms::forget_secret(session_token.data(), sizeof(session_token));
       hermes_kms::close_device(device);
@@ -7634,7 +7658,9 @@ namespace VDISPLAY {
           // drives the connector at the mode it adopted, and the capture path
           // follows the compositor. Move it too - after the lock is released,
           // because resolving the connector takes vdisplay_mutex again.
-          push_mode_for = vdinfo.name;
+          if (!vdinfo.hermes_kms_seat_managed || host_compositor_reachable()) {
+            push_mode_for = vdinfo.name;
+          }
         }
 
         BOOST_LOG(info) << "[VDISPLAY] Display settings updated successfully.";
@@ -8256,13 +8282,17 @@ namespace VDISPLAY {
   }
 
   bool activateVirtualDisplayOutput(const std::string &displayName) {
+    // The server can still carry a Wayland environment after logout. Only
+    // use its layout protocols when that compositor is actually reachable.
+    const bool compositor_reachable = host_compositor_reachable();
+
     // KWin is configured when the display is created - enabled, placed and
     // driven at the requested mode in one kscreen-doctor transaction - so
     // activation only has to confirm the mode still holds. A mode KWin declines
     // is a warning there, not a failed activation: the output is composited and
     // capturable either way, and failing here would tear the session down over
     // a resolution mismatch the user can see.
-    if (window_system == window_system_e::WAYLAND && kscreen::is_active(displayName)) {
+    if (compositor_reachable && window_system == window_system_e::WAYLAND && kscreen::is_active(displayName)) {
       int width = 0;
       int height = 0;
       int refresh_mhz = 0;
@@ -8282,7 +8312,7 @@ namespace VDISPLAY {
     }
 
 #ifdef HERMES_BUILD_WAYLAND
-    if (window_system == window_system_e::WAYLAND) {
+    if (compositor_reachable && window_system == window_system_e::WAYLAND) {
       int width = 0;
       int height = 0;
       int refresh_mhz = 0;
@@ -8360,13 +8390,7 @@ namespace VDISPLAY {
     // out and the greeter is back - still carries that session's display
     // variables, and every layout backend it would reach through them is gone.
     // That is the same position as never having had a session.
-    const auto variable = [](const char *name) {
-      const char *value = std::getenv(name);
-      return std::string {value ? value : ""};
-    };
-    const bool session_gone = window_system != window_system_e::NONE &&
-                              !displayServerReachable(variable("WAYLAND_DISPLAY"), variable("DISPLAY"), variable("XDG_RUNTIME_DIR"));
-    if (window_system == window_system_e::NONE || session_gone) {
+    if (!compositor_reachable) {
       // Started before anyone logged in, there is no session to drive a layout
       // through - but whatever owns the seat, the login greeter included,
       // adopts a hotplugged connector on its own. Wait for it to, and stream
@@ -8417,9 +8441,72 @@ namespace VDISPLAY {
     return {true, nullptr};
   }
 
+  static bool wait_for_hermes_scanout_color(int capture_fd, bool hdr) {
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds {1500};
+    do {
+      hermes_kms::color_t color;
+      uint32_t fourcc = 0;
+      if (hermesKmsCaptureColor(capture_fd, color, fourcc) &&
+          (color.known() ? (color.pq() == hdr && (hdr || color.colorspace != hermes_kms::colorspace_bt2020_rgb)) : !hdr)) {
+        return true;
+      }
+      std::this_thread::sleep_for(std::chrono::milliseconds {20});
+    } while (std::chrono::steady_clock::now() < deadline);
+    return false;
+  }
+
   bool configureVirtualDisplayHdr(const std::string &displayName, bool hdr) {
-    if (config::video.virtual_display_backend != "hermes_kms" ||
-        window_system != window_system_e::WAYLAND || !kscreen::is_active(displayName)) {
+    if (config::video.virtual_display_backend != "hermes_kms") {
+      return true;
+    }
+
+    bool seat_sdr = false;
+    {
+      std::lock_guard<std::mutex> lock(vdisplay_mutex);
+      const auto display = std::ranges::find_if(virtual_displays, [&](const auto &entry) {
+        return entry.second.name == displayName;
+      });
+      if (display != virtual_displays.end() && display->second.hermes_kms_seat_managed &&
+          display->second.hermes_kms_sdr_only_supported) {
+        auto &info = display->second;
+        const bool sdr_only = !hdr;
+        // A disconnected client can resume the same output with a new HDR
+        // request, including during the interval before Hermes joins KDE.
+        if (info.hermes_kms_sdr_only != sdr_only) {
+          bool updated = false;
+          for (unsigned int attempt = 0; attempt < 6; ++attempt) {
+            updated = hermes_kms::set_output(info.drm_fd, true, info.width, info.height, info.fps / 1000,
+                                             info.session_id, false, sdr_only);
+            if (updated || errno != EAGAIN || attempt == 5) {
+              break;
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds {200});
+          }
+          if (!updated) {
+            BOOST_LOG(error) << "[VDISPLAY/Hermes-KMS] Could not update color capabilities for " << displayName
+                             << ": " << std::strerror(errno);
+            return false;
+          }
+          info.hermes_kms_sdr_only = sdr_only;
+        }
+        seat_sdr = sdr_only;
+      }
+    }
+    if (seat_sdr) {
+      const int capture_fd = hermesKmsOpenCapture(displayName);
+      if (capture_fd < 0) {
+        return false;
+      }
+      auto close_capture = util::fail_guard([capture_fd]() { ::close(capture_fd); });
+      if (!wait_for_hermes_scanout_color(capture_fd, false)) {
+        BOOST_LOG(error) << "[VDISPLAY/Hermes-KMS] " << displayName << " did not commit SDR scanout before capture.";
+        return false;
+      }
+      BOOST_LOG(info) << "[VDISPLAY/Hermes-KMS] " << displayName << " scanout confirmed SDR";
+      return true;
+    }
+
+    if (window_system != window_system_e::WAYLAND || !kscreen::is_active(displayName)) {
       return true;  // Other compositors retain their own color configuration.
     }
     std::string output;
@@ -8464,17 +8551,10 @@ namespace VDISPLAY {
     }
     // KScreen accepting a request is not proof that a new scanout is ready.
     // Wait for frame-associated metadata before encoder probing reads it.
-    const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds {1500};
-    do {
-      hermes_kms::color_t color;
-      uint32_t fourcc = 0;
-      if (hermesKmsCaptureColor(capture_fd, color, fourcc) &&
-          (color.known() ? (color.pq() == hdr && (hdr || color.colorspace != hermes_kms::colorspace_bt2020_rgb)) : !hdr)) {
-        BOOST_LOG(info) << "[VDISPLAY/KScreen] " << output << " scanout confirmed " << (hdr ? "HDR" : "SDR");
-        return true;
-      }
-      std::this_thread::sleep_for(std::chrono::milliseconds {20});
-    } while (std::chrono::steady_clock::now() < deadline);
+    if (wait_for_hermes_scanout_color(capture_fd, hdr)) {
+      BOOST_LOG(info) << "[VDISPLAY/KScreen] " << output << " scanout confirmed " << (hdr ? "HDR" : "SDR");
+      return true;
+    }
     BOOST_LOG(error) << "[VDISPLAY/KScreen] " << output << " did not commit the requested "
                      << (hdr ? "HDR" : "SDR") << " scanout before capture.";
     return false;

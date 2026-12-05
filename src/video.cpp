@@ -3,9 +3,11 @@
  * @brief Definitions for video.
  */
 // standard includes
+#include <algorithm>
 #include <atomic>
 #include <bitset>
 #include <deque>
+#include <limits>
 #include <list>
 #include <mutex>
 #include <thread>
@@ -27,6 +29,7 @@ extern "C" {
 #include "config.h"
 #include "display_device.h"
 #include "globals.h"
+#include "hevc_dolby_vision.h"
 #include "hevc_hdr10plus.h"
 #include "input.h"
 #include "logging.h"
@@ -34,6 +37,7 @@ extern "C" {
 #include "platform/common.h"
 #include "sync.h"
 #include "video.h"
+#include "video_rate_control.h"
 
 #ifdef HAVE_PYROWAVE
   // pyrowave.h refuses to compile unless the Vulkan types come first.
@@ -445,8 +449,9 @@ namespace video {
       replacements = std::move(other.replacements);
       sps = std::move(other.sps);
       vps = std::move(other.vps);
-      hdr10plus_pending = std::move(other.hdr10plus_pending);
-      hdr10plus_sent = other.hdr10plus_sent;
+      hevc_metadata_pending = std::move(other.hevc_metadata_pending);
+      hevc_metadata_sent = other.hevc_metadata_sent;
+      dolby_mastering = other.dolby_mastering;
 
       inject = other.inject;
       frame_submitted = other.frame_submitted;
@@ -511,8 +516,14 @@ namespace video {
     std::unique_ptr<platf::avcodec_encode_device_t> device;
 
     std::vector<packet_raw_t::replace_t> replacements;
-    std::deque<std::pair<int64_t, std::vector<std::uint8_t>>> hdr10plus_pending;
-    bool hdr10plus_sent {false};
+    struct hevc_metadata_t {
+      int64_t pts;
+      std::vector<std::uint8_t> hdr10plus;
+      std::optional<dolby_vision::scene_t> dolby_scene;
+    };
+    std::deque<hevc_metadata_t> hevc_metadata_pending;
+    bool hevc_metadata_sent {false};
+    dolby_vision::mastering_t dolby_mastering;
 
     cbs::nal_t sps;
     cbs::nal_t vps;
@@ -858,6 +869,27 @@ namespace video {
   encoder_status_t get_encoder_status() {
     std::lock_guard lg {encoder_status_mutex};
     return encoder_status_state;
+  }
+
+  std::string_view hevc_hdr10plus_status() {
+#if defined(__linux__) && defined(HERMES_BUILD_VAAPI)
+    if (!config::video.hevc_hdr10plus) {
+      return "disabled";
+    }
+    if (config::video.virtual_display_backend != "hermes_kms") {
+      return "capture_backend";
+    }
+    const auto status = get_encoder_status();
+    if (!status.probed || status.encoder.empty()) {
+      return "encoder_unverified";
+    }
+    if (active_hevc_mode != 3 || status.encoder != "vaapi") {
+      return "encoder";
+    }
+    return "available";
+#else
+    return "unsupported_build";
+#endif
   }
 
   // Live per-frame pipeline metrics. Accumulated over a window and averaged so
@@ -1342,13 +1374,14 @@ namespace video {
     }
     session.frame_submitted = true;
 
-    if (ctx->codec_id == AV_CODEC_ID_HEVC && ctx->color_trc == AVCOL_TRC_SMPTE2084 && !session.device->hdr10plus.empty()) {
+    if (ctx->codec_id == AV_CODEC_ID_HEVC && ctx->color_trc == AVCOL_TRC_SMPTE2084 &&
+        (!session.device->hdr10plus.empty() || session.device->dolby_vision_scene)) {
       // Delayed packets must use the statistics of their original input frame.
       constexpr std::size_t max_pending = 64;
-      if (session.hdr10plus_pending.size() == max_pending) {
-        session.hdr10plus_pending.pop_front();
+      if (session.hevc_metadata_pending.size() == max_pending) {
+        session.hevc_metadata_pending.pop_front();
       }
-      session.hdr10plus_pending.emplace_back(frame_nr, session.device->hdr10plus);
+      session.hevc_metadata_pending.push_back({frame_nr, session.device->hdr10plus, session.device->dolby_vision_scene});
     }
 
     size_t packet_bytes = 0;
@@ -1388,19 +1421,24 @@ namespace video {
         }
       }
 
-      if (!session.hdr10plus_pending.empty() && av_packet->size > 0) {
-        auto &pending = session.hdr10plus_pending;
-        const auto match = std::ranges::find(pending, av_packet->pts, [](const auto &entry) { return entry.first; });
+      if (!session.hevc_metadata_pending.empty() && av_packet->size > 0) {
+        auto &pending = session.hevc_metadata_pending;
+        const auto match = std::ranges::find(pending, av_packet->pts, &avcodec_encode_session_t::hevc_metadata_t::pts);
         if (match != pending.end()) {
           const auto size = static_cast<std::size_t>(av_packet->size);
-          const auto access_unit = hdr10plus::insert_hevc({av_packet->data, size}, match->second);
+          const bool dolby = match->dolby_scene.has_value();
+          const auto access_unit = dolby ?
+            dolby_vision::insert_hevc({av_packet->data, size}, *match->dolby_scene, session.dolby_mastering, av_packet->flags & AV_PKT_FLAG_KEY) :
+            hdr10plus::insert_hevc({av_packet->data, size}, match->hdr10plus);
           pending.erase(match);
           if (access_unit && access_unit->size() <= std::numeric_limits<int>::max() &&
               av_grow_packet(av_packet, static_cast<int>(access_unit->size() - size)) == 0) {
             std::ranges::copy(*access_unit, av_packet->data);
-            if (!session.hdr10plus_sent) {
-              BOOST_LOG(info) << "Streaming HEVC HDR10+ with per-frame Profile A metadata.";
-              session.hdr10plus_sent = true;
+            if (!session.hevc_metadata_sent) {
+              BOOST_LOG(info) << (dolby ?
+                "Streaming HEVC Dolby Vision Profile 8.1 with Game content metadata." :
+                "Streaming HEVC HDR10+ with per-frame Profile A metadata.");
+              session.hevc_metadata_sent = true;
             }
           }
         }
@@ -1888,7 +1926,7 @@ namespace video {
         }
       }
 
-      auto bitrate = config.bitrate * 1000;
+      const auto bitrate = rate_control::bits_per_second(config.bitrate);
       ctx->rc_max_rate = bitrate;
       ctx->bit_rate = bitrate;
 
@@ -1904,19 +1942,20 @@ namespace video {
       }
 
       if (!(encoder.flags & NO_RC_BUF_LIMIT)) {
+        int buffer_framerate = config.framerate;
+        int vbv_increase = 0;
         if (!hardware && (ctx->slices > 1 || config.videoFormat == 1)) {
           // Use a larger rc_buffer_size for software encoding when slices are enabled,
           // because libx264 can severely degrade quality if the buffer is too small.
           // libx265 encounters this issue more frequently, so always scale the
           // buffer by 1.5x for software HEVC encoding.
-          ctx->rc_buffer_size = bitrate / ((config.framerate * 10) / 15);
-        } else {
-          ctx->rc_buffer_size = bitrate / config.framerate;
-
-          if (encoder.name == "nvenc" && config::video.nv_legacy.vbv_percentage_increase > 0) {
-            ctx->rc_buffer_size += ctx->rc_buffer_size * config::video.nv_legacy.vbv_percentage_increase / 100;
-          }
+          buffer_framerate = static_cast<int>(std::int64_t {config.framerate} * 10 / 15);
+        } else if (encoder.name == "nvenc") {
+          vbv_increase = config::video.nv_legacy.vbv_percentage_increase;
         }
+        ctx->rc_buffer_size = rate_control::vbv_buffer_bits<decltype(ctx->rc_buffer_size)>(
+          bitrate, buffer_framerate, vbv_increase
+        );
       }
 
       // Rolling intra refresh lets a client recover from a lost frame
@@ -1962,10 +2001,19 @@ namespace video {
     frame->colorspace = ctx->colorspace;
     frame->chroma_location = ctx->chroma_sample_location;
 
-    // Attach HDR metadata to the AVFrame
+    // Attach HDR metadata to the AVFrame and reuse it for Dolby Vision Level 6.
+    dolby_vision::mastering_t dolby_mastering;
     if (colorspace_is_hdr(colorspace)) {
       SS_HDR_METADATA hdr_metadata;
       if (disp->get_hdr_metadata(hdr_metadata)) {
+        if (hdr_metadata.maxDisplayLuminance > 0 && hdr_metadata.maxDisplayLuminance <= 10000) {
+          dolby_mastering = {
+            hdr_metadata.maxDisplayLuminance,
+            hdr_metadata.minDisplayLuminance,
+            hdr_metadata.maxContentLightLevel,
+            hdr_metadata.maxFrameAverageLightLevel
+          };
+        }
         apply_game_hdr_metadata(hdr_metadata, encode_device->game_hdr_output_peak_nits);
         auto mdm = av_mastering_display_metadata_create_side_data(frame.get());
 
@@ -2016,9 +2064,10 @@ namespace video {
     }
 
     encode_device_final->apply_colorspace();
-    if (config.hevc_hdr10plus && !config.encoder_probe && ctx->codec_id == AV_CODEC_ID_HEVC &&
-        (!colorspace_is_hdr(colorspace) || !encode_device_final->enable_hdr10plus())) {
-      BOOST_LOG(info) << "HDR10+ is unavailable with the current capture and encoder. Streaming the available base video mode.";
+    if ((config.hevc_hdr10plus || config.hevc_dolby_vision) && !config.encoder_probe &&
+        ctx->codec_id == AV_CODEC_ID_HEVC &&
+        (!colorspace_is_hdr(colorspace) || !encode_device_final->enable_hevc_dynamic_metadata(config.hevc_dolby_vision))) {
+      BOOST_LOG(info) << "HEVC dynamic metadata is unavailable with the current capture and encoder. Streaming the base video mode.";
     }
 
     int64_t intra_refresh_frames = 0;
@@ -2046,6 +2095,7 @@ namespace video {
       config.videoFormat <= 1 ? (1 - (int) video_format[encoder_t::VUI_PARAMETERS]) * (1 + config.videoFormat) : 0
     );
     session->intra_refresh_frames = static_cast<int>(intra_refresh_frames);
+    session->dolby_mastering = dolby_mastering;
 
     return session;
   }

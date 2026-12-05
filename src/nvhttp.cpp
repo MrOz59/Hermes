@@ -1193,6 +1193,7 @@ namespace nvhttp {
       tree.put("root.Permission", std::to_string((uint32_t)named_cert_p->perm));
 
       tree.put("root.VirtualDisplayCapable", true);
+      tree.put("root.HermesHevcHdr10Plus", std::string {video::hevc_hdr10plus_status()});
       if (!!(named_cert_p->perm & PERM::_all_actions)) {
         tree.put("root.VirtualDisplayDriverReady", proc::vDisplayDriverStatus == VDISPLAY::DRIVER_STATUS::OK);
       } else {
@@ -1569,6 +1570,7 @@ namespace nvhttp {
 
     host_audio = util::from_view(get_arg(args, "localAudioPlayMode"));
     auto launch_session = make_launch_session(host_audio, is_input_only, args, named_cert_p);
+    launch_session->dolby_vision_game = requested_app && requested_app->dolby_vision_game;
     launch_session->game_hdr_mapping = requested_app && requested_app->game_hdr_mapping;
     if (!is_input_only) {
       if (const auto hestia_prepare = take_hestia_session_prepare(named_cert_p->uuid)) {
@@ -1938,8 +1940,9 @@ namespace nvhttp {
     }
     auto launch_session = make_launch_session(host_audio, false, args, named_cert_p);
     const auto &apps = proc::proc.get_apps();
-    const auto active_app = std::ranges::find(apps, std::to_string(current_appid), &proc::ctx_t::id);
-    launch_session->game_hdr_mapping = active_app != apps.end() && active_app->game_hdr_mapping;
+    const auto current_app = std::ranges::find(apps, std::to_string(current_appid), &proc::ctx_t::id);
+    launch_session->dolby_vision_game = current_app != apps.end() && current_app->dolby_vision_game;
+    launch_session->game_hdr_mapping = current_app != apps.end() && current_app->game_hdr_mapping;
 
     if ((!isolated_resume && !proc::proc.allow_client_commands) ||
         !named_cert_p->allow_client_commands) {

@@ -10,6 +10,7 @@ extern "C" {
 }
 
 // standard includes
+#include <algorithm>
 #include <array>
 #include <cctype>
 #include <charconv>
@@ -33,6 +34,7 @@ extern "C" {
 #include "stream.h"
 #include "sync.h"
 #include "video.h"
+#include "video_rate_control.h"
 
 namespace asio = boost::asio;
 
@@ -43,13 +45,17 @@ using namespace std::literals;
 
 namespace rtsp_stream {
 #if defined(__linux__) && defined(HERMES_BUILD_VAAPI)
+  static bool can_request_hevc_hdr10plus(const launch_session_t &session) {
+    return session.enable_hdr && video::hevc_hdr10plus_status() == "available";
+  }
+
   static bool supports_kms_hevc_hdr(const launch_session_t &session) {
     return session.enable_hdr && config::video.virtual_display_backend == "hermes_kms" &&
            video::active_hevc_mode == 3 && video::get_encoder_status().encoder == "vaapi";
   }
 
-  static bool can_request_hevc_hdr10plus(const launch_session_t &session) {
-    return config::video.hevc_hdr10plus && supports_kms_hevc_hdr(session);
+  static bool can_request_hevc_dolby_vision(const launch_session_t &session) {
+    return config::video.hevc_dolby_vision && session.dolby_vision_game && supports_kms_hevc_hdr(session);
   }
 
   static bool can_request_game_hdr_mapping(const launch_session_t &session) {
@@ -996,6 +1002,9 @@ namespace rtsp_stream {
     if (can_request_hevc_hdr10plus(session)) {
       ss << "a=x-hermes-video[0].hdr10plus:1\r\n";
     }
+    if (can_request_hevc_dolby_vision(session)) {
+      ss << "a=x-hermes-video[0].dolbyVision81:1\r\n";
+    }
 #endif
 
     // Always request new control stream encryption if the client supports it
@@ -1186,6 +1195,7 @@ namespace rtsp_stream {
     args.try_emplace("x-nv-vqos[0].bitStreamFormat"sv, "0"sv);
     args.try_emplace("x-nv-video[0].dynamicRangeMode"sv, "0"sv);
     args.try_emplace("x-hermes-video[0].hdr10plus"sv, "0"sv);
+    args.try_emplace("x-hermes-video[0].dolbyVision81"sv, "0"sv);
     args.try_emplace("x-nv-aqos.packetDuration"sv, "5"sv);
     args.try_emplace("x-nv-general.useReliableUdp"sv, "1"sv);
     args.try_emplace("x-nv-vqos[0].fec.minRequiredFecPackets"sv, "0"sv);
@@ -1200,6 +1210,7 @@ namespace rtsp_stream {
 
     stream::config_t config;
 
+    using bitrate_t = decltype(config.monitor.bitrate);
     std::int64_t configuredBitrateKbps;
     config.audio.flags[audio::config_t::HOST_AUDIO] = session.host_audio;
     // An isolated session records the sink that was made for it at launch,
@@ -1242,7 +1253,9 @@ namespace rtsp_stream {
       config.monitor.height = util::from_view(args.at("x-nv-video[0].clientViewportHt"sv));
       config.monitor.width = util::from_view(args.at("x-nv-video[0].clientViewportWd"sv));
       config.monitor.framerate = util::from_view(args.at("x-nv-video[0].maxFPS"sv));
-      config.monitor.bitrate = util::from_view(args.at("x-nv-vqos[0].bw.maximumBitrateKbps"sv));
+      config.monitor.bitrate = video::rate_control::clamp<bitrate_t>(
+        util::from_view(args.at("x-nv-vqos[0].bw.maximumBitrateKbps"sv))
+      );
       config.monitor.slicesPerFrame = util::from_view(args.at("x-nv-video[0].videoEncoderSlicesPerFrame"sv));
       config.monitor.numRefFrames = util::from_view(args.at("x-nv-video[0].maxNumReferenceFrames"sv));
       config.monitor.encoderCscMode = util::from_view(args.at("x-nv-video[0].encoderCscMode"sv));
@@ -1253,9 +1266,18 @@ namespace rtsp_stream {
       config.monitor.hevc_hdr10plus = can_request_hevc_hdr10plus(session) &&
                                      config.monitor.videoFormat == 1 && config.monitor.dynamicRange == 1 &&
                                      config.monitor.chromaSamplingType == 0 && args.at("x-hermes-video[0].hdr10plus"sv) == "1"sv;
+      // The Profile 8.1 RPU mapping describes a limited-range base layer.
+      config.monitor.hevc_dolby_vision = can_request_hevc_dolby_vision(session) &&
+                                        config.monitor.videoFormat == 1 && config.monitor.dynamicRange == 1 &&
+                                        config.monitor.chromaSamplingType == 0 && (config.monitor.encoderCscMode & 1) == 0 &&
+                                        args.at("x-hermes-video[0].dolbyVision81"sv) == "1"sv;
+      if (config.monitor.hevc_dolby_vision) {
+        config.monitor.hevc_hdr10plus = false;
+      }
       const auto target = args.find("x-hermes-video[0].gameHdrPeakNits"sv);
       if (target != args.end() && !target->second.empty() &&
-          !config.monitor.hevc_hdr10plus && config.monitor.videoFormat == 1 &&
+          !config.monitor.hevc_hdr10plus && !config.monitor.hevc_dolby_vision &&
+          config.monitor.videoFormat == 1 &&
           config.monitor.dynamicRange == 1 && config.monitor.chromaSamplingType == 0 &&
           can_request_game_hdr_mapping(session)) {
         const auto value = target->second;
@@ -1287,7 +1309,9 @@ namespace rtsp_stream {
 
       config.monitor.input_only = session.input_only;
 
-      configuredBitrateKbps = util::from_view(args.at("x-ml-video.configuredBitrateKbps"sv));
+      configuredBitrateKbps = video::rate_control::clamp<bitrate_t>(
+        util::from_view(args.at("x-ml-video.configuredBitrateKbps"sv))
+      );
 
       if (!configuredBitrateKbps) {
         configuredBitrateKbps = config.monitor.bitrate;
@@ -1304,10 +1328,13 @@ namespace rtsp_stream {
       BOOST_LOG(info) << "Host Streaming bitrate is [" << configuredBitrateKbps << "kbps]";
 
       // Hack: Restore bitrate for warp mode
-      size_t warp_factor = std::round((float)config.monitor.framerate * 1000 / session.fps);
-      if (config::video.limit_framerate && warp_factor >= 2) {
-        configuredBitrateKbps *= warp_factor;
-        BOOST_LOG(info) << "Warp factor [" << warp_factor << "] engaged";
+      if (config::video.limit_framerate && session.fps > 0 && config.monitor.framerate > 0) {
+        const auto requested_fps_millihz = std::int64_t {config.monitor.framerate} * 1'000;
+        const auto warp_factor = (requested_fps_millihz + session.fps / 2) / session.fps;
+        if (warp_factor >= 2) {
+          configuredBitrateKbps *= warp_factor;
+          BOOST_LOG(info) << "Warp factor [" << warp_factor << "] engaged";
+        }
       }
 
     } catch (std::out_of_range &) {
@@ -1374,8 +1401,8 @@ namespace rtsp_stream {
       // traffic (capped at 10% reduction).
       configuredBitrateKbps -= std::min((std::int64_t) 500, configuredBitrateKbps / 10);
 
-      BOOST_LOG(debug) << "Final adjusted video encoding bitrate is "sv << configuredBitrateKbps << " Kbps"sv;
-      config.monitor.bitrate = configuredBitrateKbps;
+      config.monitor.bitrate = video::rate_control::clamp<bitrate_t>(configuredBitrateKbps);
+      BOOST_LOG(debug) << "Final adjusted video encoding bitrate is "sv << config.monitor.bitrate << " Kbps"sv;
     }
 
     if (config.monitor.videoFormat == 1 && video::active_hevc_mode == 1) {

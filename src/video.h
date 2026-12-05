@@ -7,6 +7,7 @@
 // standard includes
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 // local includes
@@ -72,6 +73,7 @@ namespace video {
     std::string kwin_pipewire_socket;
     // Both peers opted into in-band Profile A metadata on 10-bit HEVC.
     bool hevc_hdr10plus {false};
+    bool hevc_dolby_vision {false};
     // Peak HDR luminance reported by the client for host game tone mapping.
     std::uint16_t game_hdr_peak_nits {};
   };
@@ -507,6 +509,9 @@ namespace video {
 
   /** @brief Snapshot of the last encoder probe result (thread-safe copy). */
   encoder_status_t get_encoder_status();
+
+  /** Configuration and last encoder probe for HEVC HDR10+ preflight. */
+  std::string_view hevc_hdr10plus_status();
 
   /**
    * @brief Live per-frame pipeline metrics, for diagnostics/metrics.

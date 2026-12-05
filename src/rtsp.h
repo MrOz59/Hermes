@@ -57,6 +57,7 @@ namespace rtsp_stream {
     int surround_info;
     std::string surround_params;
     bool enable_hdr;
+    bool dolby_vision_game {false};  ///< The host app opts into Dolby Vision Game signaling.
     bool game_hdr_mapping {false};
     bool enable_sops;
     bool virtual_display;

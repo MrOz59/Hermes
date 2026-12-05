@@ -120,6 +120,8 @@ namespace proc {
     bool stop_detached {true};
     /// Cap the application's frame rate at the stream's (DXVK, VKD3D-Proton, MangoHud).
     bool limit_fps {false};
+    /// Signal Dolby Vision Game content for this application.
+    bool dolby_vision_game {false};
     bool game_hdr_mapping {false};
     // default: follow the global isolation_method when a virtual display is requested.
     // gamescope/kwin_virtual: always run in that isolated session.

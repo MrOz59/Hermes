@@ -110,6 +110,14 @@ const config = ref(props.config)
               default="false"
     ></Checkbox>
 
+    <Checkbox v-if="platform === 'linux'"
+              class="mb-3"
+              id="hevc_dolby_vision"
+              locale-prefix="config"
+              v-model="config.hevc_dolby_vision"
+              default="false"
+    ></Checkbox>
+
     <!-- AV1 Support -->
     <div class="mb-3">
       <label for="av1_mode" class="form-label">{{ $t('config.av1_mode') }}</label>

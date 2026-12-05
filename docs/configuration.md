@@ -2795,6 +2795,15 @@ Hermes derives metadata from each captured picture and records the first HDR10+ 
 Hestia records the request and receipt of dynamic metadata in the stream report. An eligible HDR10
 stream can still play when this experimental path is unavailable. The statistics readback can add latency.
 
+### hevc_dolby_vision
+
+Enable **Dolby Vision Profile 8.1 (experimental)** in Advanced or set
+`hevc_dolby_vision = enabled`. It defaults to disabled. Select Dolby Vision in
+a compatible Hestia client. Hermes uses an unscaled Hermes-KMS RGB10 PQ virtual
+display and VAAPI HEVC Main10 encoding on a GPU with OpenGL 4.3. It derives the
+RPU from the captured picture and keeps the HDR10 base layer for fallback.
+Dolby Vision 2 requires separate playback support.
+
 ### av1_mode
 
 <table>

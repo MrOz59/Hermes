@@ -460,6 +460,8 @@
         "hevc_mode_2": "Hermes will advertise support for HEVC Main profile",
         "hevc_mode_3": "Hermes will advertise support for HEVC Main and Main10 (HDR) profiles",
         "hevc_mode_desc": "Allows the client to request HEVC Main or HEVC Main10 video streams. HEVC is more CPU-intensive to encode, so enabling this may reduce performance when using software encoding.",
+        "hevc_dolby_vision": "Dolby Vision Profile 8.1 (experimental)",
+        "hevc_dolby_vision_desc": "Send HEVC Dolby Vision metadata to compatible clients. Requires an unscaled HDR virtual display on Hermes-KMS and VAAPI encoding with OpenGL 4.3.",
         "hevc_hdr10plus": "HEVC HDR10+ (experimental)",
         "hevc_hdr10plus_desc": "Send HDR10+ dynamic metadata to compatible clients. Requires an unscaled HDR virtual display on Hermes-KMS and a VAAPI encoding GPU with OpenGL 4.3.",
         "hide_tray_controls": "Hide tray control options",

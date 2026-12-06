@@ -532,11 +532,16 @@ namespace va {
       GLint linked = GL_FALSE;
       gl::ctx.GetProgramiv(statistics_program, GL_LINK_STATUS, &linked);
       if (linked != GL_TRUE) {
+        BOOST_LOG(warning) << "Couldn't link the PQ statistics shader.";
         return false;
       }
       gl::ctx.DetachShader(statistics_program, shader);
       gl::ctx.GenBuffers(1, &statistics_buffer);
-      return statistics_buffer != 0;
+      if (statistics_buffer == 0) {
+        BOOST_LOG(warning) << "Couldn't allocate the PQ statistics buffer.";
+        return false;
+      }
+      return true;
     }
 
     void collect_pq_statistics() {

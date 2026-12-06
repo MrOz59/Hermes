@@ -272,20 +272,12 @@ namespace net {
 
     // Maximum of 128 clients, which should be enough for anyone
     errno = 0;
-    auto host = host_t {enet_host_create(af == IPV4 ? AF_INET : AF_INET6, &addr, 128, 0, 0, 0)};
+    auto host = host_t {enet_host_create(af == IPV4 ? AF_INET : AF_INET6, nullptr, 128, 0, 0, 0)};
     if (!host) {
-      // Snapshot before logging can change the OS error. ENet can also fail
-      // allocating memory, so a null host alone does not prove EADDRINUSE.
-      const int allocation_error = errno;
-      const int socket_error = allocation_error;
-      if (socket_error) {
-        fail({socket_error, boost::system::system_category()});
-      } else if (allocation_error) {
-        fail({allocation_error, boost::system::generic_category()});
-      } else {
-        fail(boost::system::errc::make_error_code(boost::system::errc::io_error));
-      }
-      return host;
+      const int socket_error = errno;
+      fail(socket_error ? boost::system::error_code {socket_error, boost::system::system_category()} :
+                          boost::system::errc::make_error_code(boost::system::errc::io_error));
+      return {};
     }
 
     // The bundled ENet creates sockets without close-on-exec. A helper
@@ -295,6 +287,19 @@ namespace net {
     if (!prevent_socket_inheritance(host->socket, ec)) {
       fail(ec);
       return host_t {};
+    }
+
+    configure_listener(af, host->socket, ec);
+    if (ec) {
+      fail(ec);
+      return {};
+    }
+    if (enet_socket_bind(host->socket, &addr) != 0) {
+      fail({errno, boost::system::system_category()});
+      return {};
+    }
+    if (enet_socket_get_address(host->socket, &host->address) != 0) {
+      host->address = addr;
     }
 
     // Enable opportunistic QoS tagging (automatically disables if the network appears to drop tagged packets)
@@ -313,6 +318,16 @@ namespace net {
     return true;
   }
 
+  void configure_listener(af_e af, boost::asio::ip::udp::socket::native_handle_type socket, boost::system::error_code &ec) {
+    ec.clear();
+    if (af == BOTH) {
+      const int v6_only = 0;
+      if (setsockopt(socket, IPPROTO_IPV6, IPV6_V6ONLY, &v6_only, sizeof(v6_only)) == -1) {
+        ec = {errno, boost::system::system_category()};
+      }
+    }
+  }
+
   bool udp_port_available(af_e af, std::uint16_t port) {
     boost::asio::io_context io_context;
     boost::system::error_code ec;
@@ -320,6 +335,9 @@ namespace net {
     const auto protocol = af == IPV4 ? boost::asio::ip::udp::v4() : boost::asio::ip::udp::v6();
     boost::asio::ip::udp::socket probe {io_context};
     probe.open(protocol, ec);
+    if (!ec) {
+      configure_listener(af, probe.native_handle(), ec);
+    }
     if (ec) {
       // The family itself is unavailable, which is a different problem from a
       // taken port and not one this answer should claim.

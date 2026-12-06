@@ -455,6 +455,9 @@ namespace rtsp_stream {
 
     int bind(net::af_e af, std::uint16_t port, boost::system::error_code &ec) {
       acceptor.open(af == net::IPV4 ? tcp::v4() : tcp::v6(), ec);
+      if (!ec) {
+        net::configure_listener(af, acceptor.native_handle(), ec);
+      }
       if (ec) {
         return -1;
       }

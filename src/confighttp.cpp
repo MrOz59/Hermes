@@ -49,6 +49,7 @@
 #include "config.h"
 #include "confighttp.h"
 #include "crypto.h"
+#include "media_probe.h"
 #include "display_device.h"
 #include "file_handler.h"
 #include "globals.h"
@@ -1785,6 +1786,47 @@ namespace confighttp {
       send_hestia_error(response, SimpleWeb::StatusCode::client_error_unauthorized, "unauthorized", "A paired client certificate is required");
     }
     return client;
+  }
+
+  void start_hestia_media_probe(resp_https_t response, req_https_t request) {
+    if (!authenticate_hestia_client(response, request, crypto::PERM::launch, "media probe")) {
+      return;
+    }
+    using SimpleWeb::StatusCode;
+    const auto body = request->content.string();
+    try {
+      const auto input = body.size() <= 256 ? nlohmann::json::parse(body) : nlohmann::json {};
+      if (!input.is_object() || !input.contains("bitrate_kbps") || !input["bitrate_kbps"].is_number_unsigned() ||
+          !input.contains("packet_size") || !input["packet_size"].is_number_unsigned()) {
+        send_hestia_error(response, StatusCode::client_error_bad_request, "invalid_request", "Expected bitrate_kbps and packet_size");
+        return;
+      }
+      const auto bitrate = input["bitrate_kbps"].get<std::uint64_t>();
+      const auto packet_size = input["packet_size"].get<std::uint64_t>();
+      if (bitrate < 1000 || bitrate > media_probe::max_kbps || (packet_size != 1024 && packet_size != 1392)) {
+        send_hestia_error(response, StatusCode::client_error_bad_request, "invalid_request", "Unsupported bitrate or packet size");
+        return;
+      }
+      const auto local = net::normalize_address(request->local_endpoint().address());
+      const auto peer = net::normalize_address(request->remote_endpoint().address());
+      const auto offer = media_probe::start(local, peer, bitrate, packet_size, net::map_port(media_probe::port_offset));
+      if (!offer) {
+        send_hestia_error(response, StatusCode::server_error_service_unavailable, "probe_unavailable", "UDP media probe is busy or could not bind its configured port");
+        return;
+      }
+      const std::string key {util::hex(offer->key, true).to_string_view()};
+      const nlohmann::json result {
+        {"port", offer->port},
+        {"key", key},
+        {"packets", offer->packets},
+        {"interval_ms", media_probe::interval.count()},
+      };
+      response->write(result.dump(), {{"Content-Type", "application/json"}, {"Cache-Control", "no-store"}});
+    } catch (const nlohmann::json::exception &) {
+      send_hestia_error(response, StatusCode::client_error_bad_request, "invalid_request", "Invalid media probe request");
+    } catch (const std::exception &) {
+      send_hestia_error(response, StatusCode::server_error_service_unavailable, "probe_unavailable", "Could not start the UDP media probe");
+    }
   }
 
   bool hestia_has_exact_keys(const nlohmann::json &object, const std::set<std::string> &keys) {
@@ -4475,6 +4517,7 @@ fi')CLIP";
     server.resource["^/api/hestia/v1/?$"]["GET"] = getHestiaCapabilities;
     server.resource["^/api/hestia/v1/capabilities$"]["GET"] = getHestiaCapabilities;
     server.resource["^/api/hestia/v1/session/prepare$"]["POST"] = prepare_hestia_session;
+    server.resource["^/api/hestia/v1/stream/probe$"]["POST"] = start_hestia_media_probe;
     server.resource["^/api/hestia/v1/session/stop$"]["POST"] = stop_hestia_session;
     server.resource["^/api/hestia/v1/display/status$"]["GET"] = get_hestia_display_status;
     server.resource["^/api/hestia/v1/display/recover$"]["POST"] = recover_hestia_display;

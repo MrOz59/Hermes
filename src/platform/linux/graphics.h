@@ -313,6 +313,7 @@ namespace egl {
     void load_vram(img_descriptor_t &img, int offset_x, int offset_y, int texture);
 
     void apply_colorspace(const video::sunshine_colorspace_t &colorspace);
+    void apply_game_hdr_mapping(float source_peak_nits, float target_peak_nits);
 
     // The first texture is the monitor image.
     // The second texture is the cursor image

@@ -380,6 +380,8 @@ namespace platf {
   };
 
   struct encode_device_t {
+    virtual bool enable_game_hdr_mapping(std::uint16_t, std::uint16_t) { return false; }
+    std::uint16_t game_hdr_output_peak_nits {};
     virtual ~encode_device_t() = default;
 
     virtual int convert(platf::img_t &img) = 0;

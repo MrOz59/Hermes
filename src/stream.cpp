@@ -393,6 +393,7 @@ namespace stream {
     safe::mail_t mail;
 
     std::shared_ptr<input::input_t> input;
+    std::shared_ptr<input::gamepad_state_file_t> gamepad_state;
 
     std::thread audioThread;
     std::thread videoThread;
@@ -2759,7 +2760,8 @@ namespace stream {
           session.isolated_session ? session.isolated_seat_id : std::string {},
           session.isolated_session ? session.config.gcmap.value_or(0) : 0,
           session.kwin_input_socket,
-          session.device_uuid
+          session.device_uuid,
+          std::move(session.gamepad_state)
         );
       } catch (const std::exception &error) {
         BOOST_LOG(::error) << "Could not initialize session input: " << error.what();
@@ -2848,6 +2850,7 @@ namespace stream {
 
       session->shutdown_event = mail->event<bool>(mail::shutdown);
       session->launch_session_id = launch_session.id;
+      session->gamepad_state = launch_session.gamepad_state;
       session->device_name = launch_session.device_name;
       session->video.client_name = launch_session.device_name;
       session->device_uuid = launch_session.unique_id;

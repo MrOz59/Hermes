@@ -75,6 +75,8 @@ namespace video {
     bool hevc_hdr10plus {false};
     bool av1_hdr10plus {false};
     bool hevc_dolby_vision {false};
+    // Peak HDR luminance reported by the client for host game tone mapping.
+    std::uint16_t game_hdr_peak_nits {};
   };
 
   platf::mem_type_e map_base_dev_type(AVHWDeviceType type);

@@ -91,6 +91,50 @@ and applications to Hermes.
 | Application Name  | `Surviving Mars`                                          |
 | Command           | `~/.steam/steam/SteamApps/common/Survivng Mars/MarsSteam` |
 
+### Streamed controllers in a Linux launcher
+
+`HERMES_CLIENT_GCMAP` is the decimal controller bitmask the client sent with the
+app launch. For example, `3` advertises controller slots 0 and 1. An app can start
+before Hermes receives the input packets that cause Linux to create those devices.
+
+For the stream that launches a regular shared-desktop app on Linux, Hermes sets
+`HERMES_INPUT_STATE_FILE` when controller input is enabled and it can write to the
+user's private runtime directory. The file contains a versioned JSON snapshot.
+
+```json
+{
+  "version": 1,
+  "announced_mask": 3,
+  "controllers": [
+    { "client_index": 0, "state": "attached" },
+    { "client_index": 1, "state": "pending" }
+  ]
+}
+```
+
+- `pending` means the client advertised the slot when launching the app and its
+  virtual controller is still pending creation.
+- `attached` means the Hermes input backend allocated the virtual controller.
+  The launcher should then confirm that its own input library can see it. Two
+  controllers of the same model can have the same SDL GUID.
+- A controller removed during the stream disappears from `controllers`. It
+  reappears on the same `client_index` when that slot attaches again. The
+  `announced_mask` keeps the initial value until the stream ends.
+
+Reopen the file on each read because updates replace it atomically. If your
+launcher uses inotify, watch the containing directory for the snapshot filename.
+A watch on the file itself follows the old inode after a replacement. If the
+snapshot disappears, continue with normal SDL or evdev hot-plug handling.
+
+The state belongs to the client connection that launched the app. The snapshot
+clears at the end of that stream. Isolated sessions and streams resuming an
+existing app are outside this interface's scope.
+
+Start the launcher as the app's command so Hermes can continue setting up the
+stream while the launcher runs. A blocking prep command can delay the stream
+handshake and the first controller packets. A launcher can use the snapshot as
+a hint and start normally when it is unavailable or a controller stays pending.
+
 ### Prep Commands
 
 #### Changing Resolution and Refresh Rate

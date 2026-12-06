@@ -22,6 +22,7 @@ sources = [
     "../../src/hevc_dolby_vision.cpp",
     "../../src/httpcommon.cpp",
     "../../src/input.cpp",
+    "../../src/input_gamepad_state.cpp",
     "../../src/logging.cpp",
     "../../src/network.cpp",
     "../../src/nvhttp.cpp",

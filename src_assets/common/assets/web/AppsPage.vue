@@ -64,6 +64,7 @@ const newApp = {
   "stop-detached": true,
   "limit-fps": false,
   "dolby-vision-game": false,
+  "game-hdr-mapping": false,
   "gamepad": ""
 }
 
@@ -925,6 +926,14 @@ export default defineComponent({
                   label="apps.dolby_vision_game"
                   desc="apps.dolby_vision_game_desc"
                   v-model="editForm['dolby-vision-game']"
+                  default="false"
+        ></Checkbox>
+        <Checkbox v-if="platform === 'linux'"
+                  class="mb-3"
+                  id="gameHdrMapping"
+                  label="apps.game_hdr_mapping"
+                  desc="apps.game_hdr_mapping_desc"
+                  v-model="editForm['game-hdr-mapping']"
                   default="false"
         ></Checkbox>
         <!-- stop detached commands with the app -->

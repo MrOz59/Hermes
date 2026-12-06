@@ -19,7 +19,7 @@ layout(location = 0) out float color;
 
 void main()
 {
-	vec3 rgb = texture(image, tex).rgb;
+	vec3 rgb = game_hdr_rgb(texture(image, tex).rgb);
 	float y = dot(color_vec_y, vec4(rgb, 1.0));
 
 	color = clamp(floor(y), 0.0, range_y.y) * range_y.x;

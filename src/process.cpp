@@ -70,6 +70,7 @@
 #include "process.h"
 #include "frame_limit_env.h"
 #include "httpcommon.h"
+#include "input_gamepad_state.h"
 #include "system_tray.h"
 #include "utility.h"
 #include "audio.h"
@@ -4111,6 +4112,13 @@ exec "$@"
     _env["HERMES_CLIENT_FPS"] = fps_str;
     _env["HERMES_CLIENT_HDR"] = launch_session->enable_hdr ? "true" : "false";
     _env["HERMES_CLIENT_GCMAP"] = std::to_string(launch_session->gcmap);
+    _env.erase("HERMES_INPUT_STATE_FILE");
+    if (config::input.controller && (launch_session->perm & crypto::PERM::input_controller) == crypto::PERM::input_controller) {
+      launch_session->gamepad_state = input::gamepad_state_file_t::create(launch_session->gcmap);
+      if (launch_session->gamepad_state) {
+        _env["HERMES_INPUT_STATE_FILE"] = launch_session->gamepad_state->path().string();
+      }
+    }
     _env["HERMES_CLIENT_HOST_AUDIO"] = launch_session->host_audio ? "true" : "false";
     _env["HERMES_CLIENT_ENABLE_SOPS"] = launch_session->enable_sops ? "true" : "false";
     _env["HERMES_GAMESCOPE_BACKEND"] = config::video.gamescope_backend;
@@ -4642,6 +4650,7 @@ exec "$@"
     display_name.clear();
     initial_display.clear();
     mode_changed_display.clear();
+    _env.erase("HERMES_INPUT_STATE_FILE");
     _launch_session.reset();
     virtual_display = false;
     allow_client_commands = false;

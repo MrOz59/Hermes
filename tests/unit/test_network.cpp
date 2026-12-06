@@ -3,6 +3,7 @@
  * @brief Test src/network.*
  */
 #include <gtest/gtest.h>
+#include <src/config.h>
 #include <src/network.h>
 #include <src/thread_safe.h>
 #include <string>
@@ -25,6 +26,16 @@ namespace {
     return ntohs(reinterpret_cast<const sockaddr_in6 *>(&address.address)->sin6_port);
   }
 }  // namespace
+
+TEST(MediaEncryptionPolicy, EnforcesAdminChoiceAcrossAllClientMediaCombinations) {
+  for (const bool video : {false, true}) {
+    for (const bool audio : {false, true}) {
+      EXPECT_EQ(net::media_encryption_rejection(config::ENCRYPTION_MODE_NEVER, video, audio).empty(), !video);
+      EXPECT_TRUE(net::media_encryption_rejection(config::ENCRYPTION_MODE_OPPORTUNISTIC, video, audio).empty());
+      EXPECT_EQ(net::media_encryption_rejection(config::ENCRYPTION_MODE_MANDATORY, video, audio).empty(), video && audio);
+    }
+  }
+}
 
 struct MdnsInstanceNameTest: testing::TestWithParam<std::tuple<std::string, std::string>> {};
 

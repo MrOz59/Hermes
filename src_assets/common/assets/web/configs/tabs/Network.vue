@@ -128,7 +128,7 @@ const effectivePort = computed(() => Number(config.value.port ?? defaultPort))
     <div class="mb-3">
       <label for="lan_encryption_mode" class="form-label">{{ $t('config.lan_encryption_mode') }}</label>
       <select id="lan_encryption_mode" class="form-select" v-model="config.lan_encryption_mode">
-        <option value="0">{{ $t('_common.disabled_def') }}</option>
+        <option value="0">{{ $t('config.lan_encryption_mode_0') }}</option>
         <option value="1">{{ $t('config.lan_encryption_mode_1') }}</option>
         <option value="2">{{ $t('config.lan_encryption_mode_2') }}</option>
       </select>
@@ -139,7 +139,7 @@ const effectivePort = computed(() => Number(config.value.port ?? defaultPort))
     <div class="mb-3">
       <label for="wan_encryption_mode" class="form-label">{{ $t('config.wan_encryption_mode') }}</label>
       <select id="wan_encryption_mode" class="form-select" v-model="config.wan_encryption_mode">
-        <option value="0">{{ $t('_common.disabled') }}</option>
+        <option value="0">{{ $t('config.wan_encryption_mode_0') }}</option>
         <option value="1">{{ $t('config.wan_encryption_mode_1') }}</option>
         <option value="2">{{ $t('config.wan_encryption_mode_2') }}</option>
       </select>

@@ -163,6 +163,9 @@ namespace net {
    */
   int encryption_mode_for_address(boost::asio::ip::address address);
 
+  // Empty when the host policy permits the media requested in RTSP ANNOUNCE.
+  std::string_view media_encryption_rejection(int mode, bool encrypted_video, bool encrypted_audio);
+
   /**
    * @brief Returns a string for use as the instance name for mDNS.
    * @param hostname The hostname to use for instance name generation.

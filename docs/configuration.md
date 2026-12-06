@@ -2226,7 +2226,7 @@ is described under `origin_web_ui_allowed`).
 
 :::warning
 
-Encryption can reduce streaming performance, particularly on less powerful hosts and clients.
+Encryption can reduce streaming performance, particularly on less powerful hosts and clients. The host rejects stream requests that conflict with its policy.
 
 :::
 
@@ -2243,15 +2243,15 @@ Encryption can reduce streaming performance, particularly on less powerful hosts
     <tr>
         <td rowSpan={3}>Choices</td>
         <td>0</td>
-        <td>encryption will not be used</td>
+        <td>video encryption is disabled. Audio can still be encrypted.</td>
     </tr>
     <tr>
         <td>1</td>
-        <td>encryption will be used if the client supports it</td>
+        <td>video encryption is available at the client’s request</td>
     </tr>
     <tr>
         <td>2</td>
-        <td>encryption is mandatory and unencrypted connections are rejected</td>
+        <td>video and audio encryption are required for the stream</td>
     </tr>
   </tbody>
 </table>
@@ -2268,7 +2268,7 @@ This determines when encryption will be used when streaming over the Internet.
 
 :::warning
 
-Encryption can reduce streaming performance, particularly on less powerful hosts and clients.
+Encryption can reduce streaming performance, particularly on less powerful hosts and clients. The host rejects stream requests that conflict with its policy.
 
 :::
 
@@ -2285,15 +2285,15 @@ Encryption can reduce streaming performance, particularly on less powerful hosts
     <tr>
         <td rowSpan={3}>Choices</td>
         <td>0</td>
-        <td>encryption will not be used</td>
+        <td>video encryption is disabled. Audio can still be encrypted.</td>
     </tr>
     <tr>
         <td>1</td>
-        <td>encryption will be used if the client supports it</td>
+        <td>video encryption is available at the client’s request</td>
     </tr>
     <tr>
         <td>2</td>
-        <td>encryption is mandatory and unencrypted connections are rejected</td>
+        <td>video and audio encryption are required for the stream</td>
     </tr>
   </tbody>
 </table>

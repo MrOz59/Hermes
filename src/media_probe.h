@@ -27,7 +27,8 @@ namespace media_probe {
   constexpr auto interval = 400ms;
   constexpr std::uint32_t max_kbps = 100000;
   constexpr std::size_t tag_size = crypto::cipher::tag_size;
-  constexpr std::string_view challenge = "HSPROBE1";
+  constexpr std::string_view start_marker = "HSPROBE2";
+  constexpr auto proof_size = tag_size + start_marker.size();
 
   struct offer_t {
     std::uint16_t port;
@@ -48,14 +49,24 @@ namespace media_probe {
     crypto::aes_t key(offer.key.begin(), offer.key.end());
     crypto::cipher::gcm_t cipher {key, false};
     crypto::aes_t iv(12, 0);
-    iv.back() = 'C';
     std::vector<std::uint8_t> clear;
-    std::array<char, tag_size + challenge.size() + 1> request;
-    udp::endpoint peer;
+    std::array<char, proof_size + 1> request;
+    std::array<char, start_marker.size()> token;
+    std::array<std::uint8_t, proof_size> challenge;
+    if (RAND_bytes(reinterpret_cast<unsigned char *>(token.data()), token.size()) != 1) {
+      return;
+    }
+    iv.back() = 'S';
+    if (cipher.encrypt({token.data(), token.size()}, challenge.data(), &iv) != static_cast<int>(token.size())) {
+      return;
+    }
+
+    std::optional<udp::endpoint> candidate;
     const auto expires = clock_t::now() + 2s;
     boost::system::error_code error;
     while (!stop.stop_requested() && clock_t::now() < expires) {
-      const auto size = socket.receive_from(boost::asio::buffer(request), peer, 0, error);
+      udp::endpoint sender;
+      const auto size = socket.receive_from(boost::asio::buffer(request), sender, 0, error);
       if (error == boost::asio::error::would_block || error == boost::asio::error::try_again) {
         std::this_thread::sleep_for(2ms);
         continue;
@@ -63,15 +74,33 @@ namespace media_probe {
       if (error && error != boost::asio::error::message_size) {
         return;
       }
-      if (!error && peer.address() == expected && size == tag_size + challenge.size() &&
-          cipher.decrypt({request.data(), size}, clear, &iv) >= 0 &&
-          std::string_view(reinterpret_cast<const char *>(clear.data()), clear.size()) == challenge) {
-        break;
+      if (error || size != proof_size || sender.address() != expected || (candidate && sender != *candidate)) {
+        continue;
+      }
+      if (candidate) {
+        iv.back() = 'A';
+        if (cipher.decrypt({request.data(), size}, clear, &iv) >= 0 &&
+            std::string_view(reinterpret_cast<const char *>(clear.data()), clear.size()) ==
+              std::string_view(token.data(), token.size())) {
+          break;
+        }
+      }
+      iv.back() = 'C';
+      if (cipher.decrypt({request.data(), size}, clear, &iv) >= 0 &&
+          std::string_view(reinterpret_cast<const char *>(clear.data()), clear.size()) == start_marker) {
+        candidate = sender;
+        // Identical retries reuse the original ciphertext. Bulk data waits for
+        // a valid answer from this exact endpoint.
+        socket.send_to(boost::asio::buffer(challenge), sender, 0, error);
+        if (error && error != boost::asio::error::would_block && error != boost::asio::error::try_again) {
+          return;
+        }
       }
     }
-    if (stop.stop_requested() || clock_t::now() >= expires) {
+    if (!candidate || stop.stop_requested() || clock_t::now() >= expires) {
       return;
     }
+    const auto &peer = *candidate;
 
     constexpr auto header_size = sizeof(std::uint32_t);
     std::vector<std::uint8_t> packet(packet_size);

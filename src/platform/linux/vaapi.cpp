@@ -505,9 +505,9 @@ namespace va {
       }
     }
 
-    bool enable_hevc_dynamic_metadata(bool dolby_vision) override {
+    bool enable_dynamic_hdr_metadata(bool dolby_vision) override {
       if (!pq_rgb10 || sws.in_width != sws.out_width || sws.in_height != sws.out_height) {
-        BOOST_LOG(info) << "HEVC dynamic metadata requires unscaled full-range RGB10 PQ capture on Hermes-KMS.";
+        BOOST_LOG(info) << "Dynamic HDR metadata requires unscaled full-range RGB10 PQ capture on Hermes-KMS.";
         return false;
       }
       if (!gl::ctx.VERSION_4_3) {

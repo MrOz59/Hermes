@@ -30,7 +30,7 @@ namespace config {
     int hevc_mode;
     int av1_mode;
     bool hevc_dolby_vision;  // Experimental Profile 8.1 with Hermes-KMS and VAAPI.
-    bool hevc_hdr10plus;  // Experimental HDR10+ with Linux Hermes-KMS and VAAPI.
+    bool hevc_hdr10plus;  // HDR10+ with Linux Hermes-KMS and VAAPI. Retain the saved config key.
 
     int min_threads;  // Minimum number of threads/slices for CPU encoding
     int default_scale_factor;  // Host-side default resolution scale factor in percent; 100 = unchanged.

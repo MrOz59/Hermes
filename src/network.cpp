@@ -223,6 +223,16 @@ namespace net {
     }
   }
 
+  std::string_view media_encryption_rejection(int mode, bool encrypted_video, bool encrypted_audio) {
+    if (mode == config::ENCRYPTION_MODE_NEVER && encrypted_video) {
+      return "the host disables video encryption for this connection"sv;
+    }
+    if (mode == config::ENCRYPTION_MODE_MANDATORY && (!encrypted_video || !encrypted_audio)) {
+      return "the host requires both video and audio encryption for this connection"sv;
+    }
+    return {};
+  }
+
   host_t host_create(af_e af, ENetAddress &addr, std::uint16_t port, boost::system::error_code *error_out) {
     if (error_out) {
       error_out->clear();

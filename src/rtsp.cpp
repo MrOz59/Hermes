@@ -1447,12 +1447,12 @@ namespace rtsp_stream {
       return;
     }
 
-    // Check that any required encryption is enabled
-    auto encryption_mode = net::encryption_mode_for_address(sock.remote_endpoint().address());
-    if (encryption_mode == config::ENCRYPTION_MODE_MANDATORY &&
-        (config.encryptionFlagsEnabled & (SS_ENC_VIDEO | SS_ENC_AUDIO)) != (SS_ENC_VIDEO | SS_ENC_AUDIO)) {
-      BOOST_LOG(error) << "Rejecting client that cannot comply with mandatory encryption requirement"sv;
-
+    const auto encryption_mode = net::encryption_mode_for_address(sock.remote_endpoint().address());
+    const auto encryption_rejection = net::media_encryption_rejection(
+      encryption_mode, config.encryptionFlagsEnabled & SS_ENC_VIDEO, config.encryptionFlagsEnabled & SS_ENC_AUDIO
+    );
+    if (!encryption_rejection.empty()) {
+      BOOST_LOG(warning) << "Rejecting stream announcement: "sv << encryption_rejection;
       respond(sock, session, &option, 403, "Forbidden", req->sequenceNumber, {});
       return;
     }

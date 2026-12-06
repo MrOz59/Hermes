@@ -47,6 +47,9 @@ namespace net {
     BOTH  ///< IPv4 and IPv6
   };
 
+  // Call after opening the socket and before binding its wildcard address.
+  void configure_listener(af_e af, boost::asio::ip::udp::socket::native_handle_type socket, boost::system::error_code &ec);
+
   net_e from_enum_string(const std::string_view &view);
   std::string_view to_enum_string(net_e net);
 

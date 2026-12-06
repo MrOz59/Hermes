@@ -9,6 +9,7 @@
 #include <vector>
 
   #include <fcntl.h>
+  #include <poll.h>
 
   #include "../helpers/executed_helper.h"
 
@@ -84,6 +85,39 @@ INSTANTIATE_TEST_SUITE_P(
     return info.param == net::IPV4 ? "ipv4" : "both";
   }
 );
+
+TEST(DualStackListener, ReceivesIpv4AndIpv6DatagramsOnTheSameMediaSocket) {
+  namespace ip = boost::asio::ip;
+  boost::asio::io_context io;
+  boost::system::error_code ec;
+  ip::udp::socket socket {io};
+  socket.open(ip::udp::v6(), ec);
+  if (ec == boost::asio::error::address_family_not_supported) {
+    GTEST_SKIP() << "IPv6 is unavailable";
+  }
+  ASSERT_FALSE(ec) << ec.message();
+  socket.set_option(ip::v6_only(true));
+  net::configure_listener(net::BOTH, socket.native_handle(), ec);
+  ASSERT_FALSE(ec) << ec.message();
+  socket.bind({ip::udp::v6(), 0}, ec);
+  ASSERT_FALSE(ec) << ec.message();
+  const auto port = socket.local_endpoint().port();
+  const std::array<ip::address, 2> loopbacks {ip::address_v4::loopback(), ip::address_v6::loopback()};
+  for (const auto &address : loopbacks) {
+    ip::udp::socket sender {io, address.is_v4() ? ip::udp::v4() : ip::udp::v6()};
+    const auto tag = std::uint8_t(address.is_v4() ? 4 : 6);
+    ASSERT_EQ(sender.send_to(boost::asio::buffer(&tag, 1), {address, port}, 0, ec), 1);
+    ASSERT_FALSE(ec) << ec.message();
+    pollfd ready {socket.native_handle(), POLLIN, 0};
+    ASSERT_EQ(poll(&ready, 1, 1000), 1) << address;
+    ip::udp::endpoint sender_endpoint;
+    std::uint8_t received {};
+    ASSERT_EQ(socket.receive_from(boost::asio::buffer(&received, 1), sender_endpoint, 0, ec), 1);
+    ASSERT_FALSE(ec) << ec.message();
+    EXPECT_EQ(received, tag);
+    EXPECT_EQ(net::addr_to_normalized_string(sender_endpoint.address()), address.to_string());
+  }
+}
 
 /**
  * The port probe the Web UI asks, so a conflict is visible before anyone tries

@@ -107,6 +107,7 @@ services:
     #   - "47984-47990:47984-47990/tcp"
     #   - "48010:48010/tcp"
     #   - "47998-48000:47998-48000/udp"
+    #   - "48002:48002/udp"  # Optional paired media bandwidth test
 
     # NVIDIA GPUs — install the NVIDIA Container Toolkit on the host, then
     # uncomment. Merge NVIDIA_* into the "environment:" block above (a service

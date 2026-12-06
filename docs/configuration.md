@@ -2209,6 +2209,10 @@ single-address route (`/32`, `/128`, as Tailscale does) adds nothing to it. The 
   </tbody>
 </table>
 
+### Media bandwidth test port
+
+The optional paired media bandwidth test listens on UDP `48002` during a test with the default Hermes base port. If the base port changes, the test uses the base port plus 13. Allow that UDP port from the networks where paired clients should run this test and publish it if the container uses bridge networking. The test opens it only for a short leased request and regular streams can run without this port.
+
 ### lan_encryption_mode
 
 <table>

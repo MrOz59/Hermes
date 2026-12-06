@@ -103,7 +103,7 @@ RUN setcap cap_sys_admin+p /usr/bin/hermes || true; setcap cap_sys_admin+ep /usr
 COPY rootfs/ /
 RUN chmod +x /usr/local/bin/entrypoint.sh /usr/local/bin/hermes-steam-session /usr/local/bin/hermes-focus-watch
 
-EXPOSE 47984-47990/tcp 48010/tcp 47998-48000/udp
+EXPOSE 47984-47990/tcp 48010/tcp 47998-48000/udp 48002/udp
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=90s --retries=3 \
     CMD curl -kso /dev/null --max-time 4 https://localhost:47990 || exit 1

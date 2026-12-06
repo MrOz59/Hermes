@@ -1809,9 +1809,9 @@ namespace confighttp {
       }
       const auto local = net::normalize_address(request->local_endpoint().address());
       const auto peer = net::normalize_address(request->remote_endpoint().address());
-      const auto offer = media_probe::start(local, peer, bitrate, packet_size);
+      const auto offer = media_probe::start(local, peer, bitrate, packet_size, net::map_port(media_probe::port_offset));
       if (!offer) {
-        send_hestia_error(response, StatusCode::server_error_service_unavailable, "probe_unavailable", "UDP media probe is busy or could not bind to this address");
+        send_hestia_error(response, StatusCode::server_error_service_unavailable, "probe_unavailable", "UDP media probe is busy or could not bind its configured port");
         return;
       }
       const std::string key {util::hex(offer->key, true).to_string_view()};

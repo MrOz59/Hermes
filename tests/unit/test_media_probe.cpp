@@ -15,10 +15,15 @@ namespace {
     using boost::asio::ip::udp;
 
     const auto loopback = address_v4::loopback();
-    auto offer = media_probe::start(loopback, loopback, 1000, 1024);
-    ASSERT_TRUE(offer);
-
     boost::asio::io_context context;
+    udp::socket reservation {context, {loopback, 0}};
+    const auto port = reservation.local_endpoint().port();
+    EXPECT_FALSE(media_probe::start(loopback, loopback, 1000, 1024, port));
+    reservation.close();
+    const auto offer = media_probe::start(loopback, loopback, 1000, 1024, port);
+    ASSERT_TRUE(offer);
+    EXPECT_EQ(offer->port, port);
+
     udp::socket client {context, {loopback, 0}};
     udp::socket other {context, {loopback, 0}};
     const udp::endpoint server {loopback, offer->port};

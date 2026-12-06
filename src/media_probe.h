@@ -25,6 +25,7 @@ namespace media_probe {
 
   constexpr std::array rates {50u, 75u, 100u};
   constexpr auto interval = 400ms;
+  constexpr int port_offset = 13;
   constexpr std::uint32_t max_kbps = 100000;
   constexpr std::size_t tag_size = crypto::cipher::tag_size;
   constexpr std::string_view start_marker = "HSPROBE2";
@@ -143,7 +144,7 @@ namespace media_probe {
   // send window ends, including when the client never returns its challenge.
   inline std::optional<offer_t> start(
     const boost::asio::ip::address &local, const boost::asio::ip::address &peer,
-    std::uint32_t kbps, std::size_t packet_size
+    std::uint32_t kbps, std::size_t packet_size, std::uint16_t port
   ) {
     if (local.is_unspecified() || peer.is_unspecified() || local.is_v4() != peer.is_v4() || kbps < 1000 || kbps > max_kbps ||
         (packet_size != 1024 && packet_size != 1392)) {
@@ -166,7 +167,7 @@ namespace media_probe {
     auto udp_state = std::make_shared<socket_t>();
     auto &socket = udp_state->socket;
     boost::system::error_code error;
-    const udp::endpoint source {local, 0};
+    const udp::endpoint source {local, port};
     socket.open(source.protocol(), error);
     if (!error) {
       socket.bind(source, error);

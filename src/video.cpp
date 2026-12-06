@@ -2022,8 +2022,8 @@ namespace video {
     // Attach HDR metadata to the AVFrame and reuse it for Dolby Vision Level 6.
     dolby_vision::mastering_t dolby_mastering;
     bool has_mastering_metadata = false;
+    SS_HDR_METADATA hdr_metadata {};
     if (colorspace_is_hdr(colorspace)) {
-      SS_HDR_METADATA hdr_metadata;
       if (disp->get_hdr_metadata(hdr_metadata)) {
         if (hdr_metadata.maxDisplayLuminance > 0 && hdr_metadata.maxDisplayLuminance <= 10000) {
           dolby_mastering = {
@@ -2088,11 +2088,22 @@ namespace video {
     const bool av1_dynamic_hdr = ctx->codec_id == AV_CODEC_ID_AV1 && config.av1_hdr10plus;
     if (!config.encoder_probe && (hevc_dynamic_hdr || av1_dynamic_hdr)) {
       // VA-API serializes the AV1 mastering display OBU from this frame's side data.
-      const bool av1_hdr_base = has_mastering_metadata && ctx->color_range == AVCOL_RANGE_MPEG &&
-                               ctx->color_primaries == AVCOL_PRI_BT2020 && ctx->colorspace == AVCOL_SPC_BT2020_NCL;
-      if (!colorspace_is_hdr(colorspace) || (av1_dynamic_hdr && !av1_hdr_base) ||
-          !encode_device_final->enable_dynamic_hdr_metadata(config.hevc_dolby_vision)) {
-        BOOST_LOG(info) << "Dynamic HDR metadata is unavailable with the current capture and encoder. Streaming the base video mode.";
+      std::string_view fallback_reason;
+      if (!colorspace_is_hdr(colorspace)) {
+        fallback_reason = "capture is not HDR";
+      } else if (av1_dynamic_hdr && !has_mastering_metadata) {
+        fallback_reason = "AV1 requires mastering display primaries and peak luminance";
+        BOOST_LOG(info) << "HDR mastering display metadata: peak luminance " << hdr_metadata.maxDisplayLuminance
+                        << " nits, first primary x " << hdr_metadata.displayPrimaries[0].x << "/50000.";
+      } else if (av1_dynamic_hdr && (ctx->color_range != AVCOL_RANGE_MPEG || ctx->color_primaries != AVCOL_PRI_BT2020 ||
+                                    ctx->colorspace != AVCOL_SPC_BT2020_NCL)) {
+        fallback_reason = "AV1 requires a limited-range BT.2020 non-constant-luminance base layer";
+      } else if (!encode_device_final->enable_dynamic_hdr_metadata(config.hevc_dolby_vision)) {
+        fallback_reason = "the capture or encoder could not initialize per-frame HDR metadata";
+      }
+
+      if (!fallback_reason.empty()) {
+        BOOST_LOG(info) << "Dynamic HDR metadata is unavailable (" << fallback_reason << "). Streaming the base video mode.";
       }
     }
 

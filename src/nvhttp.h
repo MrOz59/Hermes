@@ -401,4 +401,23 @@ namespace nvhttp {
     const bool allow_client_commands,
     const bool always_use_virtual_display
   );
+
+  /**
+   * @brief Image bytes and HTTP status for an `/appasset` response.
+   */
+  struct app_asset_t {
+    SimpleWeb::StatusCode status;  ///< Status to send to the client.
+    std::string image;  ///< PNG bytes when `status` is `success_ok`, otherwise empty.
+  };
+
+  /**
+   * @brief Read an app image for `/appasset`.
+   * @details The whole file is read before anything is sent, so the response
+   * always carries a Content-Length that matches its body.
+   * @param path Image path chosen by `proc::proc_t::get_app_image()`.
+   * @return `success_ok` with the bytes, `client_error_not_found` if the file
+   * is missing, or `server_error_internal_server_error` if it exists but
+   * can't be read as a regular file.
+   */
+  app_asset_t read_app_asset(const std::string &path);
 }  // namespace nvhttp

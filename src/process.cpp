@@ -4786,8 +4786,10 @@ exec "$@"
     }
 
     // check if image is in assets directory
+    // An unreadable path falls through to the checks below instead of throwing.
+    std::error_code code;
     auto full_image_path = std::filesystem::path(HERMES_ASSETS_DIR) / app_image_path;
-    if (std::filesystem::exists(full_image_path)) {
+    if (std::filesystem::exists(full_image_path, code)) {
       return full_image_path.string();
     } else if (app_image_path == "./assets/steam.png") {
       // handle old default steam image definition
@@ -4795,7 +4797,6 @@ exec "$@"
     }
 
     // check if specified image exists
-    std::error_code code;
     if (!std::filesystem::exists(app_image_path, code)) {
       // return default box image if image does not exist
       BOOST_LOG(warning) << "Couldn't find app image at path ["sv << app_image_path << ']';

@@ -9,8 +9,10 @@
 #include <algorithm>
 #include <filesystem>
 #include <format>
+#include <fstream>
 #include <mutex>
 #include <string>
+#include <system_error>
 #include <unordered_map>
 #include <utility>
 #include <string>
@@ -2149,11 +2151,43 @@ namespace nvhttp {
 
     fg.disable();
 
-    std::ifstream in(app_image, std::ios::binary);
-    SimpleWeb::CaseInsensitiveMultimap headers;
-    headers.emplace("Content-Type", "image/png");
-    response->write(SimpleWeb::StatusCode::success_ok, in, headers);
-    response->close_connection_after_response = true;
+    // Keep this after write(): Simple-Web-Server omits Content-Length once the flag is set.
+    auto close_connection = util::fail_guard([&response]() {
+      response->close_connection_after_response = true;
+    });
+
+    auto asset = read_app_asset(app_image);
+    if (asset.status != SimpleWeb::StatusCode::success_ok) {
+      BOOST_LOG(warning) << "Couldn't serve app image ["sv << app_image << "]: "sv << SimpleWeb::status_code(asset.status);
+      response->write(asset.status);
+      return;
+    }
+
+    response->write(asset.status, asset.image, {{"Content-Type", "image/png"}});
+  }
+
+  app_asset_t read_app_asset(const std::string &path) {
+    std::error_code ec;
+    const auto status = fs::status(path, ec);
+    if (status.type() == fs::file_type::not_found) {
+      return {SimpleWeb::StatusCode::client_error_not_found, {}};
+    }
+    if (ec || !fs::is_regular_file(status)) {
+      return {SimpleWeb::StatusCode::server_error_internal_server_error, {}};
+    }
+
+    // Read the whole image before any header goes out, so Content-Length matches the body.
+    std::ifstream in(path, std::ios::binary | std::ios::ate);
+    const std::streamoff size = in.tellg();
+    std::string image;
+    if (size >= 0 && !std::cmp_greater(size, image.max_size())) {
+      image.resize(static_cast<std::size_t>(size));
+      if (in.seekg(0).read(image.data(), size)) {
+        return {SimpleWeb::StatusCode::success_ok, std::move(image)};
+      }
+    }
+
+    return {SimpleWeb::StatusCode::server_error_internal_server_error, {}};
   }
 
   void getClipboard(resp_https_t response, req_https_t request) {

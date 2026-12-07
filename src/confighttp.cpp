@@ -1021,6 +1021,54 @@ namespace confighttp {
     send_web_page(response, request, "troubleshooting.html");
   }
 
+  static void send_web_asset_error(resp_https_t response, const fs::path &path) {
+    BOOST_LOG(error) << "Couldn't serve Web UI asset: " << path;
+    response->write(
+      SimpleWeb::StatusCode::server_error_internal_server_error,
+      "Unable to read Web UI asset.",
+      {{"Content-Type", "text/plain; charset=utf-8"}, {"X-Frame-Options", "DENY"}, {"Content-Security-Policy", "frame-ancestors 'none';"}}
+    );
+  }
+
+  /**
+   * @brief Serve a packaged asset with a complete body or an HTTP error.
+   */
+  static void send_web_asset(
+    resp_https_t response,
+    req_https_t request,
+    const fs::path &path,
+    const std::string &content_type
+  ) {
+    std::error_code status_error;
+    const auto status = fs::status(path, status_error);
+    if (status.type() == fs::file_type::not_found) {
+      not_found(response, request);
+      return;
+    }
+
+    SimpleWeb::CaseInsensitiveMultimap headers;
+    headers.emplace("X-Frame-Options", "DENY");
+    headers.emplace("Content-Security-Policy", "frame-ancestors 'none';");
+
+    std::ifstream in;
+    if (!status_error && fs::is_regular_file(status)) {
+      in.open(path, std::ios::binary);
+    }
+    // Read before writing headers so a read error cannot send a malformed 200.
+    std::string body;
+    char buffer[8192];
+    while (in.read(buffer, sizeof(buffer))) {
+      body.append(buffer, sizeof(buffer));
+    }
+    if (!in.is_open() || in.bad() || !in.eof()) {
+      send_web_asset_error(response, path);
+      return;
+    }
+    body.append(buffer, in.gcount());
+    headers.emplace("Content-Type", content_type);
+    response->write(SimpleWeb::StatusCode::success_ok, body, headers);
+  }
+
   /**
    * @brief Get the favicon image.
    * @param response The HTTP response object.
@@ -1029,12 +1077,7 @@ namespace confighttp {
   void getFaviconImage(resp_https_t response, req_https_t request) {
     print_req(request);
 
-    std::ifstream in(WEB_DIR "images/hermes.ico", std::ios::binary);
-    SimpleWeb::CaseInsensitiveMultimap headers;
-    headers.emplace("Content-Type", "image/x-icon");
-    headers.emplace("X-Frame-Options", "DENY");
-    headers.emplace("Content-Security-Policy", "frame-ancestors 'none';");
-    response->write(SimpleWeb::StatusCode::success_ok, in, headers);
+    send_web_asset(response, request, WEB_DIR "images/hermes.ico", "image/x-icon");
   }
 
   /**
@@ -1042,18 +1085,12 @@ namespace confighttp {
    * @param response The HTTP response object.
    * @param request The HTTP request object.
    *
-   * @todo combine function with getFaviconImage and possibly getNodeModules
    * @todo use mime_types map
    */
   void getHermesLogoImage(resp_https_t response, req_https_t request) {
     print_req(request);
 
-    std::ifstream in(WEB_DIR "images/logo-hermes-45.png", std::ios::binary);
-    SimpleWeb::CaseInsensitiveMultimap headers;
-    headers.emplace("Content-Type", "image/png");
-    headers.emplace("X-Frame-Options", "DENY");
-    headers.emplace("Content-Security-Policy", "frame-ancestors 'none';");
-    response->write(SimpleWeb::StatusCode::success_ok, in, headers);
+    send_web_asset(response, request, WEB_DIR "images/logo-hermes-45.png", "image/png");
   }
 
   /**
@@ -1064,7 +1101,7 @@ namespace confighttp {
    */
   bool isChildPath(fs::path const &base, fs::path const &query) {
     auto relPath = fs::relative(base, query);
-    return *(relPath.begin()) != fs::path("..");
+    return !relPath.empty() && *relPath.begin() != fs::path("..");
   }
 
   /**
@@ -1072,7 +1109,7 @@ namespace confighttp {
    * @param response The HTTP response object.
    * @param request The HTTP request object.
    */
-  void getNodeModules(resp_https_t response, req_https_t request) {
+  void getNodeModules(resp_https_t response, req_https_t request) try {
     print_req(request);
 
     fs::path webDirPath(WEB_DIR);
@@ -1101,12 +1138,9 @@ namespace confighttp {
       bad_request(response, request);
       return;
     }
-    SimpleWeb::CaseInsensitiveMultimap headers;
-    headers.emplace("Content-Type", mimeType->second);
-    headers.emplace("X-Frame-Options", "DENY");
-    headers.emplace("Content-Security-Policy", "frame-ancestors 'none';");
-    std::ifstream in(filePath.string(), std::ios::binary);
-    response->write(SimpleWeb::StatusCode::success_ok, in, headers);
+    send_web_asset(response, request, filePath, mimeType->second);
+  } catch (const fs::filesystem_error &error) {
+    send_web_asset_error(response, error.path1());
   }
 
   /**

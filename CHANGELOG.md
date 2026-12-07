@@ -30,6 +30,7 @@ run `scripts/bump-version.sh <major|minor|patch>` — it moves everything under
 - Keep the current Web UI page open when its navigation link is selected again.
 - Keep GPU and memory meter fills visible in the dashboard's light theme.
 - Load the Hermes logo from the packaged Web UI assets on the dashboard, sign-in, and first-run pages.
+- Return an HTTP error when a packaged Web UI image or static asset cannot be served.
 - Check the Hermes-KMS host render node for pre-login readiness and offer the existing read-only host access setup as an installer option for existing installations (#191).
 - A Detached Plasma desktop no longer starts a second, locked KDE Wallet daemon on the user's wallet files. Apps there asked for the wallet password, two daemons wrote one wallet file, and a browser told its key was empty could replace it, leaving the main desktop's browser unable to read its saved passwords. Apps in a Detached desktop now use the host's wallet daemon, which is already unlocked; a Detached desktop starts its own only when the host runs none (from PunkUnity).
 - Hermes no longer logs an error for each Hermes-KMS session card it can't open while looking for displays. Those cards are root-only until a session is given one, so the skip is logged at debug level (from PunkUnity).

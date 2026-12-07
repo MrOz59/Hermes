@@ -15,7 +15,6 @@
 #include <system_error>
 #include <unordered_map>
 #include <utility>
-#include <string>
 
 // lib includes
 #include <boost/asio/ssl/context.hpp>
@@ -2149,6 +2148,7 @@ namespace nvhttp {
     auto args = request->parse_query_string();
     auto app_image = proc::proc.get_app_image(util::from_view(get_arg(args, "appid")));
 
+    auto asset = read_app_asset(app_image);
     fg.disable();
 
     // Keep this after write(): Simple-Web-Server omits Content-Length once the flag is set.
@@ -2156,7 +2156,6 @@ namespace nvhttp {
       response->close_connection_after_response = true;
     });
 
-    auto asset = read_app_asset(app_image);
     if (asset.status != SimpleWeb::StatusCode::success_ok) {
       BOOST_LOG(warning) << "Couldn't serve app image ["sv << app_image << "]: "sv << SimpleWeb::status_code(asset.status);
       response->write(asset.status);

@@ -75,6 +75,12 @@ export interface ClipboardStatus {
   manualInstall?: string;
 }
 
+export interface PowerInhibitorStatus {
+  supported: boolean;
+  sleepIdle: boolean;
+  shutdown: boolean;
+}
+
 export interface ConfigurationResponse extends Configuration {
   platform: string;
   version?: string;
@@ -85,4 +91,5 @@ export interface ConfigurationResponse extends Configuration {
   hermesKmsDiagnostic?: string;
   hermesKmsInfo?: HermesKmsStatus;
   clipboardInfo?: ClipboardStatus;
+  powerInhibitors?: PowerInhibitorStatus;
 }

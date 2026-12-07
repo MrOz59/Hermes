@@ -51,6 +51,7 @@ sources = [
     "../../src/platform/linux/session_broker.cpp",
     "../../src/platform/linux/session_broker_transport.cpp",
     "../../src/platform/linux/session_devices.cpp",
+    "../../src/platform/linux/stream_power_inhibitors.cpp",
     "../../src/platform/linux/vaapi.cpp",
     "../../src/platform/linux/virtual_display.cpp",
     "../../src/platform/linux/x11grab.cpp",

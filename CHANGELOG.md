@@ -11,6 +11,10 @@ run `scripts/bump-version.sh <major|minor|patch>` — it moves everything under
 
 ## [Unreleased]
 
+### Documentation
+
+- Explain how the systemd administrator override applies to the streaming shutdown inhibitor.
+
 ### Fixed
 
 - Answer a client's app artwork request with a 404 or 500 when the image is missing or can't be read, instead of a 200 reply with an invalid length and no image.

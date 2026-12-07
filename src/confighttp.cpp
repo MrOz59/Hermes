@@ -71,6 +71,7 @@
   #include "platform/linux/misc.h"
 
   #include "platform/linux/prelogin.h"
+  #include "platform/linux/stream_power_inhibitors.h"
 
 using namespace std::literals;
 
@@ -1636,6 +1637,12 @@ namespace confighttp {
     output_tree["hermesKmsDiagnostic"] = output_tree["hermesKmsInfo"]["diagnostic"];
     output_tree["clipboardInfo"] = clipboard_status_json();
     output_tree["preloginInfo"] = prelogin_status_json();
+    const auto power = platf::stream_power_inhibitor_status();
+    output_tree["powerInhibitors"] = {
+      {"supported", power.supported},
+      {"sleepIdle", power.sleep_idle},
+      {"shutdown", power.shutdown},
+    };
     return output_tree;
   }
 

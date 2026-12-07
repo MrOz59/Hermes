@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
-import type { Configuration, PreparationCommand, ServerCommand } from '../../config-types'
+import type { Configuration, PowerInhibitorStatus, PreparationCommand, ServerCommand } from '../../config-types'
 import Checkbox from '../../Checkbox.vue'
 import { hermesDocs } from '../../links'
 
 const props = defineProps<{
   platform: string;
   config: Configuration;
+  powerInhibitors: PowerInhibitorStatus | null;
   globalPrepCmd: PreparationCommand[];
   globalStateCmd: PreparationCommand[];
   serverCmd: ServerCommand[];
@@ -240,6 +241,31 @@ onMounted(() => {
               v-model="config.inhibit_screen_lock"
               default="false"
     ></Checkbox>
+
+    <template v-if="platform === 'linux'">
+      <Checkbox class="mb-3"
+                id="inhibit_sleep_idle"
+                locale-prefix="config"
+                v-model="config.inhibit_sleep_idle"
+                default="false"
+      ></Checkbox>
+      <Checkbox class="mb-3"
+                id="inhibit_shutdown"
+                locale-prefix="config"
+                v-model="config.inhibit_shutdown"
+                default="false"
+      ></Checkbox>
+
+      <div v-if="powerInhibitors" class="form-text">
+        <template v-if="powerInhibitors.supported">
+          {{ $t('config.power_inhibitors_snapshot', {
+            sleepIdle: $t(powerInhibitors.sleepIdle ? 'config.power_inhibitor_active' : 'config.power_inhibitor_inactive'),
+            shutdown: $t(powerInhibitors.shutdown ? 'config.power_inhibitor_active' : 'config.power_inhibitor_inactive')
+          }) }}
+        </template>
+        <template v-else>{{ $t('config.power_inhibitors_unsupported') }}</template>
+      </div>
+    </template>
   </div>
 </template>
 

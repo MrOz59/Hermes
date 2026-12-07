@@ -477,6 +477,33 @@ an already-running stream.
   </tbody>
 </table>
 
+### inhibit_sleep_idle
+
+On Linux, request a systemd-logind block inhibitor for sleep and automatic idle actions
+while at least one client is streaming. This setting is independent of desktop
+screen-lock inhibition.
+
+| Default | Example |
+| --- | --- |
+| `disabled` | `inhibit_sleep_idle = enabled` |
+
+### inhibit_shutdown
+
+On Linux, request a systemd-logind block inhibitor for normal shutdown and reboot
+requests while at least one client is streaming. Enable this setting separately if
+you want to protect active streams from planned host maintenance.
+
+| Default | Example |
+| --- | --- |
+| `disabled` | `inhibit_shutdown = enabled` |
+
+Both settings use the system D-Bus and require logind and permission to acquire
+the requested inhibitor. Hermes releases its inhibitors when the last stream ends
+or Hermes exits. A failed request is logged and streaming continues. The General
+tab shows which inhibitors Hermes held when the page was loaded. Use **Save and
+Apply** to restart Hermes after changing either setting. Before maintenance,
+disconnect all streaming clients or disable shutdown protection and apply the change.
+
 ## Input
 
 ### controller

@@ -685,7 +685,15 @@
         "wan_encryption_mode_2": "Require video and audio encryption",
         "wan_encryption_mode_desc": "This determines when encryption will be used when streaming over the Internet. Encryption can reduce streaming performance, particularly on less powerful hosts and clients.",
         "inhibit_screen_lock": "Inhibit Screen Locking",
-        "inhibit_screen_lock_desc": "Prevent idle-triggered screen locking while a client is connected (Linux only). Requires an org.freedesktop.ScreenSaver service on the desktop's D-Bus session bus. Does not override manual or policy-enforced locking. Save and Apply to restart Hermes after changing this option."
+        "inhibit_screen_lock_desc": "Prevent idle-triggered screen locking while a client is connected (Linux only). Requires an org.freedesktop.ScreenSaver service on the desktop's D-Bus session bus. Does not override manual or policy-enforced locking. Save and Apply to restart Hermes after changing this option.",
+        "inhibit_sleep_idle": "Prevent Sleep While Streaming",
+        "inhibit_sleep_idle_desc": "Ask systemd-logind to block sleep and idle actions while a streaming client is connected. Use Save and Apply to apply changes.",
+        "inhibit_shutdown": "Prevent Shutdown While Streaming",
+        "inhibit_shutdown_desc": "Ask systemd-logind to block normal shutdown and reboot requests while a streaming client is connected. Disconnect all clients or disable this setting and use Save and Apply before maintenance.",
+        "power_inhibitors_snapshot": "At page load, sleep and idle protection was {sleepIdle}, and shutdown protection was {shutdown}.",
+        "power_inhibitor_active": "active",
+        "power_inhibitor_inactive": "inactive",
+        "power_inhibitors_unsupported": "This Hermes build does not support systemd-logind power inhibitors."
     },
     "feed": {
         "learn_more": "Learn more"

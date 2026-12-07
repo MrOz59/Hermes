@@ -294,6 +294,9 @@ namespace config {
     /// inhibition is held through org.freedesktop.ScreenSaver on the D-Bus
     /// session bus.
     bool inhibit_screen_lock;
+    /// Independent systemd-logind inhibitors held while at least one stream is active.
+    bool inhibit_sleep_idle;
+    bool inhibit_shutdown;
   };
 
   extern video_t video;

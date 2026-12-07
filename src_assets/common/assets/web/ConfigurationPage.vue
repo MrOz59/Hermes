@@ -10,7 +10,7 @@ import AudioVideo from './configs/tabs/AudioVideo.vue'
 import ContainerEncoders from './configs/tabs/ContainerEncoders.vue'
 import {$tp, usePlatformI18n} from './platform-i18n'
 
-import type { ClipboardStatus, Configuration, ConfigurationResponse, EvdiStatus, HermesKmsStatus, PreparationCommand, ServerCommand } from './config-types'
+import type { ClipboardStatus, Configuration, ConfigurationResponse, EvdiStatus, HermesKmsStatus, PowerInhibitorStatus, PreparationCommand, ServerCommand } from './config-types'
 
 interface ConfigurationTab {
   id: string;
@@ -58,6 +58,7 @@ export default defineComponent({
       hermesKmsDiagnostic: "",
       hermesKmsInfo: null as HermesKmsStatus | null,
       clipboardInfo: null as ClipboardStatus | null,
+      powerInhibitors: null as PowerInhibitorStatus | null,
       global_prep_cmd: [] as PreparationCommand[],
       global_state_cmd: [] as PreparationCommand[],
       server_cmd: [] as ServerCommand[],
@@ -79,6 +80,8 @@ export default defineComponent({
             "enable_pairing": "enabled",
             "enable_discovery": "enabled",
             "inhibit_screen_lock": "disabled",
+            "inhibit_sleep_idle": "disabled",
+            "inhibit_shutdown": "disabled",
           },
         },
         {
@@ -244,7 +247,7 @@ export default defineComponent({
     })
       .then((r) => r.json())
       .then((r: ConfigurationResponse) => {
-        const { platform, evdiSetupRequired, evdiDiagnostic, evdiInfo, hermesKmsDiagnostic, hermesKmsInfo, clipboardInfo, ...editable } = r;
+        const { platform, evdiSetupRequired, evdiDiagnostic, evdiInfo, hermesKmsDiagnostic, hermesKmsInfo, clipboardInfo, powerInhibitors, ...editable } = r;
         this.platform = platform;
         this.evdiSetupRequired = evdiSetupRequired ?? false;
         this.evdiDiagnostic = evdiDiagnostic ?? "";
@@ -252,6 +255,7 @@ export default defineComponent({
         this.hermesKmsDiagnostic = hermesKmsDiagnostic ?? "";
         this.hermesKmsInfo = hermesKmsInfo ?? null;
         this.clipboardInfo = clipboardInfo ?? null;
+        this.powerInhibitors = powerInhibitors ?? null;
 
         // These fields are computed by the server and must not be saved.
         for (const field of ['status', 'version', 'version_commit', 'vdisplayStatus', 'preloginInfo']) {
@@ -471,6 +475,7 @@ export default defineComponent({
         <!-- General Tab -->
         <general
           v-if="currentTab === 'general'"
+          :power-inhibitors="powerInhibitors"
           :config="config"
           :global-prep-cmd="global_prep_cmd"
           :global-state-cmd="global_state_cmd"

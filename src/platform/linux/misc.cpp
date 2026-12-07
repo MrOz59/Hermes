@@ -58,6 +58,7 @@
 #include "process_group.h"
 #include "service_lifecycle.h"
 #include "session_attach.h"
+#include "stream_power_inhibitors.h"
 #include "src/config.h"
 #include "src/entry_handler.h"
 #include "src/logging.h"
@@ -992,12 +993,14 @@ std::string get_local_ip_for_gateway() {
   }  // namespace
 
   void streaming_will_start() {
+    set_stream_power_inhibitors(config::sunshine.inhibit_sleep_idle, config::sunshine.inhibit_shutdown);
     if (config::sunshine.inhibit_screen_lock) {
       inhibit_screen_lock();
     }
   }
 
   void streaming_will_stop() {
+    set_stream_power_inhibitors(false, false);
     // Uninhibit even when the setting was just turned off, so the bus
     // connection cannot outlive the configuration that opened it.
     uninhibit_screen_lock();

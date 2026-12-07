@@ -420,6 +420,7 @@ namespace config {
       "hermesKmsDiagnostic",
       "hermesKmsInfo",
       "platform",
+      "powerInhibitors",
       "preloginInfo",
       "status",
       "streamPorts",

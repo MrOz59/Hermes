@@ -24,6 +24,7 @@ interface SavedClient {
   undo?: ClientCommand[];
   allow_client_commands: boolean;
   always_use_virtual_display: boolean;
+  allow_direct_internet?: boolean;
   enable_legacy_ordering: boolean;
 }
 
@@ -35,6 +36,7 @@ interface Client extends Omit<SavedClient, 'perm'> {
   editDisplayMode: string;
   editAllowClientCommands: boolean;
   editAlwaysUseVirtualDisplay: boolean;
+  editAllowDirectInternet: boolean;
   editEnableLegacyOrdering: boolean;
   edit_do: ClientCommand[];
   edit_undo: ClientCommand[];
@@ -453,6 +455,7 @@ export default defineComponent({
       client.editAllowClientCommands = client.allow_client_commands;
       client.editEnableLegacyOrdering = client.enable_legacy_ordering;
       client.editAlwaysUseVirtualDisplay = client.always_use_virtual_display;
+      client.editAllowDirectInternet = client.allow_direct_internet ?? false;
       client.editDisplayMode = client.display_mode;
       client.edit_do = JSON.parse(JSON.stringify(client.do || []));
       client.edit_undo = JSON.parse(JSON.stringify(client.undo || []));
@@ -469,6 +472,7 @@ export default defineComponent({
       client.editAllowClientCommands = client.allow_client_commands;
       client.editEnableLegacyOrdering = client.enable_legacy_ordering;
       client.editAlwaysUseVirtualDisplay = client.always_use_virtual_display;
+      client.editAllowDirectInternet = client.allow_direct_internet ?? false;
     },
     saveClient(client: Client) {
       client.editing = false;
@@ -480,6 +484,7 @@ export default defineComponent({
         allow_client_commands: client.editAllowClientCommands,
         enable_legacy_ordering: client.editEnableLegacyOrdering,
         always_use_virtual_display: client.editAlwaysUseVirtualDisplay,
+        allow_direct_internet: client.editAllowDirectInternet,
         perm: client.editPerm & permissionMapping._all,
         do: client.edit_do.reduce<ClientCommand[]>((filtered, {cmd: _cmd, elevated}) => {
           const cmd = _cmd.trim()
@@ -677,6 +682,7 @@ export default defineComponent({
               undo,
               allow_client_commands,
               always_use_virtual_display,
+              allow_direct_internet = false,
               enable_legacy_ordering
             }) => {
               const permInt = Number.parseInt(String(perm), 10);
@@ -692,6 +698,7 @@ export default defineComponent({
                 editDisplayMode: display_mode,
                 editAllowClientCommands: allow_client_commands,
                 editAlwaysUseVirtualDisplay: always_use_virtual_display,
+                editAllowDirectInternet: allow_direct_internet,
                 editEnableLegacyOrdering: enable_legacy_ordering,
                 edit_do: [],
                 edit_undo: [],
@@ -699,7 +706,8 @@ export default defineComponent({
                 undo,
                 allow_client_commands,
                 enable_legacy_ordering,
-                always_use_virtual_display
+                always_use_virtual_display,
+                allow_direct_internet
               }
             })
             currentEditingClient = null;
@@ -847,8 +855,20 @@ export default defineComponent({
                 <button v-for="perm in group.permissions" class="my-1 btn btn-sm" :disabled="isSuppressed(client.editPerm, perm.name, perm.suppressed_by)" :class="(isSuppressed(client.editPerm, perm.name, perm.suppressed_by) || checkPermission(client.editPerm, perm.name)) ? 'btn-success' : 'btn-outline-secondary'" @click="togglePermission(client, perm.name)">
                   {{ $t(`permissions.${perm.name}`) }}
                 </button>
+                <button v-if="group.name === 'Action'"
+                        type="button"
+                        class="my-1 btn btn-sm"
+                        :class="client.editAllowDirectInternet ? 'btn-success' : 'btn-outline-secondary'"
+                        :aria-pressed="client.editAllowDirectInternet"
+                        :aria-describedby="`direct-internet-help-${client.uuid}`"
+                        @click="client.editAllowDirectInternet = !client.editAllowDirectInternet">
+                  {{ $t('permissions.allow_direct_internet') }}
+                </button>
               </div>
             </div>
+            <p :id="`direct-internet-help-${client.uuid}`" class="small text-secondary mt-2">
+              {{ $t('pin.allow_direct_internet_desc') }}
+            </p>
 
             <!-- Enable legacy ordering -->
             <Checkbox class="mb-3"

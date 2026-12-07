@@ -50,6 +50,7 @@ namespace rtsp_stream {
     std::string device_name;
     std::string unique_id;
     crypto::PERM perm;
+    std::shared_ptr<const crypto::named_cert_t> paired_client;
 
     bool input_only;
     bool host_audio;

@@ -6,6 +6,7 @@
 
 // standard includes
 #include <array>
+#include <atomic>
 
 // lib includes
 #include <list>
@@ -107,6 +108,7 @@ namespace crypto {
     bool enable_legacy_ordering;
     bool allow_client_commands;
     bool always_use_virtual_display;
+    std::atomic_bool allow_direct_internet {false};  ///< Shared by HTTPS and pending RTSP sessions.
   };
 
   using p_named_cert_t = std::shared_ptr<named_cert_t>;

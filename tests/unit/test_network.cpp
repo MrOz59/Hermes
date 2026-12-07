@@ -37,6 +37,22 @@ TEST(MediaEncryptionPolicy, EnforcesAdminChoiceAcrossAllClientMediaCombinations)
   }
 }
 
+TEST(PairedClientOrigin, RequiresApprovalForPublicIpv4AndIpv6) {
+  using boost::asio::ip::make_address;
+  for (const auto *remote : {"192.0.2.24", "::ffff:192.0.2.24", "2001:db8:ffff::24"}) {
+    EXPECT_FALSE(net::paired_client_origin_allowed(false, make_address(remote)));
+    EXPECT_TRUE(net::paired_client_origin_allowed(true, make_address(remote)));
+  }
+}
+
+TEST(PairedClientOrigin, KeepsLocalAndVpnRoutesEligible) {
+  using boost::asio::ip::make_address;
+  for (const auto *local : {"127.0.0.1", "192.168.1.24", "100.100.0.24", "::1", "fd7a:115c:a1e0::24"}) {
+    EXPECT_TRUE(net::paired_client_origin_allowed(false, make_address(local)));
+    EXPECT_TRUE(net::paired_client_origin_allowed(true, make_address(local)));
+  }
+}
+
 struct MdnsInstanceNameTest: testing::TestWithParam<std::tuple<std::string, std::string>> {};
 
 TEST_P(MdnsInstanceNameTest, Run) {

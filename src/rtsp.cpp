@@ -1450,7 +1450,13 @@ namespace rtsp_stream {
       return;
     }
 
-    const auto encryption_mode = net::encryption_mode_for_address(sock.remote_endpoint().address());
+    const auto peer_address = sock.remote_endpoint().address();
+    if (session.paired_client && !net::paired_client_origin_allowed(session.paired_client->allow_direct_internet.load(), peer_address)) {
+      respond(sock, session, &option, 403, "Forbidden", req->sequenceNumber, {});
+      return;
+    }
+
+    const auto encryption_mode = net::encryption_mode_for_address(peer_address);
     const auto encryption_rejection = net::media_encryption_rejection(
       encryption_mode, config.encryptionFlagsEnabled & SS_ENC_VIDEO, config.encryptionFlagsEnabled & SS_ENC_AUDIO
     );
@@ -1492,7 +1498,7 @@ namespace rtsp_stream {
 
     auto stream_session = stream::session::alloc(config, session);
     server->insert(stream_session);
-    if (stream::session::start(*stream_session, sock.remote_endpoint().address().to_string())) {
+    if (stream::session::start(*stream_session, peer_address.to_string())) {
       BOOST_LOG(error) << "Failed to start a streaming session"sv;
 
       server->remove(stream_session);

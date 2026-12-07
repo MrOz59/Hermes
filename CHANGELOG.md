@@ -11,6 +11,10 @@ run `scripts/bump-version.sh <major|minor|patch>` — it moves everything under
 
 ## [Unreleased]
 
+### Documentation
+
+- Explain how the systemd administrator override applies to the streaming shutdown inhibitor.
+
 ### Fixed
 
 - Allow touch and keyboard reordering of apps and make it possible to drop an app at either end of the list.

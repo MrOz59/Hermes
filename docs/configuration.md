@@ -492,6 +492,8 @@ screen-lock inhibition.
 On Linux, request a systemd-logind block inhibitor for normal shutdown and reboot
 requests while at least one client is streaming. Enable this setting separately if
 you want to protect active streams from planned host maintenance.
+An administrator can still override the inhibitor with
+`systemctl poweroff --check-inhibitors=no`, which interrupts active streams.
 
 | Default | Example |
 | --- | --- |

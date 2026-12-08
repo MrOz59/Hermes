@@ -376,6 +376,7 @@ namespace nvhttp {
         named_cert_node["display_mode"] = named_cert_p->display_mode;
         named_cert_node["perm"] = static_cast<uint32_t>(named_cert_p->perm);
         named_cert_node["enable_legacy_ordering"] = named_cert_p->enable_legacy_ordering;
+        named_cert_node["allow_direct_internet"] = named_cert_p->allow_direct_internet.load();
         named_cert_node["allow_client_commands"] = named_cert_p->allow_client_commands;
         named_cert_node["always_use_virtual_display"] = named_cert_p->always_use_virtual_display;
 
@@ -480,6 +481,7 @@ namespace nvhttp {
         named_cert_p->enable_legacy_ordering = el.value("enable_legacy_ordering", true);
         named_cert_p->allow_client_commands = el.value("allow_client_commands", true);
         named_cert_p->always_use_virtual_display = el.value("always_use_virtual_display", false);
+        named_cert_p->allow_direct_internet = el.value("allow_direct_internet", false);
         // Load command entries for "do" and "undo" keys.
         named_cert_p->do_cmds = extract_command_entries(el, "do");
         named_cert_p->undo_cmds = extract_command_entries(el, "undo");
@@ -487,7 +489,11 @@ namespace nvhttp {
       }
     }
 
-    // Clear any existing certificate chain and add the imported certificates.
+    // A pending RTSP launch may still hold a record from the old chain.
+    // Require a fresh authorized launch on WAN after its record is replaced.
+    for (const auto &device : client_root.named_devices) {
+      device->allow_direct_internet = false;
+    }
     cert_chain.clear();
     for (auto &named_cert : client.named_devices) {
       cert_chain.add(named_cert);
@@ -834,6 +840,24 @@ namespace nvhttp {
     return (crypto::named_cert_t*)request->userp.get();
   }
 
+  template <class Handler>
+  auto require_paired_client_origin(Handler handler) {
+    return [handler = std::move(handler)](resp_https_t response, req_https_t request) {
+      if (net::paired_client_origin_allowed(get_verified_cert(request)->allow_direct_internet.load(), request->remote_endpoint().address())) {
+        handler(response, request);
+        return;
+      }
+
+      pt::ptree tree;
+      tree.put("root.<xmlattr>.status_code", 403);
+      tree.put("root.<xmlattr>.status_message", "Direct Internet connections are disabled for this device in Hermes Device Management.");
+      std::ostringstream data;
+      pt::write_xml(data, tree);
+      response->write(data.str());
+      response->close_connection_after_response = true;
+    };
+  }
+
   template <class T>
   void print_req(std::shared_ptr<typename SimpleWeb::ServerBase<T>::Request> request) {
     BOOST_LOG(debug) << "TUNNEL :: "sv << tunnel<T>::to_string;
@@ -1176,7 +1200,8 @@ namespace nvhttp {
       tree.put("root.mac", platf::get_mac_address(net::addr_to_normalized_string(local_endpoint.address())));
 
       auto named_cert_p = get_verified_cert(request);
-      if (!!(named_cert_p->perm & PERM::server_cmd)) {
+      const bool origin_allowed = net::paired_client_origin_allowed(named_cert_p->allow_direct_internet.load(), request->remote_endpoint().address());
+      if (origin_allowed && !!(named_cert_p->perm & PERM::server_cmd)) {
         pt::ptree& root_node = tree.get_child("root");
 
         if (config::sunshine.server_cmds.size() > 0) {
@@ -1192,6 +1217,7 @@ namespace nvhttp {
       }
 
       tree.put("root.Permission", std::to_string((uint32_t)named_cert_p->perm));
+      tree.put("root.HermesClientOriginAllowed", origin_allowed);
 
       tree.put("root.VirtualDisplayCapable", true);
       tree.put("root.HermesHevcHdr10Plus", std::string {video::hevc_hdr10plus_status()});
@@ -1302,6 +1328,7 @@ namespace nvhttp {
       named_cert_node["display_mode"] = named_cert->display_mode;
       named_cert_node["perm"] = static_cast<uint32_t>(named_cert->perm);
       named_cert_node["enable_legacy_ordering"] = named_cert->enable_legacy_ordering;
+      named_cert_node["allow_direct_internet"] = named_cert->allow_direct_internet.load();
       named_cert_node["allow_client_commands"] = named_cert->allow_client_commands;
       named_cert_node["always_use_virtual_display"] = named_cert->always_use_virtual_display;
 
@@ -1572,6 +1599,7 @@ namespace nvhttp {
 
     host_audio = util::from_view(get_arg(args, "localAudioPlayMode"));
     auto launch_session = make_launch_session(host_audio, is_input_only, args, named_cert_p);
+    launch_session->paired_client = std::static_pointer_cast<crypto::named_cert_t>(request->userp);
     launch_session->dolby_vision_game = requested_app && requested_app->dolby_vision_game;
     launch_session->game_hdr_mapping = requested_app && requested_app->game_hdr_mapping;
     if (!is_input_only) {
@@ -1941,6 +1969,7 @@ namespace nvhttp {
       host_audio = util::from_view(get_arg(args, "localAudioPlayMode"));
     }
     auto launch_session = make_launch_session(host_audio, false, args, named_cert_p);
+    launch_session->paired_client = std::static_pointer_cast<crypto::named_cert_t>(request->userp);
     const auto &apps = proc::proc.get_apps();
     const auto current_app = std::ranges::find(apps, std::to_string(current_appid), &proc::ctx_t::id);
     launch_session->dolby_vision_game = current_app != apps.end() && current_app->dolby_vision_game;
@@ -2417,17 +2446,17 @@ namespace nvhttp {
     https_server.default_resource["GET"] = not_found<SunshineHTTPS>;
     https_server.resource["^/serverinfo$"]["GET"] = serverinfo<SunshineHTTPS>;
     https_server.resource["^/pair$"]["GET"] = pair<SunshineHTTPS>;
-    https_server.resource["^/applist$"]["GET"] = applist;
-    https_server.resource["^/appasset$"]["GET"] = appasset;
-    https_server.resource["^/launch$"]["GET"] = [&host_audio](auto resp, auto req) {
+    https_server.resource["^/applist$"]["GET"] = require_paired_client_origin(applist);
+    https_server.resource["^/appasset$"]["GET"] = require_paired_client_origin(appasset);
+    https_server.resource["^/launch$"]["GET"] = require_paired_client_origin([&host_audio](auto resp, auto req) {
       launch(host_audio, resp, req);
-    };
-    https_server.resource["^/resume$"]["GET"] = [&host_audio](auto resp, auto req) {
+    });
+    https_server.resource["^/resume$"]["GET"] = require_paired_client_origin([&host_audio](auto resp, auto req) {
       resume(host_audio, resp, req);
-    };
-    https_server.resource["^/cancel$"]["GET"] = cancel;
-    https_server.resource["^/actions/clipboard$"]["GET"] = getClipboard;
-    https_server.resource["^/actions/clipboard$"]["POST"] = setClipboard;
+    });
+    https_server.resource["^/cancel$"]["GET"] = require_paired_client_origin(cancel);
+    https_server.resource["^/actions/clipboard$"]["GET"] = require_paired_client_origin(getClipboard);
+    https_server.resource["^/actions/clipboard$"]["POST"] = require_paired_client_origin(setClipboard);
 
     https_server.config.reuse_address = true;
     https_server.config.address = net::af_to_any_address_string(address_family);
@@ -2491,6 +2520,9 @@ namespace nvhttp {
 
   void
   erase_all_clients() {
+    for (const auto &device : client_root.named_devices) {
+      device->allow_direct_internet = false;
+    }
     client_t client;
     client_root = client;
     cert_chain.clear();
@@ -2537,7 +2569,8 @@ namespace nvhttp {
     const crypto::PERM newPerm,
     const bool enable_legacy_ordering,
     const bool allow_client_commands,
-    const bool always_use_virtual_display
+    const bool always_use_virtual_display,
+    std::optional<bool> allow_direct_internet
   ) {
     find_and_udpate_session_info(uuid, name, newPerm);
 
@@ -2554,6 +2587,9 @@ namespace nvhttp {
         named_cert_p->enable_legacy_ordering = enable_legacy_ordering;
         named_cert_p->allow_client_commands = allow_client_commands;
         named_cert_p->always_use_virtual_display = always_use_virtual_display;
+        if (allow_direct_internet.has_value()) {
+          named_cert_p->allow_direct_internet = *allow_direct_internet;
+        }
         save_state();
         return true;
       }
@@ -2567,6 +2603,7 @@ namespace nvhttp {
     client_t &client = client_root;
     for (auto it = client.named_devices.begin(); it != client.named_devices.end();) {
       if ((*it)->uuid == uuid) {
+        (*it)->allow_direct_internet = false;
         it = client.named_devices.erase(it);
         removed = true;
       } else {

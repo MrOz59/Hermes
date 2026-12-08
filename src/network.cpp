@@ -129,6 +129,10 @@ namespace net {
     return on_link(to_raw_address(addr), links) ? LAN : WAN;
   }
 
+  bool paired_client_origin_allowed(bool allow_direct_internet, const ip::address &peer) {
+    return allow_direct_internet || from_address(addr_to_normalized_string(peer)) != WAN;
+  }
+
   std::vector<interface_address_t> interface_addresses() {
     std::vector<interface_address_t> result;
     ifaddrs *list = nullptr;

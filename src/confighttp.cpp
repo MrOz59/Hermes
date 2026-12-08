@@ -1552,7 +1552,8 @@ namespace confighttp {
    *   "display_mode": "1920x1080x59.94",
    *   "do": [ { "cmd": "<command>", "elevated": false }, ... ],
    *   "undo": [ { "cmd": "<command>", "elevated": false }, ... ],
-   *   "perm": <uint32_t>
+   *   "perm": <uint32_t>,
+   *   "allow_direct_internet": false
    * }
    * @endcode
    */
@@ -1574,6 +1575,10 @@ namespace confighttp {
       bool enable_legacy_ordering = input_tree.value("enable_legacy_ordering", true);
       bool allow_client_commands = input_tree.value("allow_client_commands", true);
       bool always_use_virtual_display = input_tree.value("always_use_virtual_display", false);
+      std::optional<bool> allow_direct_internet;
+      if (input_tree.contains("allow_direct_internet")) {
+        allow_direct_internet = input_tree.at("allow_direct_internet").get<bool>();
+      }
       auto do_cmds = nvhttp::extract_command_entries(input_tree, "do");
       auto undo_cmds = nvhttp::extract_command_entries(input_tree, "undo");
       auto perm = static_cast<crypto::PERM>(input_tree.value("perm", static_cast<uint32_t>(crypto::PERM::_no)) & static_cast<uint32_t>(crypto::PERM::_all));
@@ -1586,7 +1591,8 @@ namespace confighttp {
         perm,
         enable_legacy_ordering,
         allow_client_commands,
-        always_use_virtual_display
+        always_use_virtual_display,
+        allow_direct_internet
       );
       send_response(response, output_tree);
     } catch (std::exception &e) {
@@ -1805,10 +1811,22 @@ namespace confighttp {
     response->write(status, output.dump(), headers);
   }
 
-  bool authenticate_hestia_client(resp_https_t response, req_https_t request, crypto::PERM permission, const char *operation) {
+  std::shared_ptr<crypto::named_cert_t> authenticate_hestia_paired_client(const resp_https_t &response, const req_https_t &request) {
     auto client = std::static_pointer_cast<crypto::named_cert_t>(request->userp);
     if (!client) {
       send_hestia_error(response, SimpleWeb::StatusCode::client_error_unauthorized, "unauthorized", "A paired client certificate is required");
+      return {};
+    }
+    if (!net::paired_client_origin_allowed(client->allow_direct_internet.load(), request->remote_endpoint().address())) {
+      send_hestia_error(response, SimpleWeb::StatusCode::client_error_forbidden, "wan_access_disabled", "Direct Internet connections are disabled for this device in Hermes Device Management.");
+      return {};
+    }
+    return client;
+  }
+
+  bool authenticate_hestia_client(resp_https_t response, req_https_t request, crypto::PERM permission, const char *operation) {
+    auto client = authenticate_hestia_paired_client(response, request);
+    if (!client) {
       return false;
     }
 
@@ -1819,14 +1837,6 @@ namespace confighttp {
     }
 
     return true;
-  }
-
-  std::shared_ptr<crypto::named_cert_t> authenticate_hestia_paired_client(resp_https_t response, req_https_t request) {
-    auto client = std::static_pointer_cast<crypto::named_cert_t>(request->userp);
-    if (!client) {
-      send_hestia_error(response, SimpleWeb::StatusCode::client_error_unauthorized, "unauthorized", "A paired client certificate is required");
-    }
-    return client;
   }
 
   void start_hestia_media_probe(resp_https_t response, req_https_t request) {

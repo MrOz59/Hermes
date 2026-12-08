@@ -816,9 +816,11 @@
         "server_cmd": "Server Command",
         "list": "List Apps",
         "view": "View Streams",
-        "launch": "Launch Apps"
+        "launch": "Launch Apps",
+        "allow_direct_internet": "Allow Direct Internet Connections"
     },
     "pin": {
+        "allow_direct_internet_desc": "Allow this paired device to use Hermes from a public Internet address. Off by default. The device still needs a reachable route to this host.",
         "allow_client_commands": "Allow client commands",
         "allow_client_commands_desc": "Allow client commands to be executed when connecting to this device.",
         "always_use_virtual_display": "Always create virtual display",
@@ -857,7 +859,7 @@
         "otp_pair_now": "PIN generated successfully, do you want to pair now?",
         "device_management": "Device Management",
         "device_management_desc": "Manage your paired devices and their permissions.",
-        "device_management_warning": "The first paired device will have full permissions by default. Other newly paired devices will have limited permissions set by default.",
+        "device_management_warning": "The first paired device starts with full local permissions. Other newly paired devices start with limited permissions. Direct Internet connections are off for every device by default.",
         "save_client_error": "Error while saving client: ",
         "sessions": "Isolated sessions",
         "sessions_desc": "Sessions running on this host right now. An isolated session outlives the stream that started it, so a client can come back to the desktop it left - which also means one can be left running with nobody attached. Ending a session does not unpair the client and does not remove its files.",

@@ -63,6 +63,9 @@ namespace net {
    */
   net_e from_address(const std::string_view &view);
 
+  /** Apply WAN approval to the peer of a certificate-authenticated client. */
+  bool paired_client_origin_allowed(bool allow_direct_internet, const boost::asio::ip::address &peer);
+
   /**
    * @brief Classify an address against the given interface subnets.
    * @details from_address() with the subnets passed in instead of read from

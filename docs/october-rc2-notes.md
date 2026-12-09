@@ -53,7 +53,7 @@ Continue using the existing release candidates:
 
 - [Hestia RC1](https://github.com/MrOz59/Hestia/releases/tag/october-2026-rc1)
 - [Hestia-Android RC1](https://github.com/MrOz59/Hestia-Android/releases/tag/october-2026-rc1)
-- [Hermes-KMS RC1](https://github.com/MrOz59/Hermes-KMS/releases/tag/october-2026-rc1)
+- [Hermes-KMS RC1](https://github.com/Open-Pantheon/Hermes-KMS/releases/tag/october-2026-rc1)
 
 This Hermes packaging update does not require updating those components.
 

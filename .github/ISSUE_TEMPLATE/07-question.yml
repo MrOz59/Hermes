@@ -10,12 +10,12 @@ body:
 
         These answer most questions faster than waiting for a reply:
 
-        - [Getting started](https://github.com/MrOz59/Hermes/blob/main/docs/getting_started.md) - installation, the
+        - [Getting started](https://github.com/Open-Pantheon/Hermes/blob/main/docs/getting_started.md) - installation, the
           systemd user service, the session environment, Game Mode.
-        - [Configuration](https://github.com/MrOz59/Hermes/blob/main/docs/configuration.md) - every setting.
-        - [Compatibility](https://github.com/MrOz59/Hermes/blob/main/docs/compatibility.md) - what is verified,
+        - [Configuration](https://github.com/Open-Pantheon/Hermes/blob/main/docs/configuration.md) - every setting.
+        - [Compatibility](https://github.com/Open-Pantheon/Hermes/blob/main/docs/compatibility.md) - what is verified,
           what is expected to work, and what is known broken.
-        - [Troubleshooting](https://github.com/MrOz59/Hermes/blob/main/docs/troubleshooting.md) - common failures.
+        - [Troubleshooting](https://github.com/Open-Pantheon/Hermes/blob/main/docs/troubleshooting.md) - common failures.
 
         Please still fill in the system information below. Most questions about streaming cannot be answered without
         knowing the compositor, the GPU and the backend - the answer is different for each of them.

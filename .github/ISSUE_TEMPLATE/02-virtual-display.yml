@@ -15,7 +15,7 @@ body:
 
         - **Hyprland** does not use a virtual DRM device at all. It gets its own headless output, so Hermes-KMS and
           EVDI are both unusable there - see
-          [compatibility.md](https://github.com/MrOz59/Hermes/blob/main/docs/compatibility.md#hyprland--verified-through-its-own-headless-output).
+          [compatibility.md](https://github.com/Open-Pantheon/Hermes/blob/main/docs/compatibility.md#hyprland--verified-through-its-own-headless-output).
         - **Exclusive mode** (`isolated_virtual_display_option`) is only fully supported on KDE Plasma / KWin.
           On GNOME there is no interface to turn the physical outputs off, and Hermes says so in a warning.
         - The `hermes_kms` module must be loaded with `initial_enabled=0`. Older driver packages wrote
@@ -30,7 +30,7 @@ body:
       options:
         - label: I searched the open and closed issues and did not find this problem.
           required: true
-        - label: I checked the compositor table in [docs/compatibility.md](https://github.com/MrOz59/Hermes/blob/main/docs/compatibility.md) for my compositor.
+        - label: I checked the compositor table in [docs/compatibility.md](https://github.com/Open-Pantheon/Hermes/blob/main/docs/compatibility.md) for my compositor.
           required: true
 
   - type: dropdown

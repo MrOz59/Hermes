@@ -26,6 +26,7 @@
 
 // local includes
 #include "config.h"
+#include "device_name.h"
 #include "display_device.h"
 #include "file_handler.h"
 #include "globals.h"
@@ -353,24 +354,13 @@ namespace nvhttp {
     nlohmann::json named_cert_nodes = nlohmann::json::array();
 
     std::unordered_set<std::string> unique_certs;
-    std::unordered_map<std::string, int> name_counts;
+    device_name_deduplicator device_names;
 
     for (auto &named_cert_p : client.named_devices) {
       // Only add each unique certificate once.
       if (unique_certs.insert(named_cert_p->cert).second) {
         nlohmann::json named_cert_node = nlohmann::json::object();
-        std::string base_name = named_cert_p->name;
-        // Remove any pending id suffix (e.g., " (2)") if present.
-        size_t pos = base_name.find(" (");
-        if (pos != std::string::npos) {
-          base_name = base_name.substr(0, pos);
-        }
-        int count = name_counts[base_name]++;
-        std::string final_name = base_name;
-        if (count > 0) {
-          final_name += " (" + std::to_string(count + 1) + ")";
-        }
-        named_cert_node["name"] = final_name;
+        named_cert_node["name"] = device_names.unique(named_cert_p->name);
         named_cert_node["cert"] = named_cert_p->cert;
         named_cert_node["uuid"] = named_cert_p->uuid;
         named_cert_node["display_mode"] = named_cert_p->display_mode;

@@ -15,7 +15,10 @@ check() {
     : > output
     EVENT="$event" REF="$ref" BASE="$before" BEFORE="$before" HEAD="$(git rev-parse HEAD)" GITHUB_OUTPUT="$tmp/output" \
         bash "$root/scripts/ci/classify-build-changes.sh"
-    [[ "$(cat output)" == "$expected" ]]
+    if [[ "$(cat output)" != "$expected" ]]; then
+        printf 'Unexpected CI plan for %s %s (base %s)\nExpected:\n%s\nActual:\n%s\n' "$event" "$ref" "$before" "$expected" "$(cat output)" >&2
+        return 1
+    fi
 }
 commit_path() {
     git reset --hard -q "$base"
@@ -39,6 +42,7 @@ check pull_request refs/pull/1/merge "$base" "$web"
 check push refs/heads/main "$base" "$full"
 commit_path src/test.cpp
 check pull_request refs/pull/1/merge "$base" "$full"
+mkdir -p docs
 git mv src/test.cpp docs/test.cpp
 git commit -qm rename
 check pull_request refs/pull/1/merge "$base" "$docs"

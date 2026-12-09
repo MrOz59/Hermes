@@ -131,4 +131,4 @@ fi
 git -C "$WORKTREE" commit --quiet -m "feed: update announcements"
 git -C "$WORKTREE" push --quiet "$REMOTE" "$BRANCH"
 echo "Published to $REMOTE/$BRANCH."
-echo "Live at https://raw.githubusercontent.com/MrOz59/Hermes/$BRANCH/feed.json within a few minutes."
+echo "Live at https://raw.githubusercontent.com/Open-Pantheon/Hermes/$BRANCH/feed.json within a few minutes."

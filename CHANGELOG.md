@@ -20,6 +20,7 @@ run `scripts/bump-version.sh <major|minor|patch>` — it moves everything under
 - Answer a client's app artwork request with a 404 or 500 when the image is missing or can't be read, instead of a 200 reply with an invalid length and no image.
 - Allow touch and keyboard reordering of apps and make it possible to drop an app at either end of the list.
 - Keep a requested SDR stream in SDR when the login screen hands a Hermes-KMS display to KDE Plasma.
+- A Hermes started before login now probes its encoders at startup, without touching any output, so the first client to connect at the login screen sees HEVC, AV1 and HDR instead of H.264 only and can start in HDR.
 - Let the installer replace same-base Fedora Hermes-KMS packages with local RPMs built from the selected development commit, including the optional broker when installed.
 
 ### Added

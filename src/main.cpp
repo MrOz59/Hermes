@@ -267,22 +267,15 @@ int main(int argc, char *argv[]) {
   // display" error - which the Web UI shows as a startup failure - before the
   // fallback below had even run.
   const bool display_present = video::display_present();
-  // Started before anyone logged in, with no monitor, the only thing on screen
-  // is the login greeter. SDDM's greeter quits for good when its last output
-  // goes away, so the probe display's removal would leave nothing for the
-  // first client to log in on. Leave the greeter alone: the first session
-  // probes on the display it brings up.
-  const bool defer_probe = !display_present && !VDISPLAY::windowSystemAttached();
-  if (defer_probe) {
-    BOOST_LOG(info) << "No monitor is lit and no graphical session is attached; "
-                       "probing encoders when the first session brings up its virtual display."sv;
-  }
-  if (!defer_probe && (!display_present || video::probe_encoders())) {
-    // No screen could be opened - typically because every monitor is asleep.
+  if (!display_present || video::probe_encoders()) {
+    // No screen could be opened - typically because every monitor is asleep,
+    // or because Hermes started at boot, before the login greeter lit one.
     // A temporary virtual output would be a monitor plugged in and unplugged,
     // which wakes every display the compositor drives, at every start of
-    // Hermes. An encoder does not depend on a screen, so validate it on a
-    // display with nothing behind it instead.
+    // Hermes, and its removal would take the greeter's last output with it.
+    // An encoder does not depend on a screen, so validate it on a display with
+    // nothing behind it instead: no output is touched, and /serverinfo can
+    // report the codecs and HDR support the GPU has before the first session.
     BOOST_LOG(info) << "No screen to probe encoders on; probing them without one."sv;
     if (video::probe_encoders_without_display()) {
       BOOST_LOG(error) << "Video failed to find working encoder: allow probing but failed"sv;

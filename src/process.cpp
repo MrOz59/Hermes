@@ -2315,12 +2315,11 @@ exec "$@"
       if (self_ec) {
         return plasma_failed("cannot start: Hermes cannot resolve its own executable");
       }
-      // Startup leaves the encoders unprobed when nothing is on screen, and a
-      // probe can fail; capture needs a chosen encoder either way. Validate one
-      // before starting the desktop, without a screen, as startup would have:
-      // a temporary host output would wake the monitors this desktop leaves
-      // alone. A failure here cannot be ignored, as there is nothing to encode
-      // with.
+      // The startup probe can fail, and capture needs a chosen encoder.
+      // Validate one before starting the desktop, without a screen, as startup
+      // does: a temporary host output would wake the monitors this desktop
+      // leaves alone. A failure here cannot be ignored, as there is nothing to
+      // encode with.
       {
         std::lock_guard<std::mutex> probe_lock(encoder_probe_mutex);
         if (rtsp_stream::session_count() == 0 && video::probe_encoders_without_display()) {

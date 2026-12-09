@@ -9,16 +9,16 @@
 # Run it as the user Hermes will stream for, not as root; it asks sudo for the
 # steps that need it:
 #
-#   curl -fsSL https://raw.githubusercontent.com/MrOz59/Hermes/main/scripts/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/Open-Pantheon/Hermes/main/scripts/install.sh | bash
 #
 # or, from a checkout, `scripts/install.sh --help` for the options.
 set -euo pipefail
 
-HERMES_REPO="MrOz59/Hermes"
-KMS_REPO="MrOz59/Hermes-KMS"
+HERMES_REPO="Open-Pantheon/Hermes"
+KMS_REPO="Open-Pantheon/Hermes-KMS"
 KMS_RELEASE="v0.4.1"  # Stable release matching Hermes 0.8.0 and current nightlies / UAPI 14
 KMS_DEVELOPMENT_BRANCH="main"
-GAMESCOPE_REPO="MrOz59/gamescope"
+GAMESCOPE_REPO="Open-Pantheon/hermescope"
 GAMESCOPE_BRANCH="hermes"
 GAMESCOPE_RELEASE="hermes-nightly"
 GAMESCOPE_SOURCE_PREFIX="/opt/hermes-gamescope"

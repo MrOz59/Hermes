@@ -403,6 +403,58 @@ namespace {
     EXPECT_EQ(raw->runtime->active_device_count(), 2U);
   }
 
+  TEST_F(VirtualHidInputTest, RightAltRemappedToWinDoesNotAddAltToOtherKeys) {
+    auto platform = std::make_shared<platf::input_t>(new platf::input_raw_t("hermes-kms-1", fake_runtime()));
+    auto *raw = static_cast<platf::input_raw_t *>(platform->get());
+    auto client = std::make_unique<platf::client_input_raw_t>(*platform, fake_runtime());
+    auto stream = input::alloc_for_testing(mailbox, platform, std::move(client));
+    const auto drain = []() {
+      while (auto task = task_pool.pop()) {
+        (*task)->run();
+      }
+    };
+    auto cleanup = util::fail_guard([&]() {
+      if (stream) {
+        input::reset(stream);
+        drain();
+        stream.reset();
+      }
+      drain();
+    });
+    const auto send = [&](short key_code, char modifiers, std::uint32_t magic) {
+      NV_KEYBOARD_PACKET packet {};
+      packet.keyCode = util::endian::little(key_code);
+      packet.modifiers = modifiers;
+      packet.header.magic = util::endian::little(magic);
+      packet.header.size = util::endian::big(static_cast<std::uint32_t>(sizeof(packet) - sizeof(packet.header.size)));
+      const auto *bytes = reinterpret_cast<const std::uint8_t *>(&packet);
+      input::passthrough(stream, std::vector<std::uint8_t>(bytes, bytes + sizeof(packet)), crypto::PERM::_all_inputs);
+      drain();
+    };
+    config::input.key_repeat_delay = 0ms;
+    // What key_rightalt_to_key_win sets up.
+    config::input.keybindings[0xA5] = 0x5B;
+
+    // The client reports Alt while Right Alt is held.
+    send(0xA5, MODIFIER_ALT, KEY_DOWN_EVENT_MAGIC);
+    EXPECT_EQ(raw->keyboard->last_submitted_event().key_code, 0x5B);
+
+    // Win+L: only L reaches the host, without an Alt around it.
+    auto before = raw->keyboard->submit_count();
+    send(0x4C, MODIFIER_ALT, KEY_DOWN_EVENT_MAGIC);
+    EXPECT_EQ(raw->keyboard->submit_count() - before, 1U);
+    EXPECT_EQ(raw->keyboard->last_submitted_event().key_code, 0x4C);
+    EXPECT_TRUE(raw->keyboard->last_submitted_event().pressed);
+    send(0x4C, MODIFIER_ALT, KEY_UP_EVENT_MAGIC);
+    send(0xA5, 0, KEY_UP_EVENT_MAGIC);
+
+    // An Alt the client reports without Right Alt held is still added.
+    before = raw->keyboard->submit_count();
+    send(0x4C, MODIFIER_ALT, KEY_DOWN_EVENT_MAGIC);
+    EXPECT_EQ(raw->keyboard->submit_count() - before, 3U);
+    send(0x4C, MODIFIER_ALT, KEY_UP_EVENT_MAGIC);
+  }
+
   TEST_F(VirtualHidInputTest, DualSenseIdentityIsDistinctAcrossRuntimesAndStableWhenRequested) {
     platf::input_raw_t one {"hermes-kms-1", fake_runtime()};
     platf::input_raw_t two {"hermes-kms-12", fake_runtime()};

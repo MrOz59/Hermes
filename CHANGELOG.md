@@ -39,6 +39,7 @@ run `scripts/bump-version.sh <major|minor|patch>` — it moves everything under
 - Warn when a Plasma logout script stops Hermes on a host set to start it at boot (`hermes --prelogin enable`). Such a script, left from an older pre-login setup, stopped Hermes at every logout, so the login screen was never streamed and Hermes stayed down. The pre-login check in the log, `hermes --prelogin status` and the web UI now name the file and how to turn it off.
 - Keep HDR10+ on AV1 when the display reports HDR primaries but no mastering peak, as KWin does on a Hermes-KMS display with default settings, by assuming a 1000-nit mastering display.
 - Save an app's Exit Timeout of 0 as 0, which closes the app immediately, instead of replacing it with the 5 second default.
+- Send Right Alt + key as Win + key when Right Alt is mapped to the Win key, instead of Win + Alt + key. The client still reports Alt while Right Alt is held, and Hermes added it back as an extra Alt press.
 - Keep device names that contain parentheses, such as "Steam Deck (OLED)", when Hermes restarts. Devices with the same name are still told apart with " (2)", " (3)" and so on.
 - Offer "Save order" after Alphabetize changes the app order, instead of sometimes reporting that the apps were already alphabetized.
 - Answer a client's app artwork request with a 404 or 500 when the image is missing or can't be read, instead of a 200 reply with an invalid length and no image.

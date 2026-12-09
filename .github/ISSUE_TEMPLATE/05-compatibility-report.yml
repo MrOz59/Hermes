@@ -8,7 +8,7 @@ body:
       value: |
         Hermes is developed on CachyOS with KDE Plasma (Wayland) on AMD, because that is the only configuration one
         maintainer can keep continuously exercised. Everything else is documented in
-        [docs/compatibility.md](https://github.com/MrOz59/Hermes/blob/main/docs/compatibility.md) as *verified*,
+        [docs/compatibility.md](https://github.com/Open-Pantheon/Hermes/blob/main/docs/compatibility.md) as *verified*,
         *expected to work*, *known broken* or *untested*.
 
         A report like this is what moves an entry from "expected to work" to "verified". **Positive reports are

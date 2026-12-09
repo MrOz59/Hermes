@@ -117,7 +117,7 @@ const hermesKmsGuide = computed(() => {
       ]
     : commands
   const cloneAndInstall = [
-    'git clone https://github.com/MrOz59/Hermes-KMS.git',
+    'git clone https://github.com/Open-Pantheon/Hermes-KMS.git',
     'cd Hermes-KMS',
     'sudo make dkms-install',
     `sudo modprobe hermes_kms ${moduleOptions}`,

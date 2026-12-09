@@ -16,10 +16,10 @@
   </supports>
 
   <url type="homepage">@PROJECT_HOMEPAGE_URL@</url>
-  <url type="bugtracker">https://github.com/MrOz59/Hermes/issues</url>
-  <url type="faq">https://github.com/MrOz59/Hermes/blob/main/docs/troubleshooting.md</url>
-  <url type="help">https://github.com/MrOz59/Hermes/blob/main/docs/getting_started.md</url>
-  <url type="contact">https://github.com/MrOz59/Hermes/discussions</url>
+  <url type="bugtracker">https://github.com/Open-Pantheon/Hermes/issues</url>
+  <url type="faq">https://github.com/Open-Pantheon/Hermes/blob/main/docs/troubleshooting.md</url>
+  <url type="help">https://github.com/Open-Pantheon/Hermes/blob/main/docs/getting_started.md</url>
+  <url type="contact">https://github.com/Open-Pantheon/Hermes/discussions</url>
 
   <description>
     <p>

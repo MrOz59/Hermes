@@ -1,4 +1,4 @@
-# Linux input backend: MrOz59/libvirtualhid
+# Linux input backend: Open-Pantheon/libvirtualhid
 
 **Status: integration branch.** `experimental/libvirtualhid-input` uses
 libvirtualhid for the complete Linux virtual-input stack. Inputtino is not
@@ -7,7 +7,7 @@ compiled or linked.
 ## Dependency provenance
 
 The dependency is our fork,
-[MrOz59/libvirtualhid](https://github.com/MrOz59/libvirtualhid), pinned by the Linux SDK setup
+[Open-Pantheon/libvirtualhid](https://github.com/Open-Pantheon/libvirtualhid), pinned by the Linux SDK setup
 to commit `14ee6c4717d32b678c2983bfa6c54019b944d421`. Updating the dependency
 requires reviewing and intentionally changing that SHA.
 
@@ -167,7 +167,7 @@ MCPP_HOME="$PWD/.mcpp/local-home" MCPP_TOOLCHAIN="path:$PWD/.toolchain" \
 ```
 
 Linux builds use libvirtualhid for input. The focused dependency suite and its
-SDL3 probe are built by the [Linux input CI workflow](https://github.com/MrOz59/Hermes/blob/main/.github/workflows/libvirtualhid-experimental.yml).
+SDL3 probe are built by the [Linux input CI workflow](https://github.com/Open-Pantheon/Hermes/blob/main/.github/workflows/libvirtualhid-experimental.yml).
 
 ## Manual validation with a DS4 and DualSense
 
@@ -260,10 +260,10 @@ production container remain explicitly unvalidated until tested separately.
 
 The startup/liveness checkpoint at `6700e5c` passed
 [35 independent broker/client/ACL tests, three real-daemon concurrency checks
-and 58 checks with real accounts](https://github.com/MrOz59/Hermes/actions/runs/40157668651/job/121062412179).
-The [complete compiler job](https://github.com/MrOz59/Hermes/actions/runs/40157668651/job/121062440390)
+and 58 checks with real accounts](https://github.com/Open-Pantheon/Hermes/actions/runs/40157668651/job/121062412179).
+The [complete compiler job](https://github.com/Open-Pantheon/Hermes/actions/runs/40157668651/job/121062440390)
 passed 77 selected Hermes tests and 176 library tests; the
-[kernel job](https://github.com/MrOz59/Hermes/actions/runs/40157668651/job/121065555329)
+[kernel job](https://github.com/Open-Pantheon/Hermes/actions/runs/40157668651/job/121065555329)
 passed 32 adapter/kernel tests and four library runtime/event-backend tests.
 The runtime harness additionally queries a live session during queued account
 provisioning and freezes the broker's entire cgroup during SDL hotplug checks,
@@ -278,10 +278,10 @@ Earlier checkpoint:
 
 The 2026-10-25 checkpoint passed the complete Hermes build, 62 selected Hermes
 tests and 176 library tests in the
-[compiler job](https://github.com/MrOz59/Hermes/actions/runs/40151792958/job/121044822644).
-The [session-account job](https://github.com/MrOz59/Hermes/actions/runs/40153673474/job/121050309949)
+[compiler job](https://github.com/Open-Pantheon/Hermes/actions/runs/40151792958/job/121044822644).
+The [session-account job](https://github.com/Open-Pantheon/Hermes/actions/runs/40153673474/job/121050309949)
 passed 58 checks with real UIDs, including hotplug while broker reconciliation
-was paused. The [kernel job](https://github.com/MrOz59/Hermes/actions/runs/40153673474/job/121050328653)
+was paused. The [kernel job](https://github.com/Open-Pantheon/Hermes/actions/runs/40153673474/job/121050328653)
 passed 32 Hermes tests and four library runtime/event-backend tests. All seven
 controller profiles completed 1000 batches at 1000 Hz without SYN_DROPPED or
 cross-seat keyboard events; both Xbox event profiles delivered non-root rumble.

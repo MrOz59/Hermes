@@ -50,8 +50,8 @@ major=${BASH_REMATCH[1]} minor=${BASH_REMATCH[2]} patch=${BASH_REMATCH[3]}
 values=(PROJECT_NAME Hermes PROJECT_VERSION "$version" PROJECT_VERSION_MAJOR "$major"
     PROJECT_VERSION_MINOR "$minor" PROJECT_VERSION_PATCH "$patch" PROJECT_VERSION_COMMIT "${commit:-unknown}"
     HERMES_PUBLISHER_NAME 'Hermes contributors'
-    HERMES_PUBLISHER_WEBSITE https://github.com/MrOz59/Hermes
-    HERMES_PUBLISHER_ISSUE_URL https://github.com/MrOz59/Hermes/issues)
+    HERMES_PUBLISHER_WEBSITE https://github.com/Open-Pantheon/Hermes
+    HERMES_PUBLISHER_ISSUE_URL https://github.com/Open-Pantheon/Hermes/issues)
 if [[ -n $library ]]; then
     checksum=$(sha256sum < "$library")
     values+=(HERMES_BUILD_PYROWAVE_PREFIX "$(dirname -- "$(dirname -- "$library")")"

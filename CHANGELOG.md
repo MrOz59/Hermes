@@ -18,9 +18,12 @@ run `scripts/bump-version.sh <major|minor|patch>` — it moves everything under
 ### Fixed
 
 - Save an app's Exit Timeout of 0 as 0, which closes the app immediately, instead of replacing it with the 5 second default.
+- Keep device names that contain parentheses, such as "Steam Deck (OLED)", when Hermes restarts. Devices with the same name are still told apart with " (2)", " (3)" and so on.
+- Offer "Save order" after Alphabetize changes the app order, instead of sometimes reporting that the apps were already alphabetized.
 - Answer a client's app artwork request with a 404 or 500 when the image is missing or can't be read, instead of a 200 reply with an invalid length and no image.
 - Allow touch and keyboard reordering of apps and make it possible to drop an app at either end of the list.
 - Keep a requested SDR stream in SDR when the login screen hands a Hermes-KMS display to KDE Plasma.
+- A Hermes started before login now probes its encoders at startup, without touching any output, so the first client to connect at the login screen sees HEVC, AV1 and HDR instead of H.264 only and can start in HDR.
 - Let the installer replace same-base Fedora Hermes-KMS packages with local RPMs built from the selected development commit, including the optional broker when installed.
 
 ### Added
@@ -55,7 +58,7 @@ run `scripts/bump-version.sh <major|minor|patch>` — it moves everything under
 
 ### Security
 These are the fixes for
-[GHSA-wcxq-hwpx-9vwj](https://github.com/MrOz59/Hermes/security/advisories/GHSA-wcxq-hwpx-9vwj).
+[GHSA-wcxq-hwpx-9vwj](https://github.com/Open-Pantheon/Hermes/security/advisories/GHSA-wcxq-hwpx-9vwj).
 Every earlier release is affected, and so is every nightly built before it.
 
 - Control-stream packets are checked against the bytes that arrived (from
@@ -464,14 +467,14 @@ Every earlier release is affected, and so is every nightly built before it.
   HDR. Their capture refused the stream (`Private KWin capture requires SDR`);
   it now sends SDR in the 10-bit stream, as Hermes does for an SDR monitor.
 
-[#95]: https://github.com/MrOz59/Hermes/pull/95
-[#99]: https://github.com/MrOz59/Hermes/pull/99
-[#131]: https://github.com/MrOz59/Hermes/pull/131
-[#132]: https://github.com/MrOz59/Hermes/pull/132
-[#133]: https://github.com/MrOz59/Hermes/pull/133
-[#136]: https://github.com/MrOz59/Hermes/pull/136
-[#138]: https://github.com/MrOz59/Hermes/pull/138
-[#140]: https://github.com/MrOz59/Hermes/pull/140
+[#95]: https://github.com/Open-Pantheon/Hermes/pull/95
+[#99]: https://github.com/Open-Pantheon/Hermes/pull/99
+[#131]: https://github.com/Open-Pantheon/Hermes/pull/131
+[#132]: https://github.com/Open-Pantheon/Hermes/pull/132
+[#133]: https://github.com/Open-Pantheon/Hermes/pull/133
+[#136]: https://github.com/Open-Pantheon/Hermes/pull/136
+[#138]: https://github.com/Open-Pantheon/Hermes/pull/138
+[#140]: https://github.com/Open-Pantheon/Hermes/pull/140
 
 ## [0.7.0] - 2026-11-02
 
@@ -607,7 +610,7 @@ Every earlier release is affected, and so is every nightly built before it.
   process-wide `HERMES_ISOLATED_GAMESCOPE_STEAM_MODE` switch still forces
   Steam mode on as an override.
 - Isolated sessions prefer Hermes' own Gamescope build
-  ([MrOz59/gamescope](https://github.com/MrOz59/gamescope), branch `hermes`),
+  ([Open-Pantheon/hermescope](https://github.com/Open-Pantheon/hermescope), branch `hermes`),
   installed beside the system's Gamescope in `/usr/lib/hermes-gamescope` (or
   `/opt/hermes-gamescope` for a source build); `HERMES_GAMESCOPE` names a
   binary outright. The session's `PATH` and `VK_ADD_IMPLICIT_LAYER_PATH` point
@@ -625,7 +628,7 @@ Every earlier release is affected, and so is every nightly built before it.
   Automatic Xbox/unknown-controller selection uses Xbox Series; explicit
   `xone` remains available. PlayStation MAC policy is now named
   `virtualhid_randomize_mac`, with both former DS5-specific keys accepted.
-- Linux virtual input now uses the pinned MrOz59/libvirtualhid fork for the
+- Linux virtual input now uses the pinned Open-Pantheon/libvirtualhid fork for the
   complete stack: keyboard, relative and absolute mouse, high-resolution
   scrolling, Xbox One/Switch Pro/DualSense controllers and their feedback,
   multitouch, and pen/tablet input. The Inputtino submodule and adapter were
@@ -812,10 +815,10 @@ Every earlier release is affected, and so is every nightly built before it.
   `sd_bus_open_user()`. Hermes falls back to the standard per-user bus address
   derived from its real uid. This also restores GNOME's D-Bus layout watch.
 
-[#96]: https://github.com/MrOz59/Hermes/pull/96
-[#98]: https://github.com/MrOz59/Hermes/pull/98
-[#100]: https://github.com/MrOz59/Hermes/pull/100
-[#101]: https://github.com/MrOz59/Hermes/pull/101
+[#96]: https://github.com/Open-Pantheon/Hermes/pull/96
+[#98]: https://github.com/Open-Pantheon/Hermes/pull/98
+[#100]: https://github.com/Open-Pantheon/Hermes/pull/100
+[#101]: https://github.com/Open-Pantheon/Hermes/pull/101
 
 ## [0.6.0] - 2026-09-22
 
@@ -2338,7 +2341,7 @@ Every earlier release is affected, and so is every nightly built before it.
   the pending launch, and the per-client terminate action also stops that
   client's active stream without affecting other clients.
 - Re-enabled update notifications after the Hermes rebrand and pointed stable
-  and nightly release checks at `MrOz59/Hermes` instead of Apollo upstream.
+  and nightly release checks at `Open-Pantheon/Hermes` instead of Apollo upstream.
 - Renamed the Arch/CachyOS package to `hermes-streaming` because `hermes` is an
   unrelated PAM authentication package in the AUR. The new package conflicts
   with that package and replaces only legacy Hermes streaming packages older
@@ -2375,37 +2378,37 @@ Every earlier release is affected, and so is every nightly built before it.
 - Clean clones can fetch the pinned FFmpeg build dependencies again after the
   former upstream `dist` revision became unreachable.
 
-[#2]: https://github.com/MrOz59/Hermes/issues/2
-[#71]: https://github.com/MrOz59/Hermes/issues/71
-[#6]: https://github.com/MrOz59/Hermes/issues/6
-[#8]: https://github.com/MrOz59/Hermes/issues/8
-[#9]: https://github.com/MrOz59/Hermes/issues/9
-[#10]: https://github.com/MrOz59/Hermes/issues/10
-[#12]: https://github.com/MrOz59/Hermes/issues/12
-[#14]: https://github.com/MrOz59/Hermes/issues/14
-[#15]: https://github.com/MrOz59/Hermes/issues/15
-[#17]: https://github.com/MrOz59/Hermes/issues/17
-[#19]: https://github.com/MrOz59/Hermes/issues/19
-[#20]: https://github.com/MrOz59/Hermes/issues/20
-[#18]: https://github.com/MrOz59/Hermes/pull/18
-[#22]: https://github.com/MrOz59/Hermes/issues/22
-[#33]: https://github.com/MrOz59/Hermes/issues/33
-[#23]: https://github.com/MrOz59/Hermes/issues/23
-[#25]: https://github.com/MrOz59/Hermes/issues/25
-[#28]: https://github.com/MrOz59/Hermes/issues/28
-[#29]: https://github.com/MrOz59/Hermes/issues/29
-[#34]: https://github.com/MrOz59/Hermes/issues/34
-[#35]: https://github.com/MrOz59/Hermes/issues/35
-[#36]: https://github.com/MrOz59/Hermes/issues/36
-[#40]: https://github.com/MrOz59/Hermes/issues/40
-[#41]: https://github.com/MrOz59/Hermes/issues/41
-[#43]: https://github.com/MrOz59/Hermes/issues/43
-[#50]: https://github.com/MrOz59/Hermes/issues/50
-[#52]: https://github.com/MrOz59/Hermes/issues/52
-[#57]: https://github.com/MrOz59/Hermes/issues/57
-[#58]: https://github.com/MrOz59/Hermes/pull/58
-[#61]: https://github.com/MrOz59/Hermes/issues/61
-[Hermes-KMS #13]: https://github.com/MrOz59/Hermes-KMS/issues/13
+[#2]: https://github.com/Open-Pantheon/Hermes/issues/2
+[#71]: https://github.com/Open-Pantheon/Hermes/issues/71
+[#6]: https://github.com/Open-Pantheon/Hermes/issues/6
+[#8]: https://github.com/Open-Pantheon/Hermes/issues/8
+[#9]: https://github.com/Open-Pantheon/Hermes/issues/9
+[#10]: https://github.com/Open-Pantheon/Hermes/issues/10
+[#12]: https://github.com/Open-Pantheon/Hermes/issues/12
+[#14]: https://github.com/Open-Pantheon/Hermes/issues/14
+[#15]: https://github.com/Open-Pantheon/Hermes/issues/15
+[#17]: https://github.com/Open-Pantheon/Hermes/issues/17
+[#19]: https://github.com/Open-Pantheon/Hermes/issues/19
+[#20]: https://github.com/Open-Pantheon/Hermes/issues/20
+[#18]: https://github.com/Open-Pantheon/Hermes/pull/18
+[#22]: https://github.com/Open-Pantheon/Hermes/issues/22
+[#33]: https://github.com/Open-Pantheon/Hermes/issues/33
+[#23]: https://github.com/Open-Pantheon/Hermes/issues/23
+[#25]: https://github.com/Open-Pantheon/Hermes/issues/25
+[#28]: https://github.com/Open-Pantheon/Hermes/issues/28
+[#29]: https://github.com/Open-Pantheon/Hermes/issues/29
+[#34]: https://github.com/Open-Pantheon/Hermes/issues/34
+[#35]: https://github.com/Open-Pantheon/Hermes/issues/35
+[#36]: https://github.com/Open-Pantheon/Hermes/issues/36
+[#40]: https://github.com/Open-Pantheon/Hermes/issues/40
+[#41]: https://github.com/Open-Pantheon/Hermes/issues/41
+[#43]: https://github.com/Open-Pantheon/Hermes/issues/43
+[#50]: https://github.com/Open-Pantheon/Hermes/issues/50
+[#52]: https://github.com/Open-Pantheon/Hermes/issues/52
+[#57]: https://github.com/Open-Pantheon/Hermes/issues/57
+[#58]: https://github.com/Open-Pantheon/Hermes/pull/58
+[#61]: https://github.com/Open-Pantheon/Hermes/issues/61
+[Hermes-KMS #13]: https://github.com/Open-Pantheon/Hermes-KMS/issues/13
 
 ## [0.4.0] - 2026-07-02
 
@@ -2503,15 +2506,15 @@ Every earlier release is affected, and so is every nightly built before it.
   host with low-latency virtual displays via Hermes-KMS (zero-copy DRM/KMS),
   EVDI still supported, and Hestia/Moonlight/Artemis protocol compatibility.
 
-[Unreleased]: https://github.com/MrOz59/Hermes/compare/v0.8.0...HEAD
-[0.8.0]: https://github.com/MrOz59/Hermes/compare/v0.7.0...v0.8.0
-[0.7.0]: https://github.com/MrOz59/Hermes/compare/v0.6.0...v0.7.0
-[0.6.0]: https://github.com/MrOz59/Hermes/compare/v0.5.1...v0.6.0
-[0.5.1]: https://github.com/MrOz59/Hermes/compare/v0.5.0...v0.5.1
-[0.5.0]: https://github.com/MrOz59/Hermes/compare/v0.4.1...v0.5.0
-[0.4.1]: https://github.com/MrOz59/Hermes/compare/v0.4.0...v0.4.1
-[0.4.0]: https://github.com/MrOz59/Hermes/compare/v0.3.0...v0.4.0
-[0.3.0]: https://github.com/MrOz59/Hermes/compare/v0.2.0...v0.3.0
-[0.2.0]: https://github.com/MrOz59/Hermes/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/MrOz59/Hermes/releases/tag/v0.1.0
+[Unreleased]: https://github.com/Open-Pantheon/Hermes/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/Open-Pantheon/Hermes/compare/v0.7.0...v0.8.0
+[0.7.0]: https://github.com/Open-Pantheon/Hermes/compare/v0.6.0...v0.7.0
+[0.6.0]: https://github.com/Open-Pantheon/Hermes/compare/v0.5.1...v0.6.0
+[0.5.1]: https://github.com/Open-Pantheon/Hermes/compare/v0.5.0...v0.5.1
+[0.5.0]: https://github.com/Open-Pantheon/Hermes/compare/v0.4.1...v0.5.0
+[0.4.1]: https://github.com/Open-Pantheon/Hermes/compare/v0.4.0...v0.4.1
+[0.4.0]: https://github.com/Open-Pantheon/Hermes/compare/v0.3.0...v0.4.0
+[0.3.0]: https://github.com/Open-Pantheon/Hermes/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/Open-Pantheon/Hermes/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/Open-Pantheon/Hermes/releases/tag/v0.1.0
 

@@ -133,7 +133,7 @@ rewritten.
 
 The output and scanout path was exercised on 2026-08-22 in a CachyOS VM with
 kernel 7.1.8 and GNOME Shell/Mutter 50.4. Separately, the original reporter in
-[#22](https://github.com/MrOz59/Hermes/issues/22) confirmed a working video
+[#22](https://github.com/Open-Pantheon/Hermes/issues/22) confirmed a working video
 stream on an RX 7800 XT after installing the driver fix. This verifies the video
 path; it does not change the exclusive-mode limitation below.
 
@@ -149,7 +149,7 @@ monitor. Geometry now comes from `GetCurrentState`, in the logical coordinates
 the pointer is actually measured in.
 
 Whether that is the whole of the pointer behaviour reported in
-[#22](https://github.com/MrOz59/Hermes/issues/22) is not established - the same
+[#22](https://github.com/Open-Pantheon/Hermes/issues/22) is not established - the same
 description also fits the host's own mouse, which Hermes never touches - but the
 missing offset was real and is gone.
 
@@ -427,7 +427,7 @@ have not been measured — see [Hermes-KMS HDR10](hermes_kms_hdr.md) and the
 
 ### AMD zero-copy status
 
-The RX 7800 XT failure reported in [#22](https://github.com/MrOz59/Hermes/issues/22)
+The RX 7800 XT failure reported in [#22](https://github.com/Open-Pantheon/Hermes/issues/22)
 was the GNOME/Mutter imported-scanout bug described above, not a GPU-generation
 limitation. The decisive control imported the same geometry from a plain
 `udmabuf` on the same card, kernel and Mesa stack; that succeeded both with and
@@ -436,7 +436,7 @@ DMA-BUF, the reporter confirmed that video streaming worked.
 
 This is direct confirmation for Navi 32, not a claim that every RDNA3 model has
 been exercised. No RDNA3-specific failure is currently known, so the dedicated
-hardware-testing request in [#23](https://github.com/MrOz59/Hermes/issues/23)
+hardware-testing request in [#23](https://github.com/Open-Pantheon/Hermes/issues/23)
 has been retired.
 
 **NVIDIA needs a CPU copy.** NVIDIA's EGL import of the driver's system-memory
@@ -449,7 +449,7 @@ exported write fence and brackets the read with `DMA_BUF_IOCTL_SYNC`. Since
 page-locked memory, and one CUDA kernel writes NV12 or, for 10-bit and HDR10
 scanout, P010. VAAPI is unaffected and keeps the validated zero-copy import.
 A zero-copy NVIDIA path is being explored in
-[#66](https://github.com/MrOz59/Hermes/pull/66); it is not on `main`.
+[#66](https://github.com/Open-Pantheon/Hermes/pull/66); it is not on `main`.
 
 ## Virtual display backends
 
@@ -468,7 +468,7 @@ Requires driver v0.4.0 or newer (Hermes refuses anything below UAPI 11), loaded
 with `initial_enabled=0` and its card left on the active seat. Hermes 0.6.0
 needs the `v0.4.0` tag specifically: driver `main` grants only read access to
 the render node, which 0.6.0 opens read-write — see the pairing table in the
-[README](https://github.com/MrOz59/Hermes/blob/e1cbddf53a55578d5d750541219782fa0b29838f/README.md#installing-the-hermes-kms-driver).
+[README](https://github.com/Open-Pantheon/Hermes/blob/e1cbddf53a55578d5d750541219782fa0b29838f/README.md#installing-the-hermes-kms-driver).
 
 Zero-copy capture on AMD/Intel, HDR10, multi-output, independent sessions,
 streaming before login and the driver's capture counters in diagnostics exist

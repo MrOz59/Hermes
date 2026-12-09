@@ -4,6 +4,7 @@ import Navbar from './Navbar.vue'
 import Checkbox from './Checkbox.vue'
 import { hermesDocs } from './links'
 import { normalizeExitTimeout } from './appExitTimeout'
+import { sortAppsByName } from './appOrder'
 import { Dropdown } from 'bootstrap'
 
 import type { PreparationCommand } from './config-types'
@@ -276,13 +277,7 @@ export default defineComponent({
       }
     },
     alphabetizeApps() {
-      let orderStat = 0;
-      this.apps.sort((a: Application, b: Application) => {
-        const result = a.name.localeCompare(b.name);
-        orderStat += result;
-        return result;
-      });
-      this.listReordered = orderStat !== this.apps.length - 1;
+      this.listReordered = sortAppsByName(this.apps);
       if (!this.listReordered) {
         alert(this.$t('apps.already_ordered'));
       }
@@ -400,7 +395,7 @@ export default defineComponent({
       const link = document.createElement('a');
       const fileContent = `# Artemis app entry
 # Exported by Hermes
-# https://github.com/MrOz59/Hermes
+# https://github.com/Open-Pantheon/Hermes
 
 [host_uuid] ${this.hostUUID}
 [host_name] ${this.hostName}

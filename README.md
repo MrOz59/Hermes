@@ -52,7 +52,7 @@ simply works — those are what move an entry from "expected to work" to
 ## Direction
 
 With Hermes 0.6.0 and Hermes-KMS 0.4.0 released, the roadmap is being
-re-evaluated in the open in [#57](https://github.com/MrOz59/Hermes/issues/57).
+re-evaluated in the open in [#57](https://github.com/Open-Pantheon/Hermes/issues/57).
 That issue is the place to say what matters for your setup. The proposed rule
 of thumb is reliability, then compatibility, installation, capture
 architecture, UX, advanced features, and experimental technology last. The
@@ -61,10 +61,10 @@ proposal currently puts first:
 - Stabilizing the 0.6.x stack: a readiness test that exercises the whole
   display → capture → GPU import → encoder path (today's encoder probe encodes
   a synthetic frame and can pass while capture is broken), the HDR and
-  high-bitrate reports in [#56](https://github.com/MrOz59/Hermes/issues/56),
+  high-bitrate reports in [#56](https://github.com/Open-Pantheon/Hermes/issues/56),
   and better multi-GPU diagnostics.
 - Making applications reliably open on the virtual display
-  ([#31](https://github.com/MrOz59/Hermes/issues/31)).
+  ([#31](https://github.com/Open-Pantheon/Hermes/issues/31)).
 - Tighter Hermes + Hermes-KMS integration: detecting the driver, checking that
   the two versions match, and easier installation where the distribution
   allows it.
@@ -80,9 +80,14 @@ when an app configuration, a setting, or an explicit Hestia request asks for it.
 
 ## Clients
 
-- **Android:** [Artemis](https://github.com/ClassicOldSong/moonlight-android)
-  (ClassicOldSong's Moonlight fork) — the reference client.
-- **Desktop:** [Hestia](https://github.com/MrOz59/Hestia), a Moonlight-Qt based
+- **Android and Linux:** [Hestia](https://github.com/Open-Pantheon/hestia), the
+  current Rust-based client maintained alongside Hermes. See its
+  [nightly releases](https://github.com/Open-Pantheon/hestia/releases/tag/nightly)
+  and [client documentation](docs/hestia/overview.md) for available builds and
+  supported features.
+- **Android (alternative):** [Artemis](https://github.com/ClassicOldSong/moonlight-android)
+  (ClassicOldSong's Moonlight fork).
+- **Desktop (legacy):** [Hestia](https://github.com/MrOz59/Hestia), a Moonlight-Qt based
   client tuned to Hermes' protocol extensions. Linux is its focus: the
   [v0.1.0 release](https://github.com/MrOz59/Hestia/releases) ships an
   Arch/CachyOS package, a tarball and an AppImage (the installed binary is
@@ -140,7 +145,7 @@ output (see above).
 On nightly builds, a session that asks for a virtual display fails to start
 when that display cannot be set up — no working driver, a display created
 without a name, or a compositor that does not activate the output — instead of
-streaming a physical monitor ([#58](https://github.com/MrOz59/Hermes/pull/58)).
+streaming a physical monitor ([#58](https://github.com/Open-Pantheon/Hermes/pull/58)).
 Sessions that do not ask for a virtual display are unaffected.
 
 Each app's `virtual-display-layout` field in `apps.json` decides where its
@@ -177,12 +182,12 @@ read-only and pulls each frame as a DMA-BUF:
 - **NVIDIA** cannot: its EGL import of these system-memory buffers reads the
   wrong pages, so NVENC sessions take one CPU copy of the scanout per frame.
   Experimental work on a faster NVIDIA path is in
-  [#66](https://github.com/MrOz59/Hermes/pull/66).
+  [#66](https://github.com/Open-Pantheon/Hermes/pull/66).
 
 The read-only open is intentional: with the driver's current access policy,
 Chromium/Electron's `O_RDWR` GPU probe skips this capture-only node instead of
 picking it as the system renderer
-([#63](https://github.com/MrOz59/Hermes/issues/63)). On Linux this backend
+([#63](https://github.com/Open-Pantheon/Hermes/issues/63)). On Linux this backend
 depends on:
 
 - the `hermes_kms` kernel module, v0.4.0 or newer, loaded with
@@ -199,7 +204,7 @@ depends on:
 
 Hermes-KMS is an out-of-tree kernel module distributed via DKMS, so it rebuilds
 automatically for every kernel update (the same way `evdi-dkms` works). The
-source lives at <https://github.com/MrOz59/Hermes-KMS>.
+source lives at <https://github.com/Open-Pantheon/Hermes-KMS>.
 
 > **Match the driver to your Hermes build.**
 >
@@ -218,7 +223,7 @@ source lives at <https://github.com/MrOz59/Hermes-KMS>.
 **Option A — DKMS from a clone** (any distro with `dkms` and kernel headers):
 
 ```bash
-git clone https://github.com/MrOz59/Hermes-KMS.git
+git clone https://github.com/Open-Pantheon/Hermes-KMS.git
 cd Hermes-KMS
 git checkout v0.4.0      # Hermes 0.6.0 only; stay on main for a nightly
 sudo make dkms-install
@@ -241,7 +246,7 @@ sudo make dkms-uninstall
 entry and udev policy):
 
 ```bash
-git clone https://github.com/MrOz59/Hermes-KMS.git
+git clone https://github.com/Open-Pantheon/Hermes-KMS.git
 cd Hermes-KMS
 makepkg -si
 ```
@@ -377,7 +382,7 @@ Big Picture inside Gamescope on top of the virtual display.
 The quickest way is the installer, run as the user Hermes will stream for:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/MrOz59/Hermes/main/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/Open-Pantheon/Hermes/main/scripts/install.sh | bash
 ```
 
 It installs Hermes for Arch/CachyOS, Ubuntu 24.04/26.04 or Fedora 43/44/45
@@ -452,7 +457,7 @@ for a rolling Hermes build (the default driver is still the pinned release),
 
 Every push to `main` refreshes the rolling **nightly** prerelease, and a tagged
 version publishes a normal release, both at
-<https://github.com/MrOz59/Hermes/releases>. CI builds these Linux packages:
+<https://github.com/Open-Pantheon/Hermes/releases>. CI builds these Linux packages:
 
 | Distribution | Asset | Installs |
 |:-------------|:------|:---------|
@@ -477,7 +482,7 @@ systemctl --user enable --now hermes
 The nightly packages are rebuilt on every push and may be unstable. There is no
 repository to subscribe to yet, so upgrading means downloading the newer asset.
 A Hermes-KMS virtual display also needs the
-[Hermes-KMS](https://github.com/MrOz59/Hermes-KMS) kernel module, which is
+[Hermes-KMS](https://github.com/Open-Pantheon/Hermes-KMS) kernel module, which is
 installed separately and has to match the Hermes build — see
 [Installing the Hermes-KMS driver](#installing-the-hermes-kms-driver) above.
 
@@ -488,13 +493,13 @@ who owns the Hermes service, **not** as root:
 
 ```bash
 # Update installed Hermes and already-present ecosystem components.
-curl -fsSL https://raw.githubusercontent.com/MrOz59/Hermes/main/scripts/install.sh | bash -s -- --update
+curl -fsSL https://raw.githubusercontent.com/Open-Pantheon/Hermes/main/scripts/install.sh | bash -s -- --update
 
 # Follow the rolling Hermes nightly rather than the latest stable release.
-curl -fsSL https://raw.githubusercontent.com/MrOz59/Hermes/main/scripts/install.sh | bash -s -- --update --nightly
+curl -fsSL https://raw.githubusercontent.com/Open-Pantheon/Hermes/main/scripts/install.sh | bash -s -- --update --nightly
 
 # Preview without changing packages or service configuration.
-curl -fsSL https://raw.githubusercontent.com/MrOz59/Hermes/main/scripts/install.sh | bash -s -- --update --dry-run
+curl -fsSL https://raw.githubusercontent.com/Open-Pantheon/Hermes/main/scripts/install.sh | bash -s -- --update --dry-run
 ```
 
 The updater detects the **installed package version** before comparing it to
@@ -590,7 +595,7 @@ docker compose up -d
 ```
 
 The virtual display still comes from the
-[Hermes-KMS](https://github.com/MrOz59/Hermes-KMS) module on the host. For an
+[Hermes-KMS](https://github.com/Open-Pantheon/Hermes-KMS) module on the host. For an
 image-based host, build it into the image with that repository's
 `packaging/bazzite/Containerfile` — DKMS cannot work there. Without the module
 the container falls back to the wlroots headless (software) backend
@@ -662,12 +667,14 @@ Reference forks:
 
 ## Repositories
 
-- Hermes (this host): <https://github.com/MrOz59/Hermes>
-- Hermes-KMS (virtual display driver): <https://github.com/MrOz59/Hermes-KMS>
-- Hestia (desktop client): <https://github.com/MrOz59/Hestia>
+- Hermes (this host): <https://github.com/Open-Pantheon/Hermes>
+- Hermes-KMS (virtual display driver): <https://github.com/Open-Pantheon/Hermes-KMS>
+- Hestia (current Rust client): <https://github.com/Open-Pantheon/hestia>
+- Hermescope (patched Gamescope): <https://github.com/Open-Pantheon/hermescope>
+- Hestia (legacy Moonlight-Qt client): <https://github.com/MrOz59/Hestia>
 
 Report issues for the host at
-<https://github.com/MrOz59/Hermes/issues/new/choose>. The forms ask for the
+<https://github.com/Open-Pantheon/Hermes/issues/new/choose>. The forms ask for the
 three things a report needs to be actionable: the Hermes version, one
 copy-paste block of host information, and a debug-level log. See
 [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md) for what each form is for.

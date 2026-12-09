@@ -4,6 +4,7 @@
  */
 #include "../tests_common.h"
 
+#include <src/config.h>
 #include <src/video.h>
 
 struct EncoderTest: PlatformTestSuite, testing::WithParamInterface<video::encoder_t *> {
@@ -74,6 +75,27 @@ TEST_F(EncoderStatusTest, ProbeRecordsAttempts) {
     ASSERT_FALSE(status.hardware);
     ASSERT_GT(status.attempts.size(), 1u);
   }
+}
+
+// A Hermes started at boot, before the login greeter lights any output, probes
+// without a screen. /serverinfo builds its codec list from what that probe
+// leaves behind, so it must leave the codec modes decided: modes still at 0
+// (never probed) advertise H.264 only, and a client then turns HDR off. Like
+// that boot, the probe has no platform display backend to lean on.
+TEST(EncoderProbeWithoutDisplay, DecidesTheAdvertisedCodecs) {
+  ASSERT_EQ(config::video.hevc_mode, 0);
+  ASSERT_EQ(config::video.av1_mode, 0);
+  ASSERT_EQ(video::probe_encoders_without_display(), 0);
+
+  const auto status = video::get_encoder_status();
+  ASSERT_TRUE(status.probed);
+  ASSERT_FALSE(status.encoder.empty());
+  EXPECT_TRUE(status.h264);
+
+  EXPECT_NE(video::active_hevc_mode, 0);
+  EXPECT_NE(video::active_av1_mode, 0);
+  EXPECT_EQ(video::active_hevc_mode >= 2, status.hevc);
+  EXPECT_EQ(video::active_av1_mode >= 2, status.av1);
 }
 
 namespace {

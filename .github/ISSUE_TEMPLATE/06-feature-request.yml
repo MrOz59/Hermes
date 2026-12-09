@@ -9,7 +9,7 @@ body:
         Good feature requests start from the problem, not from the solution. Describing what you were trying to do,
         and what stopped you, leaves room for a better answer than the one you had in mind.
 
-        Please check [docs/configuration.md](https://github.com/MrOz59/Hermes/blob/main/docs/configuration.md) first -
+        Please check [docs/configuration.md](https://github.com/Open-Pantheon/Hermes/blob/main/docs/configuration.md) first -
         Hermes has many settings, and what you want may already exist under a name you did not expect.
 
   - type: checkboxes

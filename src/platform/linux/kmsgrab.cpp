@@ -31,6 +31,7 @@
 #include "cuda.h"
 #include "dmabuf_mapping.h"
 #include "graphics.h"
+#include "kms_plane.h"
 #include "misc.h"
 #include "pyrowave.h"
 #include "src/config.h"
@@ -1644,10 +1645,20 @@ namespace platf {
         }
 
         auto fb = card.fb(plane.get());
+        const auto now = *frame_timestamp;
+        if (empty_plane_timer.update(fb != nullptr, now)) {
+          // A plane that stays empty won't get the picture back by itself:
+          // the compositor has moved it to another plane (Gamescope does when
+          // composition toggles), or restarted. Pick a plane again.
+          BOOST_LOG(info) << "Reinitializing capture: plane ["sv << plane_id << "] has had no framebuffer for "sv
+                          << std::chrono::duration_cast<std::chrono::milliseconds>(empty_plane_timer.empty_for(now)).count() << "ms"sv;
+          return capture_e::reinit;
+        }
         if (!fb) {
           // The plane shows nothing while its output is off (framebuffer 0)
           // or being reconfigured. Capture retries every frame until it
-          // returns, so say so once rather than on every frame.
+          // returns or the timer above gives up on this plane, so say so
+          // once rather than on every frame.
           if (!plane_lost) {
             BOOST_LOG(warning) << "Couldn't get drm fb for plane ["sv << plane->fb_id << "]: "sv << strerror(errno)
                                << "; waiting for the display to show a picture again"sv;
@@ -1715,6 +1726,7 @@ namespace platf {
       int crtc_id;
       int crtc_index;
       bool plane_lost = false;  ///< The plane had no framebuffer at the last refresh().
+      kms::empty_plane_timer_t empty_plane_timer {250ms};  ///< Reinitializes capture once the captured plane stays empty.
 
       std::optional<uint32_t> connector_id;
       std::optional<uint64_t> hdr_metadata_blob_id;

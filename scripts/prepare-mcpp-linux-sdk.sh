@@ -43,7 +43,7 @@ fi
 
 boost_archive="$sdk/boost_1_92_0.tar.bz2"
 boost_hash=5c1d40cb8e19adbf740a4ec2da35b3e58f3f5804b1dce44deb53df72193cbc6c
-if [[ ! -f $boost_archive ]]; then
+if ! printf '%s  %s\n' "$boost_hash" "$boost_archive" | sha256sum --check --status; then
     download="$(mktemp "$boost_archive.XXXXXX")"
     trap 'rm -f "$download"' EXIT
     curl -fLsS --retry 3 \
@@ -58,6 +58,18 @@ if ! grep -qx '#define BOOST_VERSION 109200' "$sdk/boost/boost/version.hpp" 2>/d
 fi
 (
     cd "$sdk/boost"
+    # The workflow keys this cache on the distro, installed package versions,
+    # compiler and preparation scripts. Never reuse staged libraries on a miss.
+    if [[ ${HERMES_CI_BOOST_CACHE_HIT:-false} == true ]]; then
+        complete=true
+        for lib in atomic chrono container context date_time filesystem locale log process program_options regex serialization thread charconv; do
+            [[ -s stage/lib/libboost_${lib}.a ]] || complete=false
+        done
+        if [[ $complete == true ]]; then
+            echo "Using cached Boost static libraries"
+            exit 0
+        fi
+    fi
     if [[ ${MCPP_TOOLCHAIN:-} == path:/* ]]; then
         compiler_bin="${MCPP_TOOLCHAIN#path:}/bin"
         test -x "$compiler_bin/g++"

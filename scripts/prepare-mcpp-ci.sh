@@ -14,11 +14,20 @@ archive="mcpp-$version-linux-x86_64.tar.gz"
 if [[ ! -x $MCPP_HOME/bin/mcpp ]]; then
     mkdir -p "$MCPP_HOME"
     (
-        download=$(mktemp "$MCPP_HOME/$archive.XXXXXX")
-        trap 'rm -f -- "$download"' EXIT
-        curl -fLsS --retry 3 "https://github.com/mcpp-community/mcpp/releases/download/v$version/$archive" -o "$download"
-        printf '%s  %s\n' bafefffb6651b47e3e1be0c85f12df091a9e60d8f635537c6812295dc2327ac2 "$download" | sha256sum -c -
-        tar -xzf "$download" -C "$MCPP_HOME" --strip-components=1
+        checksum=bafefffb6651b47e3e1be0c85f12df091a9e60d8f635537c6812295dc2327ac2
+        cache_dir="${HERMES_CI_CACHE_DIR:+$HERMES_CI_CACHE_DIR/mcpp}"
+        cache_dir="${cache_dir:-$MCPP_HOME}"
+        mkdir -p "$cache_dir"
+        cached="$cache_dir/$archive"
+        if ! printf '%s  %s\n' "$checksum" "$cached" | sha256sum -c --status; then
+            download=$(mktemp "$cache_dir/$archive.XXXXXX")
+            trap 'rm -f -- "$download"' EXIT
+            curl -fLsS --retry 3 "https://github.com/mcpp-community/mcpp/releases/download/v$version/$archive" -o "$download"
+            printf '%s  %s\n' "$checksum" "$download" | sha256sum -c -
+            mv -f -- "$download" "$cached"
+        fi
+        tar -xzf "$cached" -C "$MCPP_HOME" --strip-components=1
+        if [[ -z ${HERMES_CI_CACHE_DIR:-} ]]; then rm -f -- "$cached"; fi
     )
 fi
 [[ $("$MCPP_HOME/bin/mcpp" --version) == "mcpp $version" ]]

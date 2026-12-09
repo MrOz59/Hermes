@@ -80,9 +80,14 @@ when an app configuration, a setting, or an explicit Hestia request asks for it.
 
 ## Clients
 
-- **Android:** [Artemis](https://github.com/ClassicOldSong/moonlight-android)
-  (ClassicOldSong's Moonlight fork) — the reference client.
-- **Desktop:** [Hestia](https://github.com/MrOz59/Hestia), a Moonlight-Qt based
+- **Android and Linux:** [Hestia](https://github.com/Open-Pantheon/hestia), the
+  current Rust-based client maintained alongside Hermes. See its
+  [nightly releases](https://github.com/Open-Pantheon/hestia/releases/tag/nightly)
+  and [client documentation](docs/hestia/overview.md) for available builds and
+  supported features.
+- **Android (alternative):** [Artemis](https://github.com/ClassicOldSong/moonlight-android)
+  (ClassicOldSong's Moonlight fork).
+- **Desktop (legacy):** [Hestia](https://github.com/MrOz59/Hestia), a Moonlight-Qt based
   client tuned to Hermes' protocol extensions. Linux is its focus: the
   [v0.1.0 release](https://github.com/MrOz59/Hestia/releases) ships an
   Arch/CachyOS package, a tarball and an AppImage (the installed binary is
@@ -664,7 +669,9 @@ Reference forks:
 
 - Hermes (this host): <https://github.com/Open-Pantheon/Hermes>
 - Hermes-KMS (virtual display driver): <https://github.com/Open-Pantheon/Hermes-KMS>
-- Hestia (desktop client): <https://github.com/MrOz59/Hestia>
+- Hestia (current Rust client): <https://github.com/Open-Pantheon/hestia>
+- Hermescope (patched Gamescope): <https://github.com/Open-Pantheon/hermescope>
+- Hestia (legacy Moonlight-Qt client): <https://github.com/MrOz59/Hestia>
 
 Report issues for the host at
 <https://github.com/Open-Pantheon/Hermes/issues/new/choose>. The forms ask for the

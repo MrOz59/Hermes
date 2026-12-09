@@ -34,6 +34,7 @@
     },
     "sockjs": {
       "uuid": "11.1.1"
-    }
+    },
+    "websocket-driver": "0.8.3"
   }
 }

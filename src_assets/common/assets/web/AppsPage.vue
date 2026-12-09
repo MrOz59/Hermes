@@ -3,6 +3,7 @@ import { defineComponent } from 'vue'
 import Navbar from './Navbar.vue'
 import Checkbox from './Checkbox.vue'
 import { hermesDocs } from './links'
+import { normalizeExitTimeout } from './appExitTimeout'
 import { sortAppsByName } from './appOrder'
 import { Dropdown } from 'bootstrap'
 
@@ -541,7 +542,7 @@ export default defineComponent({
       if (!this.editForm.name) {
         return;
       }
-      this.editForm["exit-timeout"] = Number.parseInt(String(this.editForm["exit-timeout"]), 10) || 5
+      this.editForm["exit-timeout"] = normalizeExitTimeout(this.editForm["exit-timeout"])
       this.editForm["scale-factor"] = Number.parseInt(String(this.editForm["scale-factor"]), 10) || 100
       this.editForm["first-frame-timeout"] = Math.min(600, Math.max(0, Number.parseInt(String(this.editForm["first-frame-timeout"]), 10) || 0))
       this.editForm["image-path"] = this.editForm["image-path"].toString().trim().replace(/"/g, '');

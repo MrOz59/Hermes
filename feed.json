@@ -1,5 +1,5 @@
 {
-  "$schema": "https://raw.githubusercontent.com/MrOz59/Hermes/main/docs/feed/feed.schema.json",
+  "$schema": "https://raw.githubusercontent.com/Open-Pantheon/Hermes/main/docs/feed/feed.schema.json",
   "version": 1,
   "messages": [
     {
@@ -7,10 +7,10 @@
       "level": "danger",
       "channel": "all",
       "title": "Security update: upgrade to Hermes 0.8.0",
-      "body": "Hermes 0.8.0 fixes security vulnerabilities rated high (GHSA-wcxq-hwpx-9vwj). A malformed control or input packet could make Hermes read or write past its buffers, a pairing PIN could go to another device that was pairing at the same moment, and on Linux a local program could run code with Hermes' capabilities.\n\nEvery earlier release is affected, and so is every nightly built before 0.8.0. Download 0.8.0 from the release page, or update with the installer:\ncurl -fsSL https://raw.githubusercontent.com/MrOz59/Hermes/main/scripts/install.sh | bash -s -- --update",
+      "body": "Hermes 0.8.0 fixes security vulnerabilities rated high (GHSA-wcxq-hwpx-9vwj). A malformed control or input packet could make Hermes read or write past its buffers, a pairing PIN could go to another device that was pairing at the same moment, and on Linux a local program could run code with Hermes' capabilities.\n\nEvery earlier release is affected, and so is every nightly built before 0.8.0. Download 0.8.0 from the release page, or update with the installer:\ncurl -fsSL https://raw.githubusercontent.com/Open-Pantheon/Hermes/main/scripts/install.sh | bash -s -- --update",
       "affects": "<0.8.0",
       "link": {
-        "url": "https://github.com/MrOz59/Hermes/releases/tag/v0.8.0",
+        "url": "https://github.com/Open-Pantheon/Hermes/releases/tag/v0.8.0",
         "label": "Hermes 0.8.0 release"
       },
       "expires": "2027-03-01",
@@ -21,8 +21,8 @@
       "level": "info",
       "channel": "all",
       "title": "Help shape the future of Hermes",
-      "body": "We're re-evaluating the Hermes roadmap and we'd like your feedback. Tell us which fixes, features and platforms you think should be prioritized next.\n\nhttps://github.com/MrOz59/Hermes/issues/57",
-      "link": "https://github.com/MrOz59/Hermes/issues/57",
+      "body": "We're re-evaluating the Hermes roadmap and we'd like your feedback. Tell us which fixes, features and platforms you think should be prioritized next.\n\nhttps://github.com/Open-Pantheon/Hermes/issues/57",
+      "link": "https://github.com/Open-Pantheon/Hermes/issues/57",
       "expires": "2026-11-05",
       "dismissible": true,
       "revision": 2
@@ -32,9 +32,9 @@
       "level": "info",
       "channel": "all",
       "title": "NVIDIA users: help test zero-copy capture",
-      "body": "We're working on NVENC capture without CPU copies, but have no NVIDIA card to validate it. If you stream from an NVIDIA GPU on Linux, please try the experimental/nvidia-zero-copy branches of Hermes and Hermes-KMS.\n\nStart with the Hermes-KMS checks (hermes-import-cache-check needs no compositor), then stream with HERMES_KMS_EXPERIMENTAL_NVENC_DMABUF=auto. Both pull requests list the steps.\n\nThis is experimental: use a test session, as the NVIDIA driver may crash. Without the variable, Hermes keeps the current CPU copy.\n\nPlease post your results with GPU, driver, kernel and KWin versions on:\nhttps://github.com/MrOz59/Hermes/pull/66\nhttps://github.com/MrOz59/Hermes-KMS/pull/15",
+      "body": "We're working on NVENC capture without CPU copies, but have no NVIDIA card to validate it. If you stream from an NVIDIA GPU on Linux, please try the experimental/nvidia-zero-copy branches of Hermes and Hermes-KMS.\n\nStart with the Hermes-KMS checks (hermes-import-cache-check needs no compositor), then stream with HERMES_KMS_EXPERIMENTAL_NVENC_DMABUF=auto. Both pull requests list the steps.\n\nThis is experimental: use a test session, as the NVIDIA driver may crash. Without the variable, Hermes keeps the current CPU copy.\n\nPlease post your results with GPU, driver, kernel and KWin versions on:\nhttps://github.com/Open-Pantheon/Hermes/pull/66\nhttps://github.com/Open-Pantheon/Hermes-KMS/pull/15",
       "link": {
-        "url": "https://github.com/MrOz59/Hermes/pull/66",
+        "url": "https://github.com/Open-Pantheon/Hermes/pull/66",
         "label": "Test plan and results"
       },
       "expires": "2026-12-15",

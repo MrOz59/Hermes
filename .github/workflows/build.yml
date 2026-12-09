@@ -12,7 +12,9 @@ on:
 
 concurrency:
   group: hermes-build-${{ github.ref }}
-  cancel-in-progress: true
+  # A newer push must not interrupt a main build while it publishes nightly.
+  # Pull request and other branch builds can still be superseded.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 env:
   BUILD_TYPE: Release
@@ -1012,6 +1014,22 @@ jobs:
       - name: List artifacts
         run: find target/release-artifacts/ -type f
 
+      - name: Verify nightly payload before publication
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t packages < <(find target/release-artifacts -type f -printf '%f\n' | sort)
+          test "${#packages[@]}" -gt 0
+          test "$(printf '%s\n' "${packages[@]}" | sort -u | wc -l)" -eq "${#packages[@]}"
+          for distro in 24.04 26.04; do
+            printf '%s\n' "${packages[@]}" | grep -E "^hermes_.*_ubuntu${distro//./[.]}_amd64[.]deb$"
+          done
+          for distro in 43 44 45; do
+            printf '%s\n' "${packages[@]}" | grep -E "^hermes-.*[.]fc${distro}[.]x86_64[.]rpm$"
+          done
+          printf '%s\n' "${packages[@]}" | grep -E '^hermes-streaming-[0-9].*[.]pkg[.]tar[.]zst$'
+          printf '%s\n' "${packages[@]}" > "$RUNNER_TEMP/hermes-nightly-assets.txt"
+
       # Moved through the API rather than with `git push`. The push is
       # authenticated as the github-actions App, and GitHub refuses a ref push
       # that carries a change to .github/workflows without the `workflows`
@@ -1029,21 +1047,11 @@ jobs:
             || gh api -X POST "repos/${GITHUB_REPOSITORY}/git/refs" \
               -f ref="refs/tags/nightly" -f sha="${GITHUB_SHA}"
 
-      - name: Clear stale nightly assets
-        run: |
-          # Remove all assets from the existing nightly release so a version
-          # bump never leaves old-versioned packages behind. Ignores the case
-          # where the release doesn't exist yet.
-          for asset in $(gh release view nightly --json assets -q '.assets[].name' 2>/dev/null); do
-            gh release delete-asset nightly "$asset" --yes || true
-          done
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
       - name: Publish nightly release
         uses: softprops/action-gh-release@v3.0.4
         with:
           tag_name: nightly
+          fail_on_unmatched_files: true
           name: "Hermes nightly (v${{ needs.version.outputs.build_version }})"
           body: |
             Rolling nightly build of Hermes from the `main` branch.
@@ -1061,6 +1069,29 @@ jobs:
           prerelease: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # Keep the previous packages until all replacements have been uploaded.
+      # If the upload fails or the run is cancelled, do not remove stale assets.
+      - name: Verify published assets and remove stale nightly packages
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          expected="$RUNNER_TEMP/hermes-nightly-assets.txt"
+          published="$RUNNER_TEMP/hermes-nightly-published.txt"
+          gh release view nightly --json assets --jq '.assets[].name' > "$published"
+          while IFS= read -r asset; do
+            if ! grep -Fxq -- "$asset" "$published"; then
+              echo "::error::Missing newly published nightly asset: $asset"
+              exit 1
+            fi
+          done < "$expected"
+          while IFS= read -r asset; do
+            if ! grep -Fxq -- "$asset" "$expected"; then
+              gh release delete-asset nightly "$asset" --yes
+            fi
+          done < "$published"
 
   # A release/<tag> branch builds and publishes a new immutable candidate only
   # after the host suite, all native packages and the secure loader matrix pass.

@@ -5,12 +5,12 @@ import { hermesDocs } from './links'
 const resources = [
   { label: 'resource_card.github_docs', icon: 'fa-solid fa-book-open', iconAccent: 'hermes-icon-teal', href: hermesDocs.gettingStarted },
   { label: 'navbar.troubleshoot', icon: 'fa-solid fa-life-ring', iconAccent: 'hermes-icon-amber', href: hermesDocs.troubleshooting },
-  { label: 'resource_card.github_discussions', icon: 'fa-brands fa-github', iconAccent: 'hermes-icon-violet', href: 'https://github.com/MrOz59/Hermes/discussions' },
+  { label: 'resource_card.github_discussions', icon: 'fa-brands fa-github', iconAccent: 'hermes-icon-violet', href: 'https://github.com/Open-Pantheon/Hermes/discussions' },
 ]
 
 const legal = [
-  { label: 'resource_card.license', icon: 'fa-solid fa-scale-balanced', iconAccent: 'hermes-icon-neutral', href: 'https://github.com/MrOz59/Hermes/blob/main/LICENSE' },
-  { label: 'resource_card.third_party_notice', icon: 'fa-solid fa-file-lines', href: 'https://github.com/MrOz59/Hermes/blob/main/NOTICE' },
+  { label: 'resource_card.license', icon: 'fa-solid fa-scale-balanced', iconAccent: 'hermes-icon-neutral', href: 'https://github.com/Open-Pantheon/Hermes/blob/main/LICENSE' },
+  { label: 'resource_card.third_party_notice', icon: 'fa-solid fa-file-lines', href: 'https://github.com/Open-Pantheon/Hermes/blob/main/NOTICE' },
 ]
 </script>
 

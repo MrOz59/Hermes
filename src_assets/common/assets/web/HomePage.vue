@@ -12,7 +12,7 @@ import HermesVersion, { type GithubRelease } from './hermes_version'
 import type { ConfigurationResponse } from './config-types'
 import { hostWarnings as computeHostWarnings } from './hostWarnings'
 import { hermesWebsite } from './links'
-const hermesApi = "https://api.github.com/repos/MrOz59/Hermes";
+const hermesApi = "https://api.github.com/repos/Open-Pantheon/Hermes";
 async function fetchJson<T>(url: string): Promise<T> {
   const response = await fetch(url, {
     headers: {

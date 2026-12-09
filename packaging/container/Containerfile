@@ -2,7 +2,7 @@
 # Hermes (Sunshine-compatible game streaming host) — Docker image
 #
 # Base : cachyos/cachyos (official Arch/CachyOS rootfs)
-# App  : https://github.com/MrOz59/Hermes  (Apollo/Sunshine derived host)
+# App  : https://github.com/Open-Pantheon/Hermes  (Apollo/Sunshine derived host)
 #
 # Instead of compiling from source, this image downloads the prebuilt Arch
 # package (hermes-*-x86_64.pkg.tar.zst) published on the Hermes GitHub releases
@@ -25,9 +25,9 @@ FROM ${BASE_IMAGE} AS runtime
 
 LABEL org.opencontainers.image.title="Hermes" \
     org.opencontainers.image.description="Hermes game streaming host on CachyOS" \
-    org.opencontainers.image.source="https://github.com/MrOz59/Hermes"
+    org.opencontainers.image.source="https://github.com/Open-Pantheon/Hermes"
 
-ARG HERMES_REPO=MrOz59/Hermes
+ARG HERMES_REPO=Open-Pantheon/Hermes
 ARG HERMES_REF=latest
 ARG USE_CN_MIRROR=false
 

@@ -83,6 +83,6 @@ virtualhid="$sdk/libvirtualhid"
 revision=14ee6c4717d32b678c2983bfa6c54019b944d421
 if [[ $(git -C "$virtualhid" rev-parse HEAD 2>/dev/null || true) != "$revision" ]]; then
     git init -q "$virtualhid"
-    git -C "$virtualhid" fetch --depth 1 https://github.com/MrOz59/libvirtualhid.git "$revision"
+    git -C "$virtualhid" fetch --depth 1 https://github.com/Open-Pantheon/libvirtualhid.git "$revision"
     git -C "$virtualhid" checkout --detach "$revision"
 fi

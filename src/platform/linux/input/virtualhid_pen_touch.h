@@ -1,6 +1,6 @@
 /**
  * @file virtualhid_pen_touch.h
- * @brief Per-client pen/touch adapter using MrOz59/libvirtualhid.
+ * @brief Per-client pen/touch adapter using Open-Pantheon/libvirtualhid.
  */
 #pragma once
 

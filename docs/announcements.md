@@ -14,7 +14,7 @@ A single `feed.json` on the repository's orphan `feed` branch, read by the
 browser from:
 
 ```
-https://raw.githubusercontent.com/MrOz59/Hermes/feed/feed.json
+https://raw.githubusercontent.com/Open-Pantheon/Hermes/feed/feed.json
 ```
 
 The branch is deliberately **not** `main`. A commit to `main` runs the whole CI
@@ -56,7 +56,7 @@ it via the `$schema` key. A message looks like:
 
 ```json
 {
-  "$schema": "https://raw.githubusercontent.com/MrOz59/Hermes/main/docs/feed/feed.schema.json",
+  "$schema": "https://raw.githubusercontent.com/Open-Pantheon/Hermes/main/docs/feed/feed.schema.json",
   "version": 1,
   "messages": [
     {
@@ -66,7 +66,7 @@ it via the `$schema` key. A message looks like:
       "body": "Already tracked — no need to open a new report.\nFixed in the current nightly.",
       "affects": ">=0.5.0 <0.5.2",
       "link": {
-        "url": "https://github.com/MrOz59/Hermes/issues/42",
+        "url": "https://github.com/Open-Pantheon/Hermes/issues/42",
         "label": "Tracking issue"
       },
       "expires": "2026-12-01"

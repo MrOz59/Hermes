@@ -4,7 +4,7 @@ import {themes as prismThemes} from 'prism-react-renderer';
 import {parseFrontMatter, resolveDocSourceLink} from './content-routing';
 import {companionPath, localDocs, remoteSources} from './content-sources.mjs';
 
-const repository = 'https://github.com/MrOz59/Hermes';
+const repository = 'https://github.com/Open-Pantheon/Hermes';
 const publishedUrl = process.env.HERMES_DOCS_URL;
 const companionDocs = remoteSources.flatMap(source => source.paths.map(path => companionPath(source, path)));
 

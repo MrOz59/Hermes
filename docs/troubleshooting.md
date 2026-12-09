@@ -161,7 +161,7 @@ sudo usermod -aG input $USER
 ### Hermes-KMS virtual display
 Hermes-KMS is opt-in (`virtual_display_backend = hermes_kms`) and labeled experimental; EVDI is the default. The
 driver has to match the Hermes build — see the pairing table in the
-[README](https://github.com/MrOz59/Hermes/blob/e1cbddf53a55578d5d750541219782fa0b29838f/README.md#installing-the-hermes-kms-driver).
+[README](https://github.com/Open-Pantheon/Hermes/blob/e1cbddf53a55578d5d750541219782fa0b29838f/README.md#installing-the-hermes-kms-driver).
 
 * **`UAPI <n> is too old; need 11`** — the loaded driver predates v0.4.0. Install v0.4.0 or newer and reboot if
   `make dkms-install` says an older module is still loaded.
@@ -169,7 +169,7 @@ driver has to match the Hermes build — see the pairing table in the
   to the render node, and 0.6.0 opens it read-write, so the open fails with `EACCES`. Install the driver's `v0.4.0`
   tag, or move Hermes to a nightly.
 * **Chrome, Discord or other Electron apps freeze while Hermes-KMS is loaded** — they picked the capture-only render
-  node as their GPU ([#63](https://github.com/MrOz59/Hermes/issues/63)). Driver `main` with a Hermes nightly fixes it
+  node as their GPU ([#63](https://github.com/Open-Pantheon/Hermes/issues/63)). Driver `main` with a Hermes nightly fixes it
   by keeping that node read-only. If you installed the temporary `99-hermes-kms-uaccess.rules` workaround from the
   driver's issue #6, remove it.
 * **The virtual display never appears** — the driver's development `99-hermes-kms-ignore-seat.rules` hides the card

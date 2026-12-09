@@ -12,7 +12,7 @@ the host.
 
 Adapted from [SOVLOOKUP/hermes-sunshine](https://github.com/SOVLOOKUP/hermes-sunshine),
 offered for upstreaming by its author in
-[#6](https://github.com/MrOz59/Hermes/issues/6). That repository carries no
+[#6](https://github.com/Open-Pantheon/Hermes/issues/6). That repository carries no
 license file; it is included here with the author's stated permission. If you
 are redistributing this, get that permission in writing first.
 
@@ -24,7 +24,7 @@ rather than pulling a published image.
 ## Requirements on the host
 
 The virtual display is **not** created in the container. It comes from the
-[Hermes-KMS](https://github.com/MrOz59/Hermes-KMS) kernel module, which must be
+[Hermes-KMS](https://github.com/Open-Pantheon/Hermes-KMS) kernel module, which must be
 loaded on the host — see that repository's README, including
 `packaging/bazzite/Containerfile` for image-based systems.
 

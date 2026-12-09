@@ -8,7 +8,7 @@ The results below keep the evidence from the earlier rounds.
 
 ## Library promoted; Hermes acceptance testing
 
-With the maintainer's authorization, `master` of `MrOz59/libvirtualhid` moved
+With the maintainer's authorization, `master` of `Open-Pantheon/libvirtualhid` moved
 from `38904f3f251c6387b4c77de54eb9ce2fc1e67bdf` to
 `14ee6c4717d32b678c2983bfa6c54019b944d421` by fast-forward on 25/10/2026.
 These are the same four commits already built and tested with GCC 13 and Clang 18,
@@ -49,9 +49,9 @@ or the broker restarted.
 Validation of `6700e5c835c58e091958084de72fcbdd7f4a7b83`:
 
 - [35 standalone tests of RPC, workers, locks and ACLs, no skips; three checks
-  of the real daemon and 58 checks with real accounts](https://github.com/MrOz59/Hermes/actions/runs/40157668651/job/121062412179).
-- [Full build, 77 Hermes tests and 176 library tests](https://github.com/MrOz59/Hermes/actions/runs/40157668651/job/121062440390).
-- [32 kernel tests and four runtime/uinput tests](https://github.com/MrOz59/Hermes/actions/runs/40157668651/job/121065555329).
+  of the real daemon and 58 checks with real accounts](https://github.com/Open-Pantheon/Hermes/actions/runs/40157668651/job/121062412179).
+- [Full build, 77 Hermes tests and 176 library tests](https://github.com/Open-Pantheon/Hermes/actions/runs/40157668651/job/121062440390).
+- [32 kernel tests and four runtime/uinput tests](https://github.com/Open-Pantheon/Hermes/actions/runs/40157668651/job/121065555329).
 
 Later harness adjustments also check STATUS of an active session
 while another session's ENSURE waits for the lock, and freeze the broker's whole cgroup
@@ -97,15 +97,15 @@ without a skip. The broker builds on its own with -Werror.
 
 Remote validation completed:
 
-- [Full build of sunshine/broker/tests, and 62 Hermes tests + 176 library tests](https://github.com/MrOz59/Hermes/actions/runs/40151792958/job/121044822644),
+- [Full build of sunshine/broker/tests, and 62 Hermes tests + 176 library tests](https://github.com/Open-Pantheon/Hermes/actions/runs/40151792958/job/121044822644),
   sources at `8bef7dd19898dbf2e0cc469a7b7125b73d6d61dd`.
-- [58 broker checks with real accounts](https://github.com/MrOz59/Hermes/actions/runs/40153673474/job/121050309949),
+- [58 broker checks with real accounts](https://github.com/Open-Pantheon/Hermes/actions/runs/40153673474/job/121050309949),
   including SDL started before the controllers and hotplug with the daemon paused.
-- [32 adapter/kernel tests and four runtime/uinput tests](https://github.com/MrOz59/Hermes/actions/runs/40153673474/job/121050328653).
+- [32 adapter/kernel tests and four runtime/uinput tests](https://github.com/Open-Pantheon/Hermes/actions/runs/40153673474/job/121050328653).
   All seven profiles passed 1000 batches at 1000 Hz, with no SYN_DROPPED
   and no keys leaking to another seat; Xbox rumble worked under an unprivileged
   UID without hidraw.
-- [Library CI with GCC 13 and Clang 18](https://github.com/MrOz59/libvirtualhid/actions/runs/40136434143).
+- [Library CI with GCC 13 and Clang 18](https://github.com/Open-Pantheon/libvirtualhid/actions/runs/40136434143).
   With GCC, 195/197 tests passed; xpadneo and the discovery of renamed children
   with hid-playstation were explicitly skipped because the drivers were missing.
 
@@ -160,10 +160,10 @@ revalidate and revoke ACLs per device, including after hotplug/restart.
 
 ## Repositories and branches
 
-- Hermes: `https://github.com/MrOz59/Hermes.git`, branch
+- Hermes: `https://github.com/Open-Pantheon/Hermes.git`, branch
   `experimental/libvirtualhid-input`. This document goes with the checkpoint
   commit holding the work in progress. The earlier base was `2aa2d4a1`.
-- libvirtualhid: `https://github.com/MrOz59/libvirtualhid.git`, branch
+- libvirtualhid: `https://github.com/Open-Pantheon/libvirtualhid.git`, branch
   `feat/hermes-isolated-device-discovery`, published commit
   `1831bc0d5b43b23ba694d397c8a9d4900186521c`.
 - Hermes already pins that revision of the library in
@@ -208,7 +208,7 @@ Validation of revision `1831bc0`:
 - Full suite in a VM: **197 tests, 196 passed, 1 skip** for the missing
   xpadneo. It includes SDL rumble of Xbox One/Series through uinput with UHID available,
   no hidraw, and rejection of incompatible profiles.
-- [GCC 13 and Clang 18 CI passed](https://github.com/MrOz59/libvirtualhid/actions/runs/40131803963).
+- [GCC 13 and Clang 18 CI passed](https://github.com/Open-Pantheon/libvirtualhid/actions/runs/40131803963).
 
 ### Hermes: built, new tests not yet run
 
@@ -294,7 +294,7 @@ The commands below record the check on the experimental branch of the time.
 In the current Hermes checkout, use the [mcpp build guide](building.md).
 
 ```bash
-git clone --recursive --branch experimental/libvirtualhid-input https://github.com/MrOz59/Hermes.git
+git clone --recursive --branch experimental/libvirtualhid-input https://github.com/Open-Pantheon/Hermes.git
 cd Hermes
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTS=ON -DSUNSHINE_ENABLE_CUDA=OFF
 cmake --build build --target sunshine test_sunshine hermes-session-broker -j4

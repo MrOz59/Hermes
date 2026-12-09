@@ -30,13 +30,13 @@ permissions:
 
 concurrency:
   group: documentation-${{ github.ref }}
-  cancel-in-progress: ${{ github.repository != 'MrOz59/Hermes' || github.ref != 'refs/heads/main' }}
+  cancel-in-progress: ${{ github.repository != 'Open-Pantheon/Hermes' || github.ref != 'refs/heads/main' }}
 
 jobs:
   build:
     runs-on: ubuntu-26.04
     env:
-      PUBLISH_PAGES: ${{ github.repository == 'MrOz59/Hermes' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
+      PUBLISH_PAGES: ${{ github.repository == 'Open-Pantheon/Hermes' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
     defaults:
       run:
         working-directory: docs/site
@@ -70,7 +70,7 @@ jobs:
       - name: Build documentation
         run: |
           if [[ "$PUBLISH_PAGES" == true ]]; then
-            export HERMES_DOCS_URL=https://mroz59.github.io
+            export HERMES_DOCS_URL=https://open-pantheon.github.io
             export HERMES_DOCS_BASE_URL=/Hermes/
           fi
           npm run build
@@ -95,7 +95,7 @@ jobs:
           path: docs/site/build
 
   deploy:
-    if: github.repository == 'MrOz59/Hermes' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    if: github.repository == 'Open-Pantheon/Hermes' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     needs: build
     runs-on: ubuntu-26.04
     permissions:
@@ -113,8 +113,8 @@ jobs:
           PAGES_ORIGIN: ${{ steps.pages.outputs.origin }}
           PAGES_BASE_PATH: ${{ steps.pages.outputs.base_path }}
         run: |
-          if [[ "$PAGES_ORIGIN" != https://mroz59.github.io || "${PAGES_BASE_PATH%/}" != /Hermes ]]; then
-            echo "::error::Hermes docs expect GitHub Pages at https://mroz59.github.io/Hermes/."
+          if [[ "$PAGES_ORIGIN" != https://open-pantheon.github.io || "${PAGES_BASE_PATH%/}" != /Hermes ]]; then
+            echo "::error::Hermes docs expect GitHub Pages at https://open-pantheon.github.io/Hermes/."
             exit 1
           fi
       - name: Deploy GitHub Pages artifact

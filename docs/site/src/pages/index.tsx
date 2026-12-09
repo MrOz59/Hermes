@@ -6,7 +6,7 @@ import gamingImage from '../assets/gaming-living-room.webp'
 import gamingImageSmall from '../assets/gaming-living-room-small.webp'
 import styles from './index.module.css'
 
-const installSource = 'https://raw.githubusercontent.com/MrOz59/Hermes/main/scripts/install.sh'
+const installSource = 'https://raw.githubusercontent.com/Open-Pantheon/Hermes/main/scripts/install.sh'
 const installCommand = `curl -fsSL ${installSource} | bash`
 const installGuide = '/getting_started/#install-with-the-script'
 
@@ -79,7 +79,7 @@ function QuickInstall() {
       </div>
       <div className={styles.installLinks}>
         <Link to={installGuide}>Installer walkthrough</Link>
-        <Link href="https://github.com/MrOz59/Hermes/blob/main/scripts/install.sh">View script source</Link>
+        <Link href="https://github.com/Open-Pantheon/Hermes/blob/main/scripts/install.sh">View script source</Link>
       </div>
       <span className={styles.srOnly} role="status">
         {copyState === 'copied' && 'Install command copied.'}

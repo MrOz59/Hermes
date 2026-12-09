@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://raw.githubusercontent.com/MrOz59/Hermes/main/docs/feed/feed.schema.json",
+  "$id": "https://raw.githubusercontent.com/Open-Pantheon/Hermes/main/docs/feed/feed.schema.json",
   "title": "Hermes announcement feed",
   "description": "Messages the Hermes maintainers publish to the Web UI home page. Lives on the repository's `feed` branch as feed.json.",
   "type": "object",

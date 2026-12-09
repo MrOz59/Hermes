@@ -44,7 +44,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * than markup.
  */
 
-export const DEFAULT_FEED_URL = "https://raw.githubusercontent.com/MrOz59/Hermes/feed/feed.json";
+export const DEFAULT_FEED_URL = "https://raw.githubusercontent.com/Open-Pantheon/Hermes/feed/feed.json";
 
 export const DISMISSED_STORAGE_KEY = "hermes.feed.dismissed";
 

@@ -62,7 +62,7 @@ Unix account can already read.
 In Hermes 0.8.0, the private D-Bus session could start a second KDE Wallet
 daemon on the same files. The host's login unlock did not reach that daemon,
 so an app could trigger an additional password prompt. Builds that include
-[the detached wallet bridge](https://github.com/MrOz59/Hermes/pull/197)
+[the detached wallet bridge](https://github.com/Open-Pantheon/Hermes/pull/197)
 forward KDE Wallet requests to the host wallet daemon when it is available.
 If there is no host daemon, the detached bus can still start one when the
 system provides it. The bridge keeps the same wallet and does not change its

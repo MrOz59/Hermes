@@ -12,7 +12,7 @@ export const remoteSources = [
   {
     id: 'hestia-rs',
     title: 'Hestia-rs',
-    repository: 'MrOz59/hestia-rs',
+    repository: 'Open-Pantheon/hestia',
     revision: '684986785952c513c950151fed4cc0f092220e60',
     license: 'GPL-3.0',
     paths: [
@@ -26,7 +26,7 @@ export const remoteSources = [
   {
     id: 'hermes-kms',
     title: 'Hermes-KMS',
-    repository: 'MrOz59/Hermes-KMS',
+    repository: 'Open-Pantheon/Hermes-KMS',
     revision: 'ba9aeb854d2b7368188a905598aa0217a855207a',
     license: 'GPL-2.0',
     paths: [

@@ -399,7 +399,7 @@ export default defineComponent({
       const link = document.createElement('a');
       const fileContent = `# Artemis app entry
 # Exported by Hermes
-# https://github.com/MrOz59/Hermes
+# https://github.com/Open-Pantheon/Hermes
 
 [host_uuid] ${this.hostUUID}
 [host_name] ${this.hostName}

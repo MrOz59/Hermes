@@ -27,7 +27,7 @@ please do not add one by hand.
 ### Reporting Issues
 
 Issues are opened through the forms at
-[New issue](https://github.com/MrOz59/Hermes/issues/new/choose). Each form asks
+[New issue](https://github.com/Open-Pantheon/Hermes/issues/new/choose). Each form asks
 for the three things a report needs to be actionable: the Hermes version, the
 output of one copy-paste block of host information, and a debug-level log.
 

@@ -105,7 +105,7 @@ case "${ID}" in
         fi
         work_dir="$(realpath -m -- "${2:?pass the Arch CI workspace directory}")"
         version=14.4.1+r175+gafa9b4ecc082-1
-        repository=MrOz59/gcc-packages
+        repository=Open-Pantheon/gcc-packages
         tag="gcc14-${version}-cuda1"
         release="https://github.com/${repository}/releases/download/${tag}"
         mkdir -p "${work_dir}"

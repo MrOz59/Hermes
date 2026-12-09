@@ -182,7 +182,7 @@ render() {
         PROJECT_DAY: $day,
         PROJECT_DESCRIPTION: "Self-hosted game stream host for Hestia and Artemis",
         PROJECT_FQDN: $fqdn,
-        PROJECT_HOMEPAGE_URL: "https://github.com/MrOz59/Hermes",
+        PROJECT_HOMEPAGE_URL: "https://github.com/Open-Pantheon/Hermes",
         PROJECT_LICENSE: "GPL-3.0-only",
         PROJECT_LONG_DESCRIPTION:
           ("Offering low latency, cloud gaming server capabilities with support for AMD, Intel, " +

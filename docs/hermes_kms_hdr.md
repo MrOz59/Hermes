@@ -45,7 +45,7 @@ Local module options can override those defaults. The older EVDI backend
 provides SDR virtual displays.
 
 HDR for Gamescope inside an isolated session, with an optional Gamescope patch,
-was proposed in [#46](https://github.com/MrOz59/Hermes/pull/46) and is not part
+was proposed in [#46](https://github.com/Open-Pantheon/Hermes/pull/46) and is not part
 of `main`.
 
 The initial target is KDE/KWin with AMD VAAPI or NVIDIA NVENC and Hestia or Moonlight.

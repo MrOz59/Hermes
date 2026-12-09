@@ -1,5 +1,5 @@
 # Contributing
-Read [CONTRIBUTING.md](https://github.com/MrOz59/Hermes/blob/main/.github/CONTRIBUTING.md)
+Read [CONTRIBUTING.md](https://github.com/Open-Pantheon/Hermes/blob/main/.github/CONTRIBUTING.md)
 first: it covers which branch a pull request targets (`main` for fixes, `dev`
 for the transport and virtual-display migration), how issues are reported, and
 the changelog entry every change carries. This page covers the project's
@@ -176,7 +176,7 @@ supplies `xgettext`, `msginit`, `msgmerge`, and `msgfmt`. This is separate from 
 ### Testing
 
 There are two suites, and the `test` job in
-[.github/workflows/build.yml](https://github.com/MrOz59/Hermes/blob/main/.github/workflows/build.yml)
+[.github/workflows/build.yml](https://github.com/Open-Pantheon/Hermes/blob/main/.github/workflows/build.yml)
 runs both on every push and pull request. Nothing else is gated: this fork has no
 clang-format lint job and no coverage upload, so run these locally before opening a PR.
 

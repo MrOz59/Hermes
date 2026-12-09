@@ -9,7 +9,7 @@ Clone the repository and its submodules. The submodules provide pinned codec
 archives, protocol definitions, and GoogleTest.
 
 ```bash
-git clone --recurse-submodules https://github.com/MrOz59/Hermes.git
+git clone --recurse-submodules https://github.com/Open-Pantheon/Hermes.git
 cd Hermes
 ```
 
@@ -47,4 +47,4 @@ browser-targeted WebAssembly.
 The [Linux package staging instructions](modularization/mcpp-migration.md#stage-a-fedora-package-payload)
 show how to build the host, brokers, and companion tools with their installed
 asset and library paths. Package CI jobs specify distribution-specific
-dependencies and artifact assembly. See the [build workflow](https://github.com/MrOz59/Hermes/blob/main/.github/workflows/build.yml).
+dependencies and artifact assembly. See the [build workflow](https://github.com/Open-Pantheon/Hermes/blob/main/.github/workflows/build.yml).

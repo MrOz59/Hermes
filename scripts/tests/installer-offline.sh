@@ -387,24 +387,24 @@ grep -q 'systemctl --user restart hermes' "$workdir/service-commands"
 # The uploader object carries a url of its own that must not split an asset.
 release_json=$(cat <<'JSON'
 {
-  "url": "https://api.github.com/repos/MrOz59/Hermes/releases/1",
+  "url": "https://api.github.com/repos/Open-Pantheon/Hermes/releases/1",
   "assets": [
     {
-      "url": "https://api.github.com/repos/MrOz59/Hermes/releases/assets/11",
+      "url": "https://api.github.com/repos/Open-Pantheon/Hermes/releases/assets/11",
       "name": "hermes_0.7.0_ubuntu26.04_amd64.deb",
       "digest": "sha256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
       "uploader": { "login": "MrOz59", "url": "https://api.github.com/users/MrOz59" },
-      "browser_download_url": "https://github.com/MrOz59/Hermes/releases/download/v0.7.0/hermes_0.7.0_ubuntu26.04_amd64.deb"
+      "browser_download_url": "https://github.com/Open-Pantheon/Hermes/releases/download/v0.7.0/hermes_0.7.0_ubuntu26.04_amd64.deb"
     },
     {
-      "url": "https://api.github.com/repos/MrOz59/Hermes/releases/assets/12",
-      "browser_download_url": "https://github.com/MrOz59/Hermes/releases/download/v0.7.0/hermes-streaming-0.7.0-1-x86_64.pkg.tar.zst",
+      "url": "https://api.github.com/repos/Open-Pantheon/Hermes/releases/assets/12",
+      "browser_download_url": "https://github.com/Open-Pantheon/Hermes/releases/download/v0.7.0/hermes-streaming-0.7.0-1-x86_64.pkg.tar.zst",
       "digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
     },
     {
-      "url": "https://api.github.com/repos/MrOz59/Hermes/releases/assets/13",
+      "url": "https://api.github.com/repos/Open-Pantheon/Hermes/releases/assets/13",
       "digest": null,
-      "browser_download_url": "https://github.com/MrOz59/Hermes/releases/download/v0.7.0/hermes-0.7.0-1.fc44.x86_64.rpm"
+      "browser_download_url": "https://github.com/Open-Pantheon/Hermes/releases/download/v0.7.0/hermes-0.7.0-1.fc44.x86_64.rpm"
     }
   ]
 }
@@ -413,13 +413,13 @@ JSON
 (
   rm -f "$workdir/asset-digests"
   record_asset_digests "$release_json"
-  [ "$(asset_digest 'https://github.com/MrOz59/Hermes/releases/download/v0.7.0/hermes_0.7.0_ubuntu26.04_amd64.deb')" = "$(printf 'a%.0s' {1..64})" ]
-  [ "$(asset_digest 'https://github.com/MrOz59/Hermes/releases/download/v0.7.0/hermes-streaming-0.7.0-1-x86_64.pkg.tar.zst')" = "$(printf 'b%.0s' {1..64})" ]
-  [ -z "$(asset_digest 'https://github.com/MrOz59/Hermes/releases/download/v0.7.0/hermes-0.7.0-1.fc44.x86_64.rpm')" ]
+  [ "$(asset_digest 'https://github.com/Open-Pantheon/Hermes/releases/download/v0.7.0/hermes_0.7.0_ubuntu26.04_amd64.deb')" = "$(printf 'a%.0s' {1..64})" ]
+  [ "$(asset_digest 'https://github.com/Open-Pantheon/Hermes/releases/download/v0.7.0/hermes-streaming-0.7.0-1-x86_64.pkg.tar.zst')" = "$(printf 'b%.0s' {1..64})" ]
+  [ -z "$(asset_digest 'https://github.com/Open-Pantheon/Hermes/releases/download/v0.7.0/hermes-0.7.0-1.fc44.x86_64.rpm')" ]
   # The same pairing holds for a response on a single line.
   rm -f "$workdir/asset-digests"
   record_asset_digests "$(printf '%s' "$release_json" | tr -d '\n')"
-  [ "$(asset_digest 'https://github.com/MrOz59/Hermes/releases/download/v0.7.0/hermes-streaming-0.7.0-1-x86_64.pkg.tar.zst')" = "$(printf 'b%.0s' {1..64})" ]
+  [ "$(asset_digest 'https://github.com/Open-Pantheon/Hermes/releases/download/v0.7.0/hermes-streaming-0.7.0-1-x86_64.pkg.tar.zst')" = "$(printf 'b%.0s' {1..64})" ]
 )
 
 # A download that does not match GitHub's digest is refused; a matching one
@@ -449,7 +449,7 @@ rm -f "$workdir/asset-digests"
     printf '%s\n' "$*" > "$workdir/curl-args"
     cat > "$workdir/curl-stdin"
   }
-  github_api https://api.github.com/repos/MrOz59/Hermes/releases/latest
+  github_api https://api.github.com/repos/Open-Pantheon/Hermes/releases/latest
 )
 grep -q -- '-H @-' "$workdir/curl-args"
 if grep -q secret-token "$workdir/curl-args"; then

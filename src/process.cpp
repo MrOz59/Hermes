@@ -860,7 +860,7 @@ namespace proc {
     /**
      * @brief Where the Gamescope an application session runs lives.
      *
-     * Hermes' own build (MrOz59/gamescope, branch hermes) installs into a
+     * Hermes' own build (Open-Pantheon/hermescope, branch hermes) installs into a
      * prefix of its own instead of over the system's Gamescope, which a
      * Steam Deck-style session or a desktop user may depend on. It is looked
      * for there first; HERMES_GAMESCOPE names a binary outright; otherwise

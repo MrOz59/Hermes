@@ -1,4 +1,4 @@
-export const hermesWebsite = 'https://mroz59.github.io/Hermes/'
+export const hermesWebsite = 'https://open-pantheon.github.io/Hermes/'
 export const hermesDocs = {
   gettingStarted: `${hermesWebsite}getting_started/`,
   prelogin: `${hermesWebsite}getting_started/#before-anyone-logs-in-experimental`,
@@ -10,4 +10,4 @@ export const hermesDocs = {
   preparationCommands: `${hermesWebsite}app_examples/#prep-commands`,
 }
 
-export const hestiaProject = 'https://github.com/MrOz59/hestia-rs'
+export const hestiaProject = 'https://github.com/Open-Pantheon/hestia'

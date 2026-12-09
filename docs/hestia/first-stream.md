@@ -12,7 +12,7 @@ remote routing or VPNs.
 
 ## 2. Get Hestia on your device
 
-[Hestia RS releases](https://github.com/MrOz59/hestia-rs/releases) lists the
+[Hestia RS releases](https://github.com/Open-Pantheon/hestia/releases) lists the
 client downloads. The [project README](/companions/hestia-rs#download) explains
 the nightly files, checksums, and how to start each build.
 

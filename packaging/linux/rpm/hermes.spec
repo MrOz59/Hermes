@@ -3,7 +3,7 @@ Version:        %{hermes_version}
 Release:        %{?hermes_release}%{!?hermes_release:1}%{?dist}
 Summary:        Self-hosted game stream host with Linux virtual display support
 License:        GPLv3
-URL:            https://github.com/MrOz59/Hermes
+URL:            https://github.com/Open-Pantheon/Hermes
 Source0:        hermes-%{version}.tar.gz
 Source1:        hermes-%{version}.files
 # PyroWave loads Vulkan through volk, so declare what ELF scanning may miss.

@@ -433,14 +433,15 @@ remove the account from `hermes-kms-prelogin`, then reboot.
 
 - **The greeter must not lose its last output.** SDDM's greeter exits when
   that happens and SDDM does not start another, so there is no login screen
-  left to stream. Hermes does not probe the encoders at startup for that
-  reason, and when a display is removed before login - the application is
-  quit from the client, or a launch fails - it keeps the output connected for
-  the greeter, hands it to the next session, and lets it go once someone has
-  logged in. A kept output stays at the resolution the greeter is using, so
-  the next client streams that resolution whatever it asks for. Quitting the
-  application has been run on real hardware; a launch that fails, in a
-  virtual machine only. If the login screen is gone anyway,
+  left to stream. Hermes probes the encoders at startup without any output
+  for that reason, and when a display is removed before login - the
+  application is quit from the client, or a launch fails - it keeps the
+  output connected for the greeter, hands it to the next session, and lets
+  it go once someone has logged in. A kept output stays at the resolution
+  the greeter is using, so the next client streams that resolution whatever
+  it asks for. Quitting the application has been run on real hardware; a
+  launch that fails, in a virtual machine only. If the login screen is gone
+  anyway,
   `sudo systemctl restart sddm` over SSH brings it back.
 - **Hermes joins the session only once no client is connected.** The
   stream, input and audio carry on through the login, but a Hermes that
@@ -457,9 +458,6 @@ remove the account from `hermes-kms-prelogin`, then reboot.
   it back for the login screen within about ten seconds. The restart after
   the last client leaves has been run on real hardware; the watchdog path and
   the logout, in a virtual machine only.
-- **Encoders are not probed until the first session.** Until then the host
-  reports H.264 only. In the test the first connection still negotiated HEVC;
-  a client that decides from that report alone may start in H.264 once.
 - Other greeters and desktops (GDM, GNOME, LightDM, greetd) are untested.
 
 #### SteamOS and Game Mode

@@ -20,14 +20,14 @@ terminal as the account that will run Hermes. The script asks for `sudo` when
 it needs to install packages or change system settings.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/MrOz59/Hermes/main/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/Open-Pantheon/Hermes/main/scripts/install.sh | bash
 ```
 
 The official script supports **x86_64 Arch/CachyOS, Ubuntu 24.04 or 26.04,
 and Fedora 43, 44 or 45** on systems with systemd. It needs `curl`, `sudo`, and
 `sha256sum`. Use the [image-based instructions](#image-based-distributions-bazzite-silverblue-steamos)
 for Bazzite, Silverblue, or SteamOS. You can
-[read the script on GitHub](https://github.com/MrOz59/Hermes/blob/main/scripts/install.sh)
+[read the script on GitHub](https://github.com/Open-Pantheon/Hermes/blob/main/scripts/install.sh)
 or [preview the commands](#update-preview-or-inspect) before installing.
 
 ### What the installer does
@@ -89,7 +89,7 @@ or [preview the commands](#update-preview-or-inspect) before installing.
 1. If the installer requests a reboot, finish any Secure Boot signing or
    Machine Owner Key (MOK) enrollment first. A module can compile successfully
    and still be refused by the kernel if its signing key is not trusted.
-   Follow the [driver documentation](https://github.com/MrOz59/Hermes-KMS#build)
+   Follow the [driver documentation](https://github.com/Open-Pantheon/Hermes-KMS#build)
    for your setup, then reboot before testing a new driver or private DRM seats.
 2. Check `systemctl --user status hermes` as the same account. Open
    [the local Web UI](https://localhost:47990), create your credentials on
@@ -104,13 +104,13 @@ or [preview the commands](#update-preview-or-inspect) before installing.
 
 ```bash
 # Print planned commands without installing packages or adjusting configuration.
-curl -fsSL https://raw.githubusercontent.com/MrOz59/Hermes/main/scripts/install.sh | bash -s -- --dry-run
+curl -fsSL https://raw.githubusercontent.com/Open-Pantheon/Hermes/main/scripts/install.sh | bash -s -- --dry-run
 
 # Update Hermes and existing stack components through the stable channel.
-curl -fsSL https://raw.githubusercontent.com/MrOz59/Hermes/main/scripts/install.sh | bash -s -- --update
+curl -fsSL https://raw.githubusercontent.com/Open-Pantheon/Hermes/main/scripts/install.sh | bash -s -- --update
 
 # Show the current installer options.
-curl -fsSL https://raw.githubusercontent.com/MrOz59/Hermes/main/scripts/install.sh | bash -s -- --help
+curl -fsSL https://raw.githubusercontent.com/Open-Pantheon/Hermes/main/scripts/install.sh | bash -s -- --help
 ```
 
 - Use `--nightly` for the rolling Hermes build. The Hermes-KMS release remains
@@ -139,7 +139,7 @@ the packages built for each release — see [Binaries](#binaries).
 The script above selects and installs one of these packages for you.
 
 Packages are built in CI and published at
-[Releases](https://github.com/MrOz59/Hermes/releases):
+[Releases](https://github.com/Open-Pantheon/Hermes/releases):
 
 - a **tagged release** for each version;
 - a rolling **nightly** prerelease, refreshed on every push to `main`. It
@@ -187,7 +187,7 @@ packages. Only one of the three can *run* at a time: they all bind ports
 browser as `Failed to fetch` on the login page.
 
 To build the package from the source tree instead, see
-[CachyOS/Arch package build](https://github.com/MrOz59/Hermes/blob/e1cbddf53a55578d5d750541219782fa0b29838f/README.md#cachyosarch-package-build) in the overview.
+[CachyOS/Arch package build](https://github.com/Open-Pantheon/Hermes/blob/e1cbddf53a55578d5d750541219782fa0b29838f/README.md#cachyosarch-package-build) in the overview.
 
 Uninstall:
 ```bash
@@ -253,7 +253,7 @@ For a virtual display, Bazzite ships EVDI prebuilt; the package loads it at boot
 with one device (#100), so the default backend works after that first reboot. For
 Hermes-KMS, which DKMS cannot install on a read-only `/usr`, the driver
 repository builds a derived Bazzite image with the module in it
-([Image-based systems](https://github.com/MrOz59/Hermes-KMS#image-based-systems-bazzite-and-compatible-bootcostree-images)).
+([Image-based systems](https://github.com/Open-Pantheon/Hermes-KMS#image-based-systems-bazzite-and-compatible-bootcostree-images)).
 Switching to that image drops packages layered with `rpm-ostree`, so layer Hermes
 again afterwards. Hermes-KMS hands its device to the user logged in at the
 machine, so a machine meant to stream from boot needs automatic login.
@@ -274,17 +274,17 @@ A virtual display needs a kernel module, installed separately from Hermes:
   Arch it lives in the AUR (`paru -S evdi`), not the official repositories, so
   no package depends on it.
 - **Hermes-KMS** (zero-copy, opt-in with `virtual_display_backend = hermes_kms`,
-  labeled experimental for now) — <https://github.com/MrOz59/Hermes-KMS>,
+  labeled experimental for now) — <https://github.com/Open-Pantheon/Hermes-KMS>,
   installed through DKMS. Hermes 0.6.0 needs the driver's `v0.4.0` tag; a
   nightly works with `v0.4.0` or `main`.
-  [The overview](https://github.com/MrOz59/Hermes/blob/e1cbddf53a55578d5d750541219782fa0b29838f/README.md#installing-the-hermes-kms-driver) covers the
+  [The overview](https://github.com/Open-Pantheon/Hermes/blob/e1cbddf53a55578d5d750541219782fa0b29838f/README.md#installing-the-hermes-kms-driver) covers the
   install and the `initial_enabled=0` module option it needs. Hermes does not
   fall back to EVDI on its own when Hermes-KMS is selected but unavailable.
 
 Several features exist only on Hermes-KMS: zero-copy capture on AMD/Intel,
 HDR10 on a virtual display, multi-output, independent sessions and streaming
 before login — see
-[What needs Hermes-KMS](https://github.com/MrOz59/Hermes/blob/e1cbddf53a55578d5d750541219782fa0b29838f/README.md#what-needs-hermes-kms).
+[What needs Hermes-KMS](https://github.com/Open-Pantheon/Hermes/blob/e1cbddf53a55578d5d750541219782fa0b29838f/README.md#what-needs-hermes-kms).
 
 The Audio/Video settings tab shows a live diagnostic and a step-by-step install
 guide when either driver is missing.

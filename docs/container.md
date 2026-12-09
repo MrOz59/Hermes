@@ -15,7 +15,7 @@ docker compose up -d
 ```
 
 The virtual display still comes from the
-[Hermes-KMS](https://github.com/MrOz59/Hermes-KMS) module on the host; for an
+[Hermes-KMS](https://github.com/Open-Pantheon/Hermes-KMS) module on the host; for an
 image-based host, build it into the image with that repository's
 `packaging/bazzite/Containerfile`, because DKMS cannot work there. Without the
 module the container falls back to a software backend and gives up the

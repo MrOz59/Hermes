@@ -6,9 +6,9 @@ user, while the host's desktop stays in use - and neither gets in the other's
 way. Separate desktops and separate files per client are not the aim here.
 
 Most of the session work is d3adb5's, from
-[#57](https://github.com/MrOz59/Hermes/issues/57) and
+[#57](https://github.com/Open-Pantheon/Hermes/issues/57) and
 [d3adb5/hermes](https://github.com/d3adb5/hermes), cherry-picked with his
-authorship. Input is the MrOz59/libvirtualhid stack from
+authorship. Input is the Open-Pantheon/libvirtualhid stack from
 `experimental/libvirtualhid-input`, merged in.
 
 ## Setting it up
@@ -41,7 +41,7 @@ Stock Gamescope cannot run these sessions:
 - its wlroots asks libseat for the seat, seatd always answers `seat0`, and
   libinput reads the host's keyboard and mouse.
 
-[MrOz59/gamescope](https://github.com/MrOz59/gamescope), branch `hermes`, is
+[Open-Pantheon/hermescope](https://github.com/Open-Pantheon/hermescope), branch `hermes`, is
 upstream `master` plus `--prefer-drm`
 ([ValveSoftware/gamescope#2220](https://github.com/ValveSoftware/gamescope/pull/2220)),
 the libinput seat from `XDG_SEAT` and `wl_touch.frame` after passthrough touch

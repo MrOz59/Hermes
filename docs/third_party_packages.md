@@ -2,7 +2,7 @@
 
 There are no third-party packages of Hermes. Every package the project ships is
 built by CI and published at
-[Releases](https://github.com/MrOz59/Hermes/releases) — see
+[Releases](https://github.com/Open-Pantheon/Hermes/releases) — see
 [Getting Started](getting_started.md) for the list.
 
 > [!WARNING]

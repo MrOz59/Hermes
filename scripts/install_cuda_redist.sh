@@ -30,9 +30,9 @@ prefix="${2:-/usr/local/cuda-${cuda_version%.*}}"
 case "${cuda_version}" in
     12.9.1)
         components=(
-            "cuda_nvcc:12.9.86"
-            "cuda_cudart:12.9.79"
-            "cuda_cccl:12.9.27"
+            "cuda_nvcc:12.9.86:7a1a5b652e5ef85c82b721d10672fc9a2dbaab44e9bd3c65a69517bf53998c35"
+            "cuda_cudart:12.9.79:1f6ad42d4f530b24bfa35894ccf6b7209d2354f59101fd62ec4a6192a184ce99"
+            "cuda_cccl:12.9.27:8b1a5095669e94f2f9afd7715533314d418179e9452be61e2fde4c82a3e542aa"
         )
         ;;
     *)
@@ -47,18 +47,25 @@ arch="linux-x86_64"
 tmp="$(mktemp -d)"
 trap 'rm -rf "${tmp}"' EXIT
 
-mkdir -p "${prefix}"
+cache_dir="${HERMES_CI_CACHE_DIR:+$HERMES_CI_CACHE_DIR/cuda}"
+cache_dir="${cache_dir:-$tmp}"
+mkdir -p "${prefix}" "$cache_dir"
 
+# SHA-256 values are pinned from NVIDIA's redistrib_12.9.1.json.
 for component in "${components[@]}"; do
-    name="${component%%:*}"
-    version="${component##*:}"
+    IFS=: read -r name version checksum <<< "$component"
     archive="${name}-${arch}-${version}-archive.tar.xz"
+    cached="$cache_dir/$archive"
 
-    echo "Fetching ${archive}"
-    wget -q --tries=3 --retry-connrefused \
-        -O "${tmp}/${archive}" \
-        "${base}/${name}/${arch}/${archive}"
-    tar -xJf "${tmp}/${archive}" --directory="${prefix}" --strip-components=1
+    if ! printf '%s  %s\n' "$checksum" "$cached" | sha256sum --check --status; then
+        echo "Fetching ${archive}"
+        wget -q --tries=3 --retry-connrefused \
+            -O "${tmp}/${archive}.partial" \
+            "${base}/${name}/${arch}/${archive}"
+        printf '%s  %s\n' "$checksum" "${tmp}/${archive}.partial" | sha256sum --check
+        mv -f -- "${tmp}/${archive}.partial" "$cached"
+    fi
+    tar -xJf "$cached" --directory="${prefix}" --strip-components=1
 done
 
 # glibc 2.41 added the C23 rsqrt/sinpi/cospi family and declared it noexcept.

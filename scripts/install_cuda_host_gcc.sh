@@ -20,6 +20,8 @@
 set -euo pipefail
 
 gcc_major="${1:?usage: install_cuda_host_gcc.sh <gcc-major-version>}"
+cache_dir="${HERMES_CI_CACHE_DIR:+$HERMES_CI_CACHE_DIR/gcc}"
+if [[ -n $cache_dir ]]; then mkdir -p "$cache_dir"; fi
 
 # shellcheck disable=SC1091  # trusted system file, unavailable to static analysis
 . /etc/os-release
@@ -53,21 +55,30 @@ verify() {
 case "${ID}" in
     ubuntu | debian)
         log "Installing g++-${gcc_major} from the distribution"
-        apt-get install -y "g++-${gcc_major}" >&2
+        apt_args=()
+        if [[ -n $cache_dir ]]; then
+            mkdir -p "$cache_dir/apt/partial"
+            apt_args=(-o "Dir::Cache::archives=$cache_dir/apt" -o Binary::apt-get::APT::Keep-Downloaded-Packages=true)
+        fi
+        apt-get "${apt_args[@]}" install -y "g++-${gcc_major}" >&2
         host_cxx="/usr/bin/g++-${gcc_major}"
         ;;
 
     fedora)
-        if dnf repoquery --quiet --available "gcc${gcc_major}-c++" 2>/dev/null | grep -q .; then
+        dnf_args=()
+        if [[ -n $cache_dir ]]; then
+            dnf_args=(--setopt=keepcache=True --setopt="cachedir=$cache_dir/dnf")
+        fi
+        if dnf "${dnf_args[@]}" repoquery --quiet --available "gcc${gcc_major}-c++" 2>/dev/null | grep -q .; then
             log "Installing gcc${gcc_major} from Fedora ${VERSION_ID}"
-            dnf install -y "gcc${gcc_major}" "gcc${gcc_major}-c++" >&2
+            dnf "${dnf_args[@]}" install -y "gcc${gcc_major}" "gcc${gcc_major}-c++" >&2
         else
             # Fedora retires a compat compiler a release or two after the one
             # that needed it, and CUDA outlives that. The packages from the last
             # release that carried it install here unchanged; only their
             # dependencies are resolved against this release.
             log "gcc${gcc_major} is not in Fedora ${VERSION_ID}; taking it from an earlier release"
-            dnf install -y dnf-plugins-core >&2
+            dnf "${dnf_args[@]}" install -y dnf-plugins-core >&2
 
             download_dir="$(mktemp -d)"
             trap 'rm -rf "${download_dir}"' EXIT
@@ -75,7 +86,7 @@ case "${ID}" in
             found=""
             for releasever in $((VERSION_ID - 1)) $((VERSION_ID - 2)) $((VERSION_ID - 3)); do
                 log "Looking in Fedora ${releasever}"
-                if dnf download --releasever="${releasever}" --arch=x86_64 \
+                if dnf "${dnf_args[@]}" download --releasever="${releasever}" --arch=x86_64 \
                         --destdir="${download_dir}" \
                         "gcc${gcc_major}" "gcc${gcc_major}-c++" >&2; then
                     found="${releasever}"
@@ -89,7 +100,7 @@ case "${ID}" in
             fi
 
             log "Installing gcc${gcc_major} from Fedora ${found}"
-            dnf install -y "${download_dir}"/*.rpm >&2
+            dnf "${dnf_args[@]}" install -y "${download_dir}"/*.rpm >&2
         fi
         host_cxx="/usr/bin/g++-${gcc_major}"
         ;;
@@ -114,10 +125,23 @@ case "${ID}" in
         gcc_archive="gcc14-${version}-x86_64.pkg.tar.zst"
         runtime_archive="gcc14-libs-${version}-x86_64.pkg.tar.zst"
         for archive in "${gcc_archive}" "${runtime_archive}"; do
-            log "Downloading pinned Arch CUDA compiler package ${archive}"
-            curl --fail --location --silent --show-error --retry 3 \
-                --connect-timeout 15 --max-time 180 \
-                "${release}/${archive}" --output "${prefix}/${archive}"
+            if [[ "$archive" == "$gcc_archive" ]]; then
+                checksum=8eaf0b50351cf8badf0fda4bc9daa45cdc08b00e689b70b00039c85be2a9835b
+            else
+                checksum=3bdb4e6ff366bdf7cfc60ee1d20e4d7d33e95fb21afdb52f8577aa6df651ab8e
+            fi
+            cached="${cache_dir:-$prefix}/$archive"
+            if ! printf '%s  %s\n' "$checksum" "$cached" | sha256sum --check --status; then
+                log "Downloading pinned Arch CUDA compiler package ${archive}"
+                curl --fail --location --silent --show-error --retry 3 \
+                    --connect-timeout 15 --max-time 180 \
+                    "${release}/${archive}" --output "${prefix}/download.partial"
+                printf '%s  %s\n' "$checksum" "${prefix}/download.partial" | sha256sum --check >&2
+                mv -f -- "${prefix}/download.partial" "$cached"
+            fi
+            if [[ "$cached" != "${prefix}/$archive" ]]; then
+                cp -- "$cached" "${prefix}/$archive"
+            fi
         done
         # Pin both asset hashes from the tagged CUDA-specific release.
         (

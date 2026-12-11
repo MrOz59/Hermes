@@ -46,7 +46,13 @@ export interface EvdiStatus extends DisplayBackendStatus {
   sessionType?: string;
 }
 
+export interface PlasmaGpuPairingStatus {
+  state?: 'active' | 'active_until_login' | 'needs_login' | 'off' | 'no_desktop' | 'fell_back';
+  crashed?: string;
+}
+
 export interface HermesKmsStatus extends DisplayBackendStatus {
+  plasmaGpuPairing?: PlasmaGpuPairingStatus;
   devicePresent?: boolean;
   driverVersion?: string;
   moduleInstalled?: boolean;

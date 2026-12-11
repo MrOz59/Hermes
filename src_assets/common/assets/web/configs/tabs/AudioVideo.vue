@@ -106,6 +106,8 @@ const refreshHermesKmsInfo = async () => {
   }
 }
 
+const plasmaGpuPairingState = computed(() => hermesKmsInfo.value.plasmaGpuPairing?.state || '')
+
 const hermesKmsState = computed(() => hermesKmsDiagnostic.value || hermesKmsInfo.value.diagnostic || 'ready')
 
 // Manual, per-diagnostic install/repair guidance. Hermes-KMS ships as an
@@ -444,15 +446,20 @@ const validateFallbackMode = (event: Event) => {
       </div>
     </div>
 
-    <Checkbox :class="plasmaGpuPairingJustEnabled ? 'mb-1' : 'mb-3'"
+    <Checkbox :class="plasmaGpuPairingJustEnabled || plasmaGpuPairingState ? 'mb-1' : 'mb-3'"
               id="hermes_kms_plasma_gpu_pairing"
               locale-prefix="config"
               v-model="config.hermes_kms_plasma_gpu_pairing"
               default="false"
               v-if="platform === 'linux'"
     ></Checkbox>
-    <div v-if="platform === 'linux' && plasmaGpuPairingJustEnabled" class="alert alert-warning small mb-3">
+    <div v-if="platform === 'linux' && plasmaGpuPairingJustEnabled"
+         :class="['alert', 'alert-warning', 'small', plasmaGpuPairingState ? 'mb-1' : 'mb-3']">
       {{ $t('config.hermes_kms_plasma_gpu_pairing_relogin') }}
+    </div>
+    <div class="form-text mb-3" id="hermes_kms_plasma_gpu_pairing_state"
+         v-if="platform === 'linux' && plasmaGpuPairingState">
+      {{ $t('config.hermes_kms_plasma_gpu_pairing_state_' + plasmaGpuPairingState, {crashed: hermesKmsInfo.plasmaGpuPairing?.crashed || ''}) }}
     </div>
 
     <Checkbox class="mb-3"

@@ -253,6 +253,7 @@ int main(int argc, char *argv[]) {
   // configuration a user can fix, and the alternative to saying so at startup
   // is that they find out from a black stream.
   VDISPLAY::logSessionAssessment();
+  platf::prelogin::refresh_generated_unit();
   platf::prelogin::log_report();
 
   reed_solomon_init();

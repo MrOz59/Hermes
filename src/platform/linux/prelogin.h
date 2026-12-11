@@ -134,6 +134,13 @@ namespace platf::prelogin {
   void log_report();
 
   /**
+   * @brief Rewrite the unit `hermes --prelogin enable` wrote when the packaged
+   *        unit or this version of Hermes would write it differently, then
+   *        reload systemd. A unit of the user's own is never touched.
+   */
+  void refresh_generated_unit();
+
+  /**
    * @brief `hermes --prelogin status|enable|disable`.
    *
    * Runs before logging starts and prints to the terminal: starting the log

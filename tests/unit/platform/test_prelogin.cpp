@@ -145,7 +145,7 @@ TEST(PreloginUnit, TheServiceIsKeptAsPackaged) {
   EXPECT_TRUE(has_line(unit, "ExecStartPre=/bin/sleep 5"));
   EXPECT_TRUE(has_line(unit, "ExecStart=/usr/bin/hermes"));
   EXPECT_TRUE(has_line(unit, "ExecStopPost=-/usr/bin/hermes-monitor-recovery"));
-  EXPECT_TRUE(has_line(unit, "Restart=on-failure"));
+  EXPECT_TRUE(has_line(unit, "Restart=always"));
   EXPECT_TRUE(has_line(unit, "StartLimitBurst=5"));
 }
 
@@ -183,9 +183,18 @@ TEST(PreloginUnit, AUnitWithNoRestartPolicyGetsOne) {
   // login screen.
   const auto unit = from_boot_unit("[Unit]\nDescription=x\n[Service]\nExecStart=/usr/bin/hermes\n", "/x");
 
-  EXPECT_TRUE(has_line(unit, "Restart=on-failure"));
+  EXPECT_TRUE(has_line(unit, "Restart=always"));
   EXPECT_TRUE(has_line(unit, "WantedBy=default.target"));
-  EXPECT_LT(unit.find("Restart=on-failure"), unit.find("[Install]"));
+  EXPECT_LT(unit.find("Restart=always"), unit.find("[Install]"));
+}
+
+TEST(PreloginUnit, AnyRestartPolicyBecomesAlways) {
+  const auto unit = from_boot_unit("[Service]\nExecStart=/usr/bin/hermes\nRestart=on-failure\nRestartSec=5s\n", "/x");
+
+  EXPECT_TRUE(has_line(unit, "Restart=always"));
+  EXPECT_FALSE(has_line(unit, "Restart=on-failure"));
+  EXPECT_EQ(unit.find("Restart="), unit.rfind("Restart="));
+  EXPECT_TRUE(has_line(unit, "RestartSec=5s"));
 }
 
 TEST(PreloginUnit, TheFlatpakStartAndStopCommandsCarryOver) {

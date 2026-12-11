@@ -602,8 +602,6 @@ namespace confighttp {
       skipped = "the app runs in Gamescope";
     } else if (config::video.virtual_display_backend != "hermes_kms") {
       skipped = "the virtual display backend is not Hermes-KMS";
-    } else if (config::video.hermes_kms_detached_drm) {
-      skipped = "the desktop runs on a detached Hermes-KMS card";
     }
     if (skipped) {
       BOOST_LOG(info) << "[HestiaAPI] No 10-bit desktop notice: "sv << skipped << '.';

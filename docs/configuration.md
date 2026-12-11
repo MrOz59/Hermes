@@ -1817,7 +1817,7 @@ the launcher is missing, Hermes starts a Detached SDR desktop instead.
 
 ### hermes_kms_plasma_gpu_pairing
 
-**10-bit HDR desktop on Hermes-KMS (Plasma)**. Starts your Plasma desktop's KWin
+**10-bit HDR desktop on Hermes-KMS (Plasma, beta)**. Starts your Plasma desktop's KWin
 through Hermes-KMS's `hermes-kms-kwin --session`, so the Hermes-KMS display gets
 10-bit frames rendered on the GPU instead of KWin's 8-bit CPU copy. HDR10+ and
 true 10-bit HDR on that display need it.
@@ -1828,8 +1828,10 @@ reads it at login, so the change applies after you log out and back in. Without
 a Hermes-KMS card, or with the package missing, Plasma starts KWin unchanged.
 KWin then runs without real-time scheduling. The login screen is not covered.
 
-The default is `enabled`. Use `hermes_kms_plasma_gpu_pairing = disabled` to start
-Plasma's KWin unchanged.
+The default is `disabled`. Use `hermes_kms_plasma_gpu_pairing = enabled` to turn
+it on. If KWin crashes twice in a row with the pairing, the hook starts stock KWin
+until the computer restarts or `$XDG_RUNTIME_DIR/hermes-kms-kwin/crashed` is
+deleted, so the desktop stays usable.
 
 ### isolation_method
 

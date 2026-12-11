@@ -3665,6 +3665,15 @@ namespace confighttp {
         }
         config::sync_plasma_gpu_pairing(pairing);
       }
+      // The web UI leaves out values equal to the default, which is disabled.
+      {
+        bool keep = false;
+        if (const auto it = input_tree.find("keep_running"); it != input_tree.end()) {
+          const auto value = it->is_string() ? it->get<std::string>() : it->dump();
+          keep = value == "enabled" || value == "true" || value == "1" || value == "on" || value == "yes";
+        }
+        config::sync_keep_running(keep);
+      }
       output_tree["status"] = true;
       send_response(response, output_tree);
     } catch (std::exception &e) {

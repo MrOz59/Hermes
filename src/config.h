@@ -287,6 +287,9 @@ namespace config {
     bool announcements;
     bool legacy_ordering;
     bool system_tray;
+    /// Restart Hermes whenever it ends, unless it was stopped on purpose
+    /// (`systemctl --user stop`, or Quit from the tray or the web UI).
+    bool keep_running;
     std::vector<prep_cmd_t> prep_cmds;
     std::vector<prep_cmd_t> state_cmds;
     std::vector<server_cmd_t> server_cmds;
@@ -335,5 +338,7 @@ namespace config {
    * Plasma login: true only for "enabled". Empty when there is no such file.
    */
   std::optional<bool> plasma_gpu_pairing_switch();
+  /** Write or remove the hermes.service override that restarts Hermes whenever it ends. */
+  void sync_keep_running(bool enabled);
 }  // namespace config
 

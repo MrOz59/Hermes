@@ -146,12 +146,15 @@ export default defineComponent({
     quit() {
       if (window.confirm(this.$t('troubleshooting.quit_hermes_confirm'))) {
         this.serverQuitting = true;
+        // Also stop the user service, as the tray's Quit does, so a service
+        // that restarts Hermes when it ends does not bring it back.
         fetch("./api/quit", {
           credentials: 'include',
           method: 'POST',
           headers: {
             'Content-Type': 'application/json'
-          }
+          },
+          body: JSON.stringify({ stop_service: true })
         })
         .then(() => {
           this.serverQuitting = false;

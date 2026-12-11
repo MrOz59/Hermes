@@ -516,6 +516,114 @@ namespace confighttp {
            "). That usually works; if virtual displays misbehave, update Hermes.";
   }
 
+  /**
+   * Whether the Plasma desktop running now has Hermes-KMS's GPU pairing
+   * (hermes-kms-kwin --session), for the setting that turns it on and off.
+   * An empty object when Hermes-KMS's launcher is not installed.
+   *
+   * state: "active", "active_until_login" (turned off, still on this desktop),
+   * "needs_login" (turned on, this desktop started without it), "off",
+   * "no_desktop" (turned on, nobody is logged into Plasma), or "fell_back"
+   * (KWin crashed twice with it; "crashed" says when).
+   */
+  static nlohmann::json plasma_gpu_pairing_status_json() {
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    if (!fs::exists("/usr/lib/hermes-kms/hermes-kms-kwin", ec)) {
+      return nlohmann::json::object();
+    }
+    const auto uid = std::to_string(::getuid());
+    const char *runtime_env = std::getenv("XDG_RUNTIME_DIR");
+    const fs::path runtime = runtime_env && runtime_env[0] == '/' ? fs::path {runtime_env} : fs::path {"/run/user"} / uid;
+    const std::string staged_prefix = (runtime / "hermes-kms-kwin" / "real").string() + "/";
+
+    // Written by the launcher when KWin crashed twice in a row with the pairing.
+    std::string crashed;
+    if (std::ifstream marker {runtime / "hermes-kms-kwin" / "crashed"}; marker) {
+      std::getline(marker, crashed);
+      if (crashed.empty()) {
+        crashed = "KWin crashed with it";
+      }
+    }
+
+    // Plasma's KWin is a process of the user service plasma-kwin_wayland.service,
+    // in one of the user manager's slices. The paired one runs the staged copy;
+    // the installed kwin_wayland carries file capabilities, which keep even its
+    // own user from reading its exe link.
+    std::optional<bool> desktop_paired;
+    const fs::path manager = fs::path {"/sys/fs/cgroup/user.slice"} / ("user-" + uid + ".slice") / ("user@" + uid + ".service");
+    fs::directory_iterator slice {manager, ec};
+    for (; !ec && slice != fs::directory_iterator {} && !desktop_paired; slice.increment(ec)) {
+      std::ifstream procs {slice->path() / "plasma-kwin_wayland.service" / "cgroup.procs"};
+      for (std::string pid; !desktop_paired && std::getline(procs, pid);) {
+        std::ifstream comm_file {"/proc/" + pid + "/comm"};
+        std::string comm;
+        std::getline(comm_file, comm);
+        if (comm != "kwin_wayland") {
+          continue;
+        }
+        std::error_code exe_ec;
+        const auto exe = fs::read_symlink("/proc/" + pid + "/exe", exe_ec).string();
+        desktop_paired = !exe_ec && exe.starts_with(staged_prefix);
+      }
+    }
+
+    // What the launcher reads at the next Plasma login: the switch file Hermes
+    // writes on save, not the running setting, which only changes on restart.
+    const bool setting = config::plasma_gpu_pairing_switch().value_or(config::video.hermes_kms_plasma_gpu_pairing);
+    std::string state;
+    if (desktop_paired.value_or(false)) {
+      state = setting ? "active" : "active_until_login";
+    } else if (!setting) {
+      state = "off";
+    } else if (!crashed.empty()) {
+      state = "fell_back";
+    } else {
+      state = desktop_paired ? "needs_login" : "no_desktop";
+    }
+    return {{"state", state}, {"crashed", crashed}, {"desktop", desktop_paired.has_value()}};
+  }
+
+  /**
+   * Short notices for a client about to stream HDR from the Plasma desktop on a
+   * Hermes-KMS virtual display, when that desktop can only send 8-bit frames.
+   * The stream still starts; the client shows these briefly. Each is logged.
+   */
+  static std::vector<std::string> plasma_hdr_notices(bool virtual_display, bool hdr, const std::string &launch_mode) {
+    std::vector<std::string> notices;
+    if (!hdr) {
+      return notices;
+    }
+    // Said in the log for every HDR prepare, so a missing notice can be traced.
+    const char *skipped = nullptr;
+    if (!virtual_display) {
+      skipped = "the stream is not the Plasma desktop on a virtual display";
+    } else if (launch_mode == "gamescope") {
+      skipped = "the app runs in Gamescope";
+    } else if (config::video.virtual_display_backend != "hermes_kms") {
+      skipped = "the virtual display backend is not Hermes-KMS";
+    }
+    if (skipped) {
+      BOOST_LOG(info) << "[HestiaAPI] No 10-bit desktop notice: "sv << skipped << '.';
+      return notices;
+    }
+    const auto status = plasma_gpu_pairing_status_json();
+    const auto state = status.value("state", std::string {});
+    BOOST_LOG(info) << "[HestiaAPI] Plasma 10-bit desktop for this HDR stream: state="sv << state
+                    << " desktop="sv << (status.value("desktop", false) ? "found"sv : "not found"sv);
+    if (state == "fell_back" && status.value("desktop", false)) {
+      notices.emplace_back("HDR is 8-bit for now: the 10-bit HDR desktop is paused after KWin crashed with it. It is tried again after the host restarts or you log out completely.");
+    } else if (state == "needs_login") {
+      notices.emplace_back("HDR is 8-bit for now: the 10-bit HDR desktop is on, but it starts at the next Plasma login.");
+    } else if (state == "off" && status.value("desktop", false)) {
+      notices.emplace_back("HDR is 8-bit: turn on \"10-bit HDR desktop on Hermes-KMS\" in Hermes for 10-bit HDR.");
+    }
+    for (const auto &notice : notices) {
+      BOOST_LOG(warning) << "[HestiaAPI] Notice for the client: "sv << notice;
+    }
+    return notices;
+  }
+
   static nlohmann::json hermes_kms_status_json() {
     const auto status = VDISPLAY::getHermesKmsStatus();
     nlohmann::json output {
@@ -545,6 +653,7 @@ namespace confighttp {
       {"problem", hermes_kms_problem(status)},
       {"reloadNote", hermes_kms_reload_note(status)},
       {"newerNote", hermes_kms_newer_note(status)},
+      {"plasmaGpuPairing", plasma_gpu_pairing_status_json()},
     };
 
     for (const auto &display : status.active_displays) {
@@ -2039,6 +2148,30 @@ namespace confighttp {
                        << " client_version=" << input["client"]["version"]
                        << " client_platform=" << input["client"]["platform"];
 
+      const auto applied = nvhttp::describe_applied_settings(
+        app["id"].get<std::string>(),
+        virtual_display["enabled"].get<bool>(),
+        stream["scale_factor"].get<int>()
+      );
+      // What the launch will actually do: an app can force the virtual display
+      // on or off, and an isolated app runs on a display of its own rather
+      // than the Plasma desktop.
+      bool desktop_virtual_display = virtual_display["enabled"].get<bool>();
+      bool isolated = false;
+      if (applied.is_object() && applied.contains("virtual_display") && applied["virtual_display"].is_object()) {
+        const auto &vd = applied["virtual_display"];
+        isolated = vd.value("source", std::string {}) == "isolated_session";
+        desktop_virtual_display = vd.value("effective", desktop_virtual_display) && !isolated;
+      }
+      // With no monitor lit, the launch makes a virtual display on the desktop
+      // even when nothing asked for one (see "No monitor is lit on this host"
+      // in process.cpp), so the stream is that display.
+      if (!desktop_virtual_display && !isolated && stream["hdr_mode"] == "hdr") {
+        const bool monitor_lit = video::display_present();
+        BOOST_LOG(info) << "[HestiaAPI] HDR prepare without a virtual display: a monitor is "sv
+                        << (monitor_lit ? "lit, so the stream is that monitor."sv : "not lit, so the launch makes a virtual display."sv);
+        desktop_virtual_display = !monitor_lit;
+      }
       const nlohmann::json output {
         {"ok", true},
         {"session_id", "hestia-" + crypto::rand_alphabet(12)},
@@ -2052,12 +2185,13 @@ namespace confighttp {
           {"hdr", stream["hdr_mode"] == "hdr"},
           {"kscreen_enabled", false},
         }},
-        {"settings", nvhttp::describe_applied_settings(
-          app["id"].get<std::string>(),
-          virtual_display["enabled"].get<bool>(),
-          stream["scale_factor"].get<int>()
-        )},
+        {"settings", applied},
         {"warnings", {"Prepared settings will be applied when the normal stream launches."}},
+        {"notices", plasma_hdr_notices(
+          desktop_virtual_display,
+          stream["hdr_mode"] == "hdr",
+          app["launch_mode"].get<std::string>()
+        )},
       };
       send_response(response, output);
     } catch (const nlohmann::json::exception &) {

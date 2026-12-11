@@ -637,6 +637,21 @@ namespace platf {
              fourcc == DRM_FORMAT_XBGR2101010 || fourcc == DRM_FORMAT_ABGR2101010;
     }
 
+    /**
+     * An HDR (PQ) output scanned out in 8 bits per channel still streams as
+     * HDR, but with 8-bit precision. Say so once per capture, with the fix:
+     * stock KWin draws a Hermes-KMS display through an 8-bit CPU copy unless
+     * Plasma runs with the Hermes-KMS GPU pairing.
+     */
+    void warn_if_eight_bit_hdr(bool pq, uint32_t fourcc, bool encoder_probe) {
+      if (!pq || encoder_probe || hermes_ten_bit_format(fourcc)) {
+        return;
+      }
+      BOOST_LOG(warning) << "Hermes-KMS output is HDR but the compositor scans it out as "sv << hermes_fourcc_name(fourcc)
+                         << ", so this HDR stream has 8-bit precision. On Plasma, turn on \"10-bit HDR desktop on "
+                            "Hermes-KMS\" in Hermes and log in again."sv;
+    }
+
     /// Formats the CPU-copy capture can hand to an encoder: 32-bit words of
     /// 8-bit BGRA, or of packed 10-bit RGB.
     constexpr bool hermes_cpu_copy_format(uint32_t fourcc) {
@@ -2364,6 +2379,7 @@ namespace platf {
           BOOST_LOG(error) << "Hermes-KMS: BT.2020 SDR capture requires a matching SDR colour conversion path.";
           return -1;
         }
+        warn_if_eight_bit_hdr(source_color.pq(), source_fourcc, config.encoder_probe);
 
         width = img_width = w;
         height = img_height = h;
@@ -2679,6 +2695,7 @@ namespace platf {
           BOOST_LOG(error) << "Hermes-KMS: BT.2020 SDR capture requires a matching SDR colour conversion path.";
           return -1;
         }
+        warn_if_eight_bit_hdr(source_color.pq(), source_fourcc, config.encoder_probe);
 
         constexpr auto bytes_per_pixel = std::size_t {4};
         if (static_cast<std::size_t>(w) >

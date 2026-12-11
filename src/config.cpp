@@ -1247,6 +1247,40 @@ namespace config {
 
     return 0;
   }
+  namespace {
+    /** ~/.config/hermes-kms/kwin-session, which hermes-kms-kwin --session reads. */
+    std::optional<std::filesystem::path> plasma_gpu_pairing_switch_path() {
+      std::filesystem::path dir;
+      if (const char *xdg = std::getenv("XDG_CONFIG_HOME"); xdg && xdg[0] == '/') {
+        dir = xdg;
+      } else if (const char *home = std::getenv("HOME"); home && home[0] == '/') {
+        dir = std::filesystem::path {home} / ".config";
+      } else {
+        return std::nullopt;
+      }
+      return dir / "hermes-kms" / "kwin-session";
+    }
+  }  // namespace
+
+  std::optional<bool> plasma_gpu_pairing_switch() {
+#ifdef __linux__
+    const auto path = plasma_gpu_pairing_switch_path();
+    if (!path) {
+      return std::nullopt;
+    }
+    std::ifstream in {*path};
+    if (!in) {
+      return std::nullopt;
+    }
+    std::string first;
+    std::getline(in, first);
+    // The launcher pairs only when the first line is exactly "enabled".
+    return first == "enabled";
+#else
+    return std::nullopt;
+#endif
+  }
+
   void sync_keep_running(bool enabled) {
 #ifdef __linux__
     // Only the user's own Hermes manages its user service; a command run as
@@ -1344,15 +1378,11 @@ namespace config {
 
   void sync_plasma_gpu_pairing(bool enabled) {
 #ifdef __linux__
-    std::filesystem::path dir;
-    if (const char *xdg = std::getenv("XDG_CONFIG_HOME"); xdg && xdg[0] == '/') {
-      dir = xdg;
-    } else if (const char *home = std::getenv("HOME"); home && home[0] == '/') {
-      dir = std::filesystem::path {home} / ".config";
-    } else {
+    const auto switch_path = plasma_gpu_pairing_switch_path();
+    if (!switch_path) {
       return;
     }
-    const auto path = dir / "hermes-kms" / "kwin-session";
+    const auto &path = *switch_path;
     const std::string wanted = enabled ? "enabled" : "disabled";
     std::error_code ec;
     const bool exists = std::filesystem::exists(path, ec);

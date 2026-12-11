@@ -19,8 +19,15 @@ run `scripts/bump-version.sh <major|minor|patch>` — it moves everything under
 
 - Explain how the systemd administrator override applies to the streaming shutdown inhibitor.
 
+### Added
+
+- Show under the 10-bit HDR desktop on Hermes-KMS (Plasma) setting whether the running desktop uses it, needs a new login, or paused it after KWin crashed.
+- Tell Hestia when an HDR stream from the Plasma desktop on Hermes-KMS will be 8-bit and why, so it can show a short notice. The host logs the same notice.
+- Log a warning when a Hermes-KMS output is HDR but scanned out in 8 bits, so an HDR stream with 8-bit precision is never silent.
+
 ### Changed
 
+- Call the Hermes-KMS virtual display backend beta instead of experimental. EVDI stays the default.
 - Leave the 10-bit HDR desktop on Hermes-KMS (Plasma) setting off by default and mark it beta. Turn it on in Audio/Video to use it. Turning it on now says that it takes effect after logging out and back in.
 
 ### Fixed

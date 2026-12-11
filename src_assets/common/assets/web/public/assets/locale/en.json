@@ -404,7 +404,7 @@
         "hermes_kms_plasma_gpu_pairing_state_needs_login": "Status: on, but this desktop started without it. Log out and back in to use it.",
         "hermes_kms_plasma_gpu_pairing_state_off": "Status: off.",
         "hermes_kms_plasma_gpu_pairing_state_no_desktop": "Status: nobody is logged into Plasma. It applies when you log in.",
-        "hermes_kms_plasma_gpu_pairing_state_fell_back": "Status: paused. {crashed}, so Plasma runs without it until the PC restarts.",
+        "hermes_kms_plasma_gpu_pairing_state_fell_back": "Status: paused. {crashed}, so Plasma runs without it until the PC restarts or you log out completely.",
         "hermes_kms_isolated_sessions": "Independent client sessions (under review - not recommended)",
         "hermes_kms_isolated_sessions_desc": "Allow clients to launch sessions apart from the host desktop, with the isolation method chosen here or on each app. Launches without a virtual display stay on the host desktop unless the app chooses its own method.",
         "hermes_kms_isolated_sessions_warning": "Experimental and not recommended for production yet. Shared-host and independent sessions may coexist, but independent sessions still require a Hermes-KMS driver with UAPI 11 or newer, its session-seat udev rule, one hermes-kms-seatd{'@'}N.service per private device, gamescope, and the chosen session compositor. Without hermes-session-broker installed, independent sessions run as the Hermes user and are not isolated from your files. Resource limits, GPU compositor support, per-account audio isolation, and full Plasma-session validation remain unfinished.",

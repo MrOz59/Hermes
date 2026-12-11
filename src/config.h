@@ -330,5 +330,10 @@ namespace config {
    * Hermes-KMS launcher is not installed and the file does not exist yet.
    */
   void sync_plasma_gpu_pairing(bool enabled);
+  /**
+   * The value in the switch file hermes-kms-kwin --session reads at the next
+   * Plasma login: true only for "enabled". Empty when there is no such file.
+   */
+  std::optional<bool> plasma_gpu_pairing_switch();
 }  // namespace config
 

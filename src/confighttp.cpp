@@ -568,7 +568,9 @@ namespace confighttp {
       }
     }
 
-    const bool setting = config::video.hermes_kms_plasma_gpu_pairing;
+    // What the launcher reads at the next Plasma login: the switch file Hermes
+    // writes on save, not the running setting, which only changes on restart.
+    const bool setting = config::plasma_gpu_pairing_switch().value_or(config::video.hermes_kms_plasma_gpu_pairing);
     std::string state;
     if (desktop_paired.value_or(false)) {
       state = setting ? "active" : "active_until_login";
@@ -595,8 +597,8 @@ namespace confighttp {
     }
     const auto status = plasma_gpu_pairing_status_json();
     const auto state = status.value("state", std::string {});
-    if (state == "fell_back") {
-      notices.emplace_back("HDR is 8-bit for now: the 10-bit HDR desktop is paused after KWin crashed with it. It is tried again after the host restarts.");
+    if (state == "fell_back" && status.value("desktop", false)) {
+      notices.emplace_back("HDR is 8-bit for now: the 10-bit HDR desktop is paused after KWin crashed with it. It is tried again after the host restarts or you log out completely.");
     } else if (state == "needs_login") {
       notices.emplace_back("HDR is 8-bit for now: the 10-bit HDR desktop is on, but it starts at the next Plasma login.");
     } else if (state == "off" && status.value("desktop", false)) {
@@ -2132,6 +2134,19 @@ namespace confighttp {
                        << " client_version=" << input["client"]["version"]
                        << " client_platform=" << input["client"]["platform"];
 
+      const auto applied = nvhttp::describe_applied_settings(
+        app["id"].get<std::string>(),
+        virtual_display["enabled"].get<bool>(),
+        stream["scale_factor"].get<int>()
+      );
+      // What the launch will actually do: an app can force the virtual display
+      // on or off, and an isolated app runs on a display of its own rather
+      // than the Plasma desktop.
+      bool desktop_virtual_display = virtual_display["enabled"].get<bool>();
+      if (applied.is_object() && applied.contains("virtual_display") && applied["virtual_display"].is_object()) {
+        const auto &vd = applied["virtual_display"];
+        desktop_virtual_display = vd.value("effective", desktop_virtual_display) && vd.value("source", std::string {}) != "isolated_session";
+      }
       const nlohmann::json output {
         {"ok", true},
         {"session_id", "hestia-" + crypto::rand_alphabet(12)},
@@ -2145,14 +2160,10 @@ namespace confighttp {
           {"hdr", stream["hdr_mode"] == "hdr"},
           {"kscreen_enabled", false},
         }},
-        {"settings", nvhttp::describe_applied_settings(
-          app["id"].get<std::string>(),
-          virtual_display["enabled"].get<bool>(),
-          stream["scale_factor"].get<int>()
-        )},
+        {"settings", applied},
         {"warnings", {"Prepared settings will be applied when the normal stream launches."}},
         {"notices", plasma_hdr_notices(
-          virtual_display["enabled"].get<bool>(),
+          desktop_virtual_display,
           stream["hdr_mode"] == "hdr",
           app["launch_mode"].get<std::string>()
         )},

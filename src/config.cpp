@@ -202,7 +202,7 @@ namespace config {
     false,  // hermes_kms_detached_drm
     "/usr/lib/hermes-kms/libhermes-kms-gpu-pair.so"s,  // hermes_kms_detached_drm_preload
     "/usr/lib/hermes-kms/hermes-kms-kwin"s,  // hermes_kms_detached_drm_launcher
-    true,  // hermes_kms_plasma_gpu_pairing
+    false,  // hermes_kms_plasma_gpu_pairing
     "gamescope"s,  // isolation_method
 
     {
@@ -1266,7 +1266,7 @@ namespace config {
       std::ofstream out {tmp, std::ios::trunc};
       out << wanted << '\n'
           << "# Written by Hermes (hermes_kms_plasma_gpu_pairing). Read by hermes-kms-kwin --session\n"
-          << "# at login: \"disabled\" starts Plasma's KWin without the Hermes-KMS GPU pairing.\n";
+          << "# at login: only \"enabled\" starts Plasma's KWin with the Hermes-KMS GPU pairing.\n";
       if (!out) {
         BOOST_LOG(warning) << "Could not write "sv << tmp;
         return;

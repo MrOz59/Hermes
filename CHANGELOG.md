@@ -15,6 +15,10 @@ run `scripts/bump-version.sh <major|minor|patch>` — it moves everything under
 
 - Explain how the systemd administrator override applies to the streaming shutdown inhibitor.
 
+### Changed
+
+- Leave the 10-bit HDR desktop on Hermes-KMS (Plasma) setting off by default and mark it beta. Turn it on in Audio/Video to use it. Turning it on now says that it takes effect after logging out and back in.
+
 ### Fixed
 
 - Keep HDR10+ on AV1 when the display reports HDR primaries but no mastering peak, as KWin does on a Hermes-KMS display with default settings, by assuming a 1000-nit mastering display.

@@ -457,7 +457,11 @@ remove the account from `hermes-kms-prelogin`, then reboot.
   way. When you log out, Hermes exits with the compositor and systemd brings
   it back for the login screen within about ten seconds. The restart after
   the last client leaves has been run on real hardware; the watchdog path and
-  the logout, in a virtual machine only.
+  the logout, in a virtual machine only. A Plasma logout script (in
+  `~/.config/plasma-workspace/shutdown/` or `/etc/xdg/plasma-workspace/shutdown/`)
+  that runs `systemctl --user stop hermes`, left from an older setup, stops
+  Hermes for good at every logout; the pre-login check names such a script,
+  and renaming it to end in `.bak` makes Plasma skip it.
 - Other greeters and desktops (GDM, GNOME, LightDM, greetd) are untested.
 
 #### SteamOS and Game Mode

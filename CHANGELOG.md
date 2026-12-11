@@ -21,6 +21,7 @@ run `scripts/bump-version.sh <major|minor|patch>` — it moves everything under
 
 ### Fixed
 
+- Warn when a Plasma logout script stops Hermes on a host set to start it at boot (`hermes --prelogin enable`). Such a script, left from an older pre-login setup, stopped Hermes at every logout, so the login screen was never streamed and Hermes stayed down. The pre-login check in the log, `hermes --prelogin status` and the web UI now name the file and how to turn it off.
 - Stop Plasma's KWin when it is left running after its desktop session ended without a normal logout, so the login screen can take the virtual display instead of the stream failing with "Nobody is logged in".
 - Keep HDR10+ on AV1 when the display reports HDR primaries but no mastering peak, as KWin does on a Hermes-KMS display with default settings, by assuming a 1000-nit mastering display.
 - Save an app's Exit Timeout of 0 as 0, which closes the app immediately, instead of replacing it with the 5 second default.

@@ -499,6 +499,56 @@ namespace platf::prelogin {
     return settings;
   }
 
+  bool script_stops_hermes(std::string_view script) {
+    std::size_t start = 0;
+    while (start <= script.size()) {
+      auto end = script.find('\n', start);
+      if (end == std::string_view::npos) {
+        end = script.size();
+      }
+      auto line = script.substr(start, end - start);
+      start = end + 1;
+      if (const auto hash = line.find('#'); hash != std::string_view::npos) {
+        line = line.substr(0, hash);
+      }
+      const auto has = [&line](std::string_view word) {
+        return line.find(word) != std::string_view::npos;
+      };
+      if (!has("systemctl") || !(has(" stop ") || has(" kill ") || has(" restart "))) {
+        continue;
+      }
+      if (has("hermes.service") || has("sunshine.service") || has(" hermes ") || has(" sunshine ") ||
+          line.ends_with(" hermes") || line.ends_with(" sunshine")) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  std::vector<std::string> logout_scripts_stopping_hermes(const std::vector<fs::path> &dirs) {
+    std::vector<std::string> found;
+    for (const auto &dir : dirs) {
+      std::error_code ec;
+      for (const auto &entry : fs::directory_iterator {dir, ec}) {
+        std::error_code type_ec;
+        if (!entry.is_regular_file(type_ec)) {
+          continue;
+        }
+        // What Plasma itself skips.
+        const auto name = entry.path().filename().string();
+        if (name.empty() || name.ends_with('~') || name.ends_with(".bak") ||
+            (name.front() == '%' && name.back() == '%') || (name.front() == '#' && name.back() == '#')) {
+          continue;
+        }
+        if (const auto text = read_file(entry.path()); text && script_stops_hermes(*text)) {
+          found.push_back(entry.path().string());
+        }
+      }
+    }
+    std::sort(found.begin(), found.end());
+    return found;
+  }
+
   report_t assess(const facts_t &facts) {
     report_t report;
     report.enabled = facts.unit_from_boot && facts.unit_enabled;
@@ -568,6 +618,15 @@ namespace platf::prelogin {
       ready &= add("virtual_display", state_e::missing, "Virtual display", "This account needs persistent read access to the Hermes-KMS host render node.", "As the Hermes account, run `bash scripts/install.sh --prelogin-access` from a Hermes checkout, then reboot. " + std::string {docs_pointer});
     }
 
+    // Only matters when this Hermes is meant to outlive the session.
+    if (report.enabled && !facts.logout_scripts.empty()) {
+      std::string files;
+      for (const auto &path : facts.logout_scripts) {
+        files += (files.empty() ? "" : ", ") + path;
+      }
+      ready &= add("logout_script", state_e::missing, "Logging out", files + (facts.logout_scripts.size() == 1 ? " stops" : " stop") + " Hermes when you log out of Plasma, so nothing streams the login screen afterwards and Hermes stays down until it is started by hand.", "Delete it, or rename it to end in .bak so Plasma skips it.");
+    }
+
     report.ready = ready;
     return report;
   }
@@ -613,6 +672,21 @@ namespace platf::prelogin {
     facts.input_without_session = opens_without_seat_grant("/dev/uinput");
     facts.virtual_display_backend = config::video.virtual_display_backend;
     facts.hermes_kms_host_without_session = hermes_kms_host_access("/sys/class/drm", "/dev/dri");
+
+    // Where Plasma looks for logout scripts: the user's config, then XDG_CONFIG_DIRS.
+    std::vector<fs::path> shutdown_dirs {fs::path {env_or("XDG_CONFIG_HOME", home() + "/.config")} / "plasma-workspace" / "shutdown"};
+    std::string config_dirs = env_or("XDG_CONFIG_DIRS", "/etc/xdg");
+    for (std::size_t start = 0; start <= config_dirs.size();) {
+      auto end = config_dirs.find(':', start);
+      if (end == std::string::npos) {
+        end = config_dirs.size();
+      }
+      if (end > start && config_dirs[start] == '/') {
+        shutdown_dirs.push_back(fs::path {config_dirs.substr(start, end - start)} / "plasma-workspace" / "shutdown");
+      }
+      start = end + 1;
+    }
+    facts.logout_scripts = logout_scripts_stopping_hermes(shutdown_dirs);
     return facts;
   }
 

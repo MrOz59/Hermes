@@ -442,7 +442,7 @@ const validateFallbackMode = (event: Event) => {
               locale-prefix="config"
               v-model="config.hermes_kms_plasma_gpu_pairing"
               default="true"
-              v-if="platform === 'linux' && config.virtual_display_backend === 'hermes_kms'"
+              v-if="platform === 'linux'"
     ></Checkbox>
 
     <Checkbox class="mb-3"

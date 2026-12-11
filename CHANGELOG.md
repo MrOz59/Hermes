@@ -17,6 +17,7 @@ run `scripts/bump-version.sh <major|minor|patch>` — it moves everything under
 
 ### Fixed
 
+- Retry UPnP port mapping after 5 seconds, doubling up to 2 minutes, when a pass could not map every port, instead of always waiting 2 minutes. After boot the router or network is often not ready on the first pass, which left the host unreachable from outside for about 2 minutes.
 - Keep HDR10+ on AV1 when the display reports HDR primaries but no mastering peak, as KWin does on a Hermes-KMS display with default settings, by assuming a 1000-nit mastering display.
 - Save an app's Exit Timeout of 0 as 0, which closes the app immediately, instead of replacing it with the 5 second default.
 - Keep device names that contain parentheses, such as "Steam Deck (OLED)", when Hermes restarts. Devices with the same name are still told apart with " (2)", " (3)" and so on.

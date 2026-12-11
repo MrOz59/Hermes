@@ -104,3 +104,23 @@ TEST(UpnpSelectOuterIgdTest, RejectsAmbiguousOuterGateways) {
 TEST(UpnpSelectOuterIgdTest, PrefersClosestIgd) {
   EXPECT_EQ(upnp::select_outer_igd({"192.168.1.100", "10.0.5.1", "10.0.0.1"}, 0, "10.0.0.86"), 2U);
 }
+
+TEST(UpnpNextPassWaitTest, RetriesSoonerAfterAnIncompletePass) {
+  using namespace std::chrono_literals;
+  std::chrono::seconds retry = upnp::FIRST_RETRY_INTERVAL;
+  EXPECT_EQ(upnp::next_pass_wait(false, retry), 5s);
+  EXPECT_EQ(upnp::next_pass_wait(false, retry), 10s);
+  EXPECT_EQ(upnp::next_pass_wait(false, retry), 20s);
+  EXPECT_EQ(upnp::next_pass_wait(false, retry), 40s);
+  EXPECT_EQ(upnp::next_pass_wait(false, retry), 80s);
+  EXPECT_EQ(upnp::next_pass_wait(false, retry), 120s);
+  EXPECT_EQ(upnp::next_pass_wait(false, retry), 120s);
+}
+
+TEST(UpnpNextPassWaitTest, RefreshIntervalAfterACompletePassAndResetsTheRetry) {
+  using namespace std::chrono_literals;
+  std::chrono::seconds retry = 80s;
+  EXPECT_EQ(upnp::next_pass_wait(true, retry), upnp::REFRESH_INTERVAL);
+  EXPECT_EQ(retry, upnp::FIRST_RETRY_INTERVAL);
+  EXPECT_EQ(upnp::next_pass_wait(false, retry), 5s);
+}

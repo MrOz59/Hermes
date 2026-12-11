@@ -591,12 +591,28 @@ namespace confighttp {
    */
   static std::vector<std::string> plasma_hdr_notices(bool virtual_display, bool hdr, const std::string &launch_mode) {
     std::vector<std::string> notices;
-    if (!virtual_display || !hdr || launch_mode == "gamescope" ||
-        config::video.virtual_display_backend != "hermes_kms" || config::video.hermes_kms_detached_drm) {
+    if (!hdr) {
+      return notices;
+    }
+    // Said in the log for every HDR prepare, so a missing notice can be traced.
+    const char *skipped = nullptr;
+    if (!virtual_display) {
+      skipped = "the stream is not the Plasma desktop on a virtual display";
+    } else if (launch_mode == "gamescope") {
+      skipped = "the app runs in Gamescope";
+    } else if (config::video.virtual_display_backend != "hermes_kms") {
+      skipped = "the virtual display backend is not Hermes-KMS";
+    } else if (config::video.hermes_kms_detached_drm) {
+      skipped = "the desktop runs on a detached Hermes-KMS card";
+    }
+    if (skipped) {
+      BOOST_LOG(info) << "[HestiaAPI] No 10-bit desktop notice: "sv << skipped << '.';
       return notices;
     }
     const auto status = plasma_gpu_pairing_status_json();
     const auto state = status.value("state", std::string {});
+    BOOST_LOG(info) << "[HestiaAPI] Plasma 10-bit desktop for this HDR stream: state="sv << state
+                    << " desktop="sv << (status.value("desktop", false) ? "found"sv : "not found"sv);
     if (state == "fell_back" && status.value("desktop", false)) {
       notices.emplace_back("HDR is 8-bit for now: the 10-bit HDR desktop is paused after KWin crashed with it. It is tried again after the host restarts or you log out completely.");
     } else if (state == "needs_login") {
@@ -2152,8 +2168,11 @@ namespace confighttp {
       // With no monitor lit, the launch makes a virtual display on the desktop
       // even when nothing asked for one (see "No monitor is lit on this host"
       // in process.cpp), so the stream is that display.
-      if (!desktop_virtual_display && !isolated && !video::display_present()) {
-        desktop_virtual_display = true;
+      if (!desktop_virtual_display && !isolated && stream["hdr_mode"] == "hdr") {
+        const bool monitor_lit = video::display_present();
+        BOOST_LOG(info) << "[HestiaAPI] HDR prepare without a virtual display: a monitor is "sv
+                        << (monitor_lit ? "lit, so the stream is that monitor."sv : "not lit, so the launch makes a virtual display."sv);
+        desktop_virtual_display = !monitor_lit;
       }
       const nlohmann::json output {
         {"ok", true},

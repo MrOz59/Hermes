@@ -204,7 +204,19 @@ TEST(ServiceLifecycleTest, RecognizesOnlyInstalledHermesUserService) {
                            "0::/user.slice/user@1000.service/app.slice/konsole.service",
                            "0::/user.slice/user@1000.service/hermes.service/child",
                            "0::/user.slice/user@1000.service/other-hermes.service",
+                           "0::/user.slice/user@1000.service/app.slice/my-sunshine.service",
                            "0::/", "", "hermes.service"}) {
     EXPECT_FALSE(platf::is_hermes_user_service_cgroup(entry)) << entry;
   }
+}
+
+TEST(ServiceLifecycleTest, NamesTheUserServiceHermesRunsAs) {
+  EXPECT_EQ(platf::hermes_user_service_unit(
+              "0::/user.slice/user-1000.slice/user@1000.service/app.slice/hermes.service"),
+            "hermes.service");
+  EXPECT_EQ(platf::hermes_user_service_unit(
+              "0::/user.slice/user-1000.slice/user@1000.service/app.slice/sunshine.service"),
+            "sunshine.service");
+  EXPECT_EQ(platf::hermes_user_service_unit("0::/system.slice/sunshine.service"), "");
+  EXPECT_EQ(platf::hermes_user_service_unit("0::/user.slice/user@1000.service/app.slice/konsole.service"), "");
 }

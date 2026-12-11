@@ -1068,17 +1068,27 @@ std::string get_local_ip_for_gateway() {
     return process_group::running(native_handle);
   }
 
+  std::string own_user_service_unit() {
+    std::ifstream cgroups {"/proc/self/cgroup"};
+    for (std::string entry; std::getline(cgroups, entry);) {
+      if (const auto name = hermes_user_service_unit(entry); !name.empty()) {
+        return std::string {name};
+      }
+    }
+    return {};
+  }
+
   bool request_user_service_stop() {
     std::ifstream cgroups {"/proc/self/cgroup"};
     std::string entry;
-    bool managed = false;
+    std::string unit;
     while (std::getline(cgroups, entry)) {
-      if (is_hermes_user_service_cgroup(entry)) {
-        managed = true;
+      if (const auto name = hermes_user_service_unit(entry); !name.empty()) {
+        unit = name;
         break;
       }
     }
-    if (!managed) {
+    if (unit.empty()) {
       return false;
     }
 
@@ -1087,11 +1097,11 @@ std::string get_local_ip_for_gateway() {
     // Restart=on-failure if a remaining workload hits systemd's stop timeout.
     std::error_code ec;
     boost::filesystem::path working_dir {"/"};
-    auto child = run_command(false, false, "systemctl --user --no-block stop hermes.service",
+    auto child = run_command(false, false, "systemctl --user --no-block stop " + unit,
                              working_dir, boost::this_process::environment(), nullptr, ec, nullptr);
     if (!ec && child.valid()) {
       if (child.wait_for(2s, ec) && !ec && child.exit_code() == 0) {
-        BOOST_LOG(info) << "Requested intentional stop of hermes.service from system tray";
+        BOOST_LOG(info) << "Requested intentional stop of "sv << unit;
         return true;
       }
       child.terminate(ec);

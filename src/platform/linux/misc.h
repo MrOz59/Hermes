@@ -116,4 +116,11 @@ namespace dyn {
 namespace platf {
   /** Ask the user manager to stop Hermes when Quit was selected inside its service. */
   bool request_user_service_stop();
+
+  /**
+   * The systemd user service Hermes runs as (hermes.service, or
+   * sunshine.service where a package ships that name). Empty when it is not
+   * running as one.
+   */
+  std::string own_user_service_unit();
 }

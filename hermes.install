@@ -24,7 +24,7 @@ hermes_kms_present() {
     [ -d /sys/module/hermes_kms ] && return 0
     modinfo -n hermes_kms >/dev/null 2>&1 && return 0
     command -v dkms >/dev/null 2>&1 || return 1
-    dkms status 2>/dev/null | grep -i '^hermes[-_]kms[/,]' | grep -F -- "$(uname -r)" | grep -qi ': installed'
+    dkms status 2>/dev/null | grep -i '^hermes[-_]kms[/,]' | grep -F -- ", $(uname -r), " | grep -qi ': installed'
 }
 
 evdi_in_dkms() {

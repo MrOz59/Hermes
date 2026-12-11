@@ -47,6 +47,13 @@ const hermesKmsIsolatedSessionsEnabled = computed(() => configFlagEnabled(props.
 const hermesKmsSharedMultiOutputEnabled = computed(
   () => hermesKmsMultiOutputEnabled.value
 )
+// Turning the Plasma pairing on only takes effect at the next login, so say so
+// right where it was switched on.
+const plasmaGpuPairingJustEnabled = ref(false)
+watch(() => configFlagEnabled(props.config.hermes_kms_plasma_gpu_pairing), (enabled, wasEnabled) => {
+  plasmaGpuPairingJustEnabled.value = enabled && !wasEnabled
+})
+
 const isolatedVirtualDisplayEnabled = computed(() => configFlagEnabled(props.config.isolated_virtual_display_option))
 
 watch(() => props.evdiDiagnostic, (diagnostic) => {
@@ -437,13 +444,16 @@ const validateFallbackMode = (event: Event) => {
       </div>
     </div>
 
-    <Checkbox class="mb-3"
+    <Checkbox :class="plasmaGpuPairingJustEnabled ? 'mb-1' : 'mb-3'"
               id="hermes_kms_plasma_gpu_pairing"
               locale-prefix="config"
               v-model="config.hermes_kms_plasma_gpu_pairing"
-              default="true"
+              default="false"
               v-if="platform === 'linux'"
     ></Checkbox>
+    <div v-if="platform === 'linux' && plasmaGpuPairingJustEnabled" class="alert alert-warning small mb-3">
+      {{ $t('config.hermes_kms_plasma_gpu_pairing_relogin') }}
+    </div>
 
     <Checkbox class="mb-3"
               id="hermes_kms_isolated_sessions"

@@ -130,7 +130,7 @@ export default defineComponent({
             "hermes_kms_detached_drm": "disabled",
             "hermes_kms_detached_drm_preload": "/usr/lib/hermes-kms/libhermes-kms-gpu-pair.so",
             "hermes_kms_detached_drm_launcher": "/usr/lib/hermes-kms/hermes-kms-kwin",
-            "hermes_kms_plasma_gpu_pairing": "enabled",
+            "hermes_kms_plasma_gpu_pairing": "disabled",
             "isolation_method": "gamescope",
             "fallback_mode": "",
             "default_scale_factor": 100,

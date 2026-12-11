@@ -28,6 +28,7 @@ run `scripts/bump-version.sh <major|minor|patch>` — it moves everything under
 
 ### Added
 
+- Add "10-bit HDR desktop on Hermes-KMS (Plasma)" to Audio/Video, on by default. It turns Hermes-KMS's KWin GPU pairing on or off for the next login.
 - Let shared Linux app launchers read pending and attached controller slots from `HERMES_INPUT_STATE_FILE` (#179).
 - The Home dashboard can show the last minute of outgoing video bandwidth for each active stream. The graph is off by default and remembers the browser's preference.
 - Show active streams, cached host hardware readings, Hermes uptime, and recent stream history for paired devices on Home. Active clients can show codec and reported transport metrics.

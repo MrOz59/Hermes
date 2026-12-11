@@ -392,8 +392,10 @@ TEST(PreloginChecks, WhatCouldNotBeReadIsNotCalledReady) {
 TEST(PreloginLogoutScripts, AScriptThatStopsHermesIsFound) {
   EXPECT_TRUE(script_stops_hermes("#!/bin/sh\nsystemctl --user stop hermes.service >/dev/null 2>&1 || true\n"));
   EXPECT_TRUE(script_stops_hermes("systemctl --user stop hermes"));
-  EXPECT_TRUE(script_stops_hermes("systemctl --user kill sunshine.service\n"));
-  EXPECT_TRUE(script_stops_hermes("  systemctl --user restart hermes || true\n"));
+  EXPECT_TRUE(script_stops_hermes("/usr/bin/systemctl --user stop \"sunshine.service\";\n"));
+  EXPECT_TRUE(script_stops_hermes("echo bye; systemctl --user stop hermes&& exit 0\n"));
+  EXPECT_TRUE(script_stops_hermes("systemctl --user disable --now hermes.service\n"));
+  EXPECT_TRUE(script_stops_hermes("systemctl --user mask --now hermes\n"));
 }
 
 TEST(PreloginLogoutScripts, OtherScriptsAreLeftAlone) {
@@ -402,19 +404,26 @@ TEST(PreloginLogoutScripts, OtherScriptsAreLeftAlone) {
   EXPECT_FALSE(script_stops_hermes("systemctl --user start hermes.service\n"));
   EXPECT_FALSE(script_stops_hermes("systemctl --user stop hermes-monitor-watch.service\n"));
   EXPECT_FALSE(script_stops_hermes("systemctl --user stop pipewire.service\necho hermes\n"));
+  EXPECT_FALSE(script_stops_hermes("systemctl --user stop pipewire.service; echo hermes\n"));
+  // The pre-login unit comes back after these by itself.
+  EXPECT_FALSE(script_stops_hermes("systemctl --user restart hermes || true\n"));
+  EXPECT_FALSE(script_stops_hermes("systemctl --user kill hermes.service\n"));
+  EXPECT_FALSE(script_stops_hermes("systemctl --user disable hermes.service\n"));
 }
 
 TEST(PreloginLogoutScripts, WhatPlasmaSkipsIsSkipped) {
   const auto dir = fs::temp_directory_path() / ("hermes-prelogin-logout-" + std::to_string(::getpid()));
   fs::create_directories(dir);
-  const auto write = [&dir](const std::string &name, const std::string &text) {
+  const auto write = [&dir](const std::string &name, const std::string &text, bool executable = true) {
     std::ofstream {dir / name} << text;
+    fs::permissions(dir / name, executable ? fs::perms::owner_all : fs::perms::owner_read | fs::perms::owner_write);
   };
   const std::string stops = "systemctl --user stop hermes.service\n";
   write("haven-hermes-logout.sh", stops);
   write("old.sh.bak", stops);
   write("edit.sh~", stops);
   write("unrelated.sh", "echo bye\n");
+  write("not-executable.sh", stops, false);
 
   const auto found = logout_scripts_stopping_hermes({dir, dir / "missing"});
 

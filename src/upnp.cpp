@@ -663,10 +663,14 @@ namespace upnp {
         return;
       }
       bool mapped = false;
+      std::chrono::seconds retry = FIRST_RETRY_INTERVAL;
       auto address_family = net::af_from_enum_string(config::sunshine.address_family);
 
       // Refresh UPnP rules every few minutes. They can be lost if the router reboots,
-      // WAN IP address changes, or various other conditions.
+      // WAN IP address changes, or various other conditions. A pass that did not
+      // map everything is retried sooner (next_pass_wait): at boot the network is
+      // often not up yet when Hermes starts, and clients outside the LAN cannot
+      // connect until the mappings exist.
       do {
         int err = 0;
         device_t device {upnpDiscover(2000, nullptr, nullptr, 0, IPv4, 2, &err)};
@@ -715,7 +719,7 @@ namespace upnp {
         }
 
         mapped = complete;
-      } while (!shutdown_event->view(REFRESH_INTERVAL));
+      } while (!shutdown_event->view(next_pass_wait(mapped, retry)));
 
       // Discovery failures and gateway changes never discard ownership records.
       unmap_owned_ports();

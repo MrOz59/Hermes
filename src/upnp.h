@@ -5,6 +5,8 @@
 #pragma once
 
 // standard includes
+#include <algorithm>
+#include <chrono>
 #include <cstddef>
 #include <optional>
 #include <string>
@@ -26,6 +28,28 @@ namespace upnp {
   constexpr auto IPv6 = 1;  ///< IPv6 discovery.
   constexpr auto PORT_MAPPING_LIFETIME = 3600s;  ///< Requested finite mapping lifetime.
   constexpr auto REFRESH_INTERVAL = 120s;  ///< Interval between mapping refresh passes.
+  constexpr auto FIRST_RETRY_INTERVAL = 5s;  ///< First wait after a pass that did not map every port.
+
+  /**
+   * @brief Time to wait before the next mapping pass.
+   *
+   * After a complete pass, the refresh interval. After an incomplete one (no
+   * gateway found yet, as when Hermes starts at boot before the network is up),
+   * @p retry, which doubles on each incomplete pass up to the refresh interval
+   * and goes back to FIRST_RETRY_INTERVAL after a complete one.
+   *
+   * @param mapped Whether the pass just finished mapped every port.
+   * @param retry Wait for the next incomplete pass; updated.
+   */
+  inline std::chrono::seconds next_pass_wait(bool mapped, std::chrono::seconds &retry) {
+    if (mapped) {
+      retry = FIRST_RETRY_INTERVAL;
+      return REFRESH_INTERVAL;
+    }
+    const auto wait = retry;
+    retry = std::min<std::chrono::seconds>(retry * 2, REFRESH_INTERVAL);
+    return wait;
+  }
 
   /**
    * @brief Owning pointer to miniupnpc device discovery results.

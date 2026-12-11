@@ -381,6 +381,30 @@ button.
   </tbody>
 </table>
 
+### keep_running
+
+<table>
+  <tbody>
+    <tr>
+        <td>Description</td>
+        <td colSpan={2}>Linux only. Restart Hermes within 5 seconds whenever it ends: a crash, a kill
+          or an exit. Hermes writes `~/.config/systemd/user/hermes.service.d/50-hermes-keep-running.conf`
+          (`Restart=always`, no start limit) and reloads systemd, so it applies at once; turning it off
+          removes the file. A deliberate stop (`systemctl --user stop hermes`, or Quit with "stop the
+          service") still stops Hermes. The unit written by `hermes --prelogin enable` always restarts
+          Hermes, with or without this.</td>
+    </tr>
+    <tr>
+        <td>Default</td>
+        <td colSpan={2}>`disabled`</td>
+    </tr>
+    <tr>
+        <td>Example</td>
+        <td colSpan={2}>`keep_running = enabled`</td>
+    </tr>
+  </tbody>
+</table>
+
 ### hide_tray_controls
 
 <table>

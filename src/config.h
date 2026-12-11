@@ -287,6 +287,9 @@ namespace config {
     bool announcements;
     bool legacy_ordering;
     bool system_tray;
+    /// Restart Hermes whenever it ends, unless it was stopped on purpose
+    /// (`systemctl --user stop`, or Quit with "stop the service").
+    bool keep_running;
     std::vector<prep_cmd_t> prep_cmds;
     std::vector<prep_cmd_t> state_cmds;
     std::vector<server_cmd_t> server_cmds;
@@ -330,5 +333,7 @@ namespace config {
    * Hermes-KMS launcher is not installed and the file does not exist yet.
    */
   void sync_plasma_gpu_pairing(bool enabled);
+  /** Write or remove the hermes.service override that restarts Hermes whenever it ends. */
+  void sync_keep_running(bool enabled);
 }  // namespace config
 

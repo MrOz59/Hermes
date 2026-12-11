@@ -76,6 +76,7 @@ export default defineComponent({
             "notify_pre_releases": "disabled",
             "announcements": "enabled",
             "system_tray": "enabled",
+            "keep_running": "disabled",
             "hide_tray_controls": "disabled",
             "enable_pairing": "enabled",
             "enable_discovery": "enabled",

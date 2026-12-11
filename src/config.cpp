@@ -5,7 +5,9 @@
 // standard includes
 #include <algorithm>
 #include <filesystem>
+#include <cstdlib>
 #include <fstream>
+#include <iterator>
 #include <functional>
 #include <iostream>
 #include <thread>
@@ -319,6 +321,7 @@ namespace config {
     true,  // announcements
     false,  // legacy_ordering
     true,  // system_tray
+    false,  // keep_running
     {},  // prep commands
     {},  // state commands
     {},  // server commands
@@ -1053,6 +1056,7 @@ namespace config {
     bool_f(vars, "enable_input_only_mode", input.enable_input_only_mode);
 
     bool_f(vars, "system_tray", sunshine.system_tray);
+    bool_f(vars, "keep_running", sunshine.keep_running);
     bool_f(vars, "hide_tray_controls", sunshine.hide_tray_controls);
     bool_f(vars, "inhibit_screen_lock", sunshine.inhibit_screen_lock);
     bool_f(vars, "inhibit_sleep_idle", sunshine.inhibit_sleep_idle);
@@ -1222,6 +1226,7 @@ namespace config {
       apply_config(std::move(vars));
       config_loaded = true;
       sync_plasma_gpu_pairing(video.hermes_kms_plasma_gpu_pairing);
+      sync_keep_running(sunshine.keep_running);
     } catch (const std::filesystem::filesystem_error &err) {
       BOOST_LOG(fatal) << "Failed to apply config: "sv << err.what();
     } catch (const boost::filesystem::filesystem_error &err) {
@@ -1235,6 +1240,72 @@ namespace config {
 
     return 0;
   }
+  void sync_keep_running(bool enabled) {
+#ifdef __linux__
+    std::filesystem::path dir;
+    if (const char *xdg = std::getenv("XDG_CONFIG_HOME"); xdg && xdg[0] == '/') {
+      dir = xdg;
+    } else if (const char *home = std::getenv("HOME"); home && home[0] == '/') {
+      dir = std::filesystem::path {home} / ".config";
+    } else {
+      return;
+    }
+    const auto path = dir / "systemd" / "user" / "hermes.service.d" / "50-hermes-keep-running.conf";
+    const std::string wanted =
+      "# Written by Hermes (keep_running = enabled). Hermes removes it when the setting is off.\n"
+      "# Restarts Hermes whenever it ends. `systemctl --user stop hermes` still stops it.\n"
+      "[Unit]\n"
+      "StartLimitIntervalSec=0\n"
+      "\n"
+      "[Service]\n"
+      "Restart=always\n"
+      "RestartSec=5s\n";
+    std::error_code ec;
+    bool changed = false;
+    if (enabled) {
+      std::string current;
+      if (std::ifstream in {path}; in) {
+        current.assign(std::istreambuf_iterator<char> {in}, std::istreambuf_iterator<char> {});
+      }
+      if (current != wanted) {
+        std::filesystem::create_directories(path.parent_path(), ec);
+        const auto tmp = path.string() + ".new";
+        {
+          std::ofstream out {tmp, std::ios::trunc};
+          out << wanted;
+          if (!out) {
+            BOOST_LOG(warning) << "Could not write "sv << tmp;
+            return;
+          }
+        }
+        std::filesystem::rename(tmp, path, ec);
+        if (ec) {
+          BOOST_LOG(warning) << "Could not write "sv << path.string() << ": "sv << ec.message();
+          return;
+        }
+        changed = true;
+      }
+    } else if (std::filesystem::exists(path, ec)) {
+      std::filesystem::remove(path, ec);
+      changed = !ec;
+    }
+    if (!changed) {
+      return;
+    }
+    // systemd reads the override at the next daemon-reload; it applies to the
+    // running Hermes at once, no restart needed.
+    const int status = std::system("systemctl --user daemon-reload >/dev/null 2>&1");
+    if (status != 0) {
+      BOOST_LOG(warning) << "Keep Hermes running "sv << (enabled ? "turned on"sv : "turned off"sv)
+                         << ", but `systemctl --user daemon-reload` failed; run it to apply."sv;
+      return;
+    }
+    BOOST_LOG(info) << "Keep Hermes running "sv << (enabled ? "on: Hermes restarts whenever it ends"sv : "off"sv) << '.';
+#else
+    (void) enabled;
+#endif
+  }
+
   void sync_plasma_gpu_pairing(bool enabled) {
 #ifdef __linux__
     std::filesystem::path dir;

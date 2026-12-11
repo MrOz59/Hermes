@@ -17,6 +17,7 @@ run `scripts/bump-version.sh <major|minor|patch>` — it moves everything under
 
 ### Fixed
 
+- Keep HDR10+ on AV1 when the display reports HDR primaries but no mastering peak, as KWin does on a Hermes-KMS display with default settings, by assuming a 1000-nit mastering display.
 - Save an app's Exit Timeout of 0 as 0, which closes the app immediately, instead of replacing it with the 5 second default.
 - Keep device names that contain parentheses, such as "Steam Deck (OLED)", when Hermes restarts. Devices with the same name are still told apart with " (2)", " (3)" and so on.
 - Offer "Save order" after Alphabetize changes the app order, instead of sometimes reporting that the apps were already alphabetized.

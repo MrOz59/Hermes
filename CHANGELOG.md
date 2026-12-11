@@ -22,6 +22,7 @@ run `scripts/bump-version.sh <major|minor|patch>` — it moves everything under
 
 ### Changed
 
+- Call the Hermes-KMS virtual display backend beta instead of experimental. EVDI stays the default.
 - Leave the 10-bit HDR desktop on Hermes-KMS (Plasma) setting off by default and mark it beta. Turn it on in Audio/Video to use it. Turning it on now says that it takes effect after logging out and back in.
 
 ### Fixed

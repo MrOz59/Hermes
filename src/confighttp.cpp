@@ -2143,9 +2143,17 @@ namespace confighttp {
       // on or off, and an isolated app runs on a display of its own rather
       // than the Plasma desktop.
       bool desktop_virtual_display = virtual_display["enabled"].get<bool>();
+      bool isolated = false;
       if (applied.is_object() && applied.contains("virtual_display") && applied["virtual_display"].is_object()) {
         const auto &vd = applied["virtual_display"];
-        desktop_virtual_display = vd.value("effective", desktop_virtual_display) && vd.value("source", std::string {}) != "isolated_session";
+        isolated = vd.value("source", std::string {}) == "isolated_session";
+        desktop_virtual_display = vd.value("effective", desktop_virtual_display) && !isolated;
+      }
+      // With no monitor lit, the launch makes a virtual display on the desktop
+      // even when nothing asked for one (see "No monitor is lit on this host"
+      // in process.cpp), so the stream is that display.
+      if (!desktop_virtual_display && !isolated && !video::display_present()) {
+        desktop_virtual_display = true;
       }
       const nlohmann::json output {
         {"ok", true},

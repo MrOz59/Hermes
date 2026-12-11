@@ -18,33 +18,103 @@ fix_asset_permissions() {
     find /usr/share/hermes -type f -exec chmod 644 {} +
 }
 
+hermes_kms_present() {
+    # Loaded, or built for the running kernel. A DKMS entry that is only
+    # "added", or installed for another kernel, is not a usable driver.
+    [ -d /sys/module/hermes_kms ] && return 0
+    modinfo -n hermes_kms >/dev/null 2>&1 && return 0
+    command -v dkms >/dev/null 2>&1 || return 1
+    dkms status 2>/dev/null | grep -i '^hermes[-_]kms[/,]' | grep -F -- ", $(uname -r), " | grep -qi ': installed'
+}
+
+evdi_in_dkms() {
+    command -v dkms >/dev/null 2>&1 || return 1
+    dkms status 2>/dev/null | grep -qi '^evdi[/,]'
+}
+
 load_evdi() {
-    # Load the EVDI module for virtual displays
+    # Load the EVDI module for virtual displays.
+    # Returns 0 when EVDI is loaded, 1 when it is installed but does not
+    # load, and 2 when it is not installed at all.
     echo "options evdi initial_device_count=1" > /etc/modprobe.d/hermes-evdi.conf
+    if ! modinfo -n evdi >/dev/null 2>&1; then
+        # Nothing to load for this kernel: stay quiet instead of letting
+        # modprobe print a FATAL line on hosts that don't use EVDI.
+        [ -d /sys/module/evdi ] && return 0
+        evdi_in_dkms && return 1
+        return 2
+    fi
     modprobe -r evdi 2>/dev/null || true
     if ! modprobe evdi; then
-        echo "==> WARNING: the EVDI module could not be loaded." >&2
-        echo "==> EVDI virtual displays stay off until EVDI is fixed." >&2
-        echo "==> Run: dkms status" >&2
-        echo "==> After updating to an EVDI that supports your kernel, run:" >&2
-        echo "==>   sudo dkms autoinstall -k \$(uname -r)" >&2
-        echo "==>   sudo modprobe evdi" >&2
         return 1
     fi
-    
+
     # Load it at boot
     if [ ! -f /etc/modules-load.d/evdi.conf ]; then
         echo "evdi" > /etc/modules-load.d/evdi.conf
     fi
 }
 
+setup_virtual_display() {
+    # $1: "installed" or "updated". Returns 0 when a virtual display driver
+    # is ready, 1 after printing what is missing. Never fails the package.
+    if hermes_kms_present; then
+        # EVDI stays the default backend. Load it when it is there, without
+        # warning about it when it is not, and say which backend to pick.
+        evdi_status=0
+        load_evdi 2>/dev/null || evdi_status=$?
+        case "$evdi_status" in
+            0)
+                echo "==> EVDI and Hermes-KMS (beta) virtual display drivers found."
+                echo "==> EVDI is the default. For 10-bit HDR, choose Hermes-KMS in Hermes under"
+                echo "==> Audio/Video > Linux virtual display backend."
+                ;;
+            1)
+                echo "==> Hermes-KMS (beta) virtual display driver found. EVDI, the default, is"
+                echo "==> installed but did not load (see: dkms status). Rebuild it with"
+                echo "==>   sudo dkms autoinstall -k \$(uname -r)"
+                echo "==> or choose Hermes-KMS in Hermes under Audio/Video > Linux virtual display backend."
+                ;;
+            *)
+                echo "==> Hermes-KMS (beta) virtual display driver found; EVDI, the default, is not."
+                echo "==> Choose Hermes-KMS in Hermes under Audio/Video > Linux virtual display"
+                echo "==> backend, or install EVDI, before streaming with a virtual display."
+                ;;
+        esac
+        return 0
+    fi
+
+    evdi_status=0
+    load_evdi || evdi_status=$?
+
+    case "$evdi_status" in
+        0)
+            return 0
+            ;;
+        1)
+            echo "==> WARNING: the EVDI module could not be loaded." >&2
+            echo "==> EVDI virtual displays stay off until EVDI is fixed." >&2
+            echo "==> Run: dkms status" >&2
+            echo "==> After updating to an EVDI that supports your kernel, run:" >&2
+            echo "==>   sudo dkms autoinstall -k \$(uname -r)" >&2
+            echo "==>   sudo modprobe evdi" >&2
+            echo "==> Hermes is $1, but the EVDI virtual display is not ready." >&2
+            echo "==> Open Audio/Video in Hermes for the diagnosis and next steps." >&2
+            ;;
+        *)
+            echo "==> Hermes is $1. No virtual display driver was found." >&2
+            echo "==> Install EVDI (from the AUR) for virtual displays; it is the default backend." >&2
+            echo "==> For 10-bit HDR, Hermes-KMS (beta): https://github.com/Open-Pantheon/Hermes-KMS" >&2
+            ;;
+    esac
+    return 1
+}
+
 post_install() {
     do_setcap
     do_udev_reload
     fix_asset_permissions
-    if ! load_evdi; then
-        echo "==> Hermes is installed, but the EVDI virtual display is not ready." >&2
-        echo "==> Open Audio/Video in Hermes for the diagnosis and next steps." >&2
+    if ! setup_virtual_display installed; then
         return 0
     fi
 
@@ -52,7 +122,7 @@ post_install() {
     echo "╔══════════════════════════════════════════════════════════╗"
     echo "║          Hermes installed successfully!                  ║"
     echo "╠══════════════════════════════════════════════════════════╣"
-    echo "║  • Virtual display (EVDI) set up automatically           ║"
+    echo "║  • Virtual display driver ready                          ║"
     echo "║  • Capabilities for KMS capture set                      ║"
     echo "║                                                          ║"
     echo "║  Run 'hermes' to start the server                        ║"
@@ -65,9 +135,7 @@ post_upgrade() {
     do_setcap
     do_udev_reload
     fix_asset_permissions
-    if ! load_evdi; then
-        echo "==> Hermes is updated, but the EVDI virtual display is not ready." >&2
-        echo "==> Open Audio/Video in Hermes for the diagnosis and next steps." >&2
+    if ! setup_virtual_display updated; then
         return 0
     fi
 

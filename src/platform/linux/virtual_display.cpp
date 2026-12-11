@@ -2429,6 +2429,10 @@ namespace VDISPLAY {
 #endif
   }
 
+  std::optional<bool> greeterHoldsSeat() {
+    return greeter_holds_seat();
+  }
+
   bool removalStrandsGreeter(bool greeter_on_seat, bool output_lit, std::optional<bool> another_connector_lit) {
     // Only a monitor known to be lit lets the output go. When sysfs cannot
     // say, keeping an output the greeter did not need costs a spare screen at

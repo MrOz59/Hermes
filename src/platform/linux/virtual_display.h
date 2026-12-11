@@ -539,6 +539,12 @@ namespace VDISPLAY {
   std::optional<bool> graphicalSessionPresent();
 
   /**
+   * @brief Whether the session in front on seat0 is a display manager's greeter.
+   * @return std::nullopt when logind could not be asked.
+   */
+  std::optional<bool> greeterHoldsSeat();
+
+  /**
    * @brief Whether Hermes itself runs inside a login session - started from a
    *        terminal or over SSH - rather than as a service of the user manager.
    */

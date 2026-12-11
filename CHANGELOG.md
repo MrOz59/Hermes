@@ -15,9 +15,14 @@ run `scripts/bump-version.sh <major|minor|patch>` — it moves everything under
 
 - Explain how the systemd administrator override applies to the streaming shutdown inhibitor.
 
+### Changed
+
+- Leave the 10-bit HDR desktop on Hermes-KMS (Plasma) setting off by default and mark it beta. Turn it on in Audio/Video to use it. Turning it on now says that it takes effect after logging out and back in.
+
 ### Fixed
 
 - Retry UPnP port mapping after 5 seconds, doubling up to 2 minutes, when a pass could not map every port, instead of always waiting 2 minutes. After boot the router or network is often not ready on the first pass, which left the host unreachable from outside for about 2 minutes.
+- Stop Plasma's KWin when it is left running after its desktop session ended without a normal logout, so the login screen can take the virtual display instead of the stream failing with "Nobody is logged in".
 - Keep HDR10+ on AV1 when the display reports HDR primaries but no mastering peak, as KWin does on a Hermes-KMS display with default settings, by assuming a 1000-nit mastering display.
 - Save an app's Exit Timeout of 0 as 0, which closes the app immediately, instead of replacing it with the 5 second default.
 - Keep device names that contain parentheses, such as "Steam Deck (OLED)", when Hermes restarts. Devices with the same name are still told apart with " (2)", " (3)" and so on.

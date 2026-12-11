@@ -58,10 +58,17 @@ setup_virtual_display() {
     # $1: "installed" or "updated". Returns 0 when a virtual display driver
     # is ready, 1 after printing what is missing. Never fails the package.
     if hermes_kms_present; then
-        # EVDI stays optional next to Hermes-KMS: load it when it is there,
-        # without warning about it when it is not.
-        load_evdi 2>/dev/null || true
-        echo "==> Hermes-KMS virtual display driver found."
+        # EVDI stays the default backend. Load it when it is there, without
+        # warning about it when it is not, and say which backend to pick.
+        if load_evdi 2>/dev/null; then
+            echo "==> EVDI and Hermes-KMS (beta) virtual display drivers found."
+            echo "==> EVDI is the default. For 10-bit HDR, choose Hermes-KMS in Hermes under"
+            echo "==> Audio/Video > Linux virtual display backend."
+        else
+            echo "==> Hermes-KMS (beta) virtual display driver found; EVDI, the default, is not."
+            echo "==> Choose Hermes-KMS in Hermes under Audio/Video > Linux virtual display"
+            echo "==> backend, or install EVDI, before streaming with a virtual display."
+        fi
         return 0
     fi
 
@@ -84,8 +91,8 @@ setup_virtual_display() {
             ;;
         *)
             echo "==> Hermes is $1. No virtual display driver was found." >&2
-            echo "==> Install Hermes-KMS (recommended): https://github.com/Open-Pantheon/Hermes-KMS" >&2
-            echo "==> EVDI (from the AUR) also works as the alternative." >&2
+            echo "==> Install EVDI (from the AUR) for virtual displays; it is the default backend." >&2
+            echo "==> For 10-bit HDR, Hermes-KMS (beta): https://github.com/Open-Pantheon/Hermes-KMS" >&2
             ;;
     esac
     return 1

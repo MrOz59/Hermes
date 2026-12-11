@@ -417,7 +417,10 @@ namespace platf::prelogin {
     // What a section owes the unit once all of its own lines are through.
     const auto close_section = [&]() {
       if (section == "[Service]" && !restart_seen) {
-        out << "Restart=on-failure\nRestartSec=5s\n";
+        // A Hermes that streams the login screen must come back whenever it
+        // ends, not only after a crash: nothing else starts it before login.
+        // `systemctl --user stop` still stops it for good.
+        out << "Restart=always\nRestartSec=5s\n";
       }
       if (section == "[Install]") {
         out << "WantedBy=default.target\n";
@@ -460,6 +463,8 @@ namespace platf::prelogin {
       }
       if (section == "[Service]" && key == "Restart") {
         restart_seen = true;
+        out << "Restart=always\n";
+        continue;
       }
       out << line << '\n';
     }
@@ -618,6 +623,46 @@ namespace platf::prelogin {
 
   report_t report() {
     return assess(collect_facts());
+  }
+
+  void refresh_generated_unit() {
+    const auto packaged = find_packaged_unit();
+    if (!packaged) {
+      return;
+    }
+    const auto target = user_unit_dir() / packaged->name;
+    const auto existing = read_file(target);
+    const auto source = read_file(packaged->path);
+    if (!existing || !source || !is_generated_unit(*existing)) {
+      return;
+    }
+    const auto wanted = from_boot_unit(*source, packaged->path.string());
+    if (*existing == wanted) {
+      return;
+    }
+    const auto temporary = target.string() + ".new";
+    {
+      std::ofstream out {temporary, std::ios::binary | std::ios::trunc};
+      out << wanted;
+      if (!out) {
+        BOOST_LOG(warning) << "[Prelogin] Could not update "sv << target.string() << '.';
+        return;
+      }
+    }
+    std::error_code ec;
+    fs::rename(temporary, target, ec);
+    if (ec) {
+      BOOST_LOG(warning) << "[Prelogin] Could not update "sv << target.string() << ": "sv << ec.message();
+      return;
+    }
+    bool timed_out = false;
+    if (!VDISPLAY::boundedCommandOutput("systemctl --user daemon-reload >/dev/null 2>&1", 30s, &timed_out)) {
+      BOOST_LOG(warning) << "[Prelogin] Updated "sv << target.string()
+                         << ", but `systemctl --user daemon-reload` failed; run it to use the update."sv;
+      return;
+    }
+    BOOST_LOG(info) << "[Prelogin] Updated "sv << target.string() << " from "sv << packaged->path.string()
+                    << " so that Hermes restarts whenever it ends before login."sv;
   }
 
   void log_report() {

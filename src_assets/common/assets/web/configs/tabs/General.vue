@@ -266,6 +266,21 @@ onMounted(() => {
         <template v-else>{{ $t('config.power_inhibitors_unsupported') }}</template>
       </div>
     </template>
+
+    <!-- Keeping Hermes running: opt-in, off by default -->
+    <section class="border-top pt-3 mt-4" id="keep_hermes_running_section" v-if="platform === 'linux'">
+      <h3 class="h6 mb-2">{{ $t('config.keep_running_title') }}</h3>
+      <Checkbox class="mb-2"
+                id="keep_running"
+                locale-prefix="config"
+                v-model="config.keep_running"
+                default="false"
+      ></Checkbox>
+      <div class="form-text">
+        {{ $t('config.keep_running_prelogin_hint') }}
+        <a :href="hermesDocs.prelogin" target="_blank" rel="noopener">{{ $t('config.keep_running_prelogin_link') }}</a>
+      </div>
+    </section>
   </div>
 </template>
 

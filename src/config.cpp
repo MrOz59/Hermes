@@ -5,7 +5,9 @@
 // standard includes
 #include <algorithm>
 #include <filesystem>
+#include <cstdlib>
 #include <fstream>
+#include <iterator>
 #include <functional>
 #include <iostream>
 #include <thread>
@@ -27,6 +29,13 @@
 #include "platform/common.h"
 #include "rtsp.h"
 #include "video.h"
+
+#ifdef __linux__
+  #include <unistd.h>
+
+  #include "platform/linux/misc.h"
+  #include "platform/linux/virtual_display.h"
+#endif
 #include "utility.h"
 
 
@@ -319,6 +328,7 @@ namespace config {
     true,  // announcements
     false,  // legacy_ordering
     true,  // system_tray
+    false,  // keep_running
     {},  // prep commands
     {},  // state commands
     {},  // server commands
@@ -1053,6 +1063,7 @@ namespace config {
     bool_f(vars, "enable_input_only_mode", input.enable_input_only_mode);
 
     bool_f(vars, "system_tray", sunshine.system_tray);
+    bool_f(vars, "keep_running", sunshine.keep_running);
     bool_f(vars, "hide_tray_controls", sunshine.hide_tray_controls);
     bool_f(vars, "inhibit_screen_lock", sunshine.inhibit_screen_lock);
     bool_f(vars, "inhibit_sleep_idle", sunshine.inhibit_sleep_idle);
@@ -1222,6 +1233,7 @@ namespace config {
       apply_config(std::move(vars));
       config_loaded = true;
       sync_plasma_gpu_pairing(video.hermes_kms_plasma_gpu_pairing);
+      sync_keep_running(sunshine.keep_running);
     } catch (const std::filesystem::filesystem_error &err) {
       BOOST_LOG(fatal) << "Failed to apply config: "sv << err.what();
     } catch (const boost::filesystem::filesystem_error &err) {
@@ -1235,6 +1247,101 @@ namespace config {
 
     return 0;
   }
+  void sync_keep_running(bool enabled) {
+#ifdef __linux__
+    // Only the user's own Hermes manages its user service; a command run as
+    // root (sudo -E hermes --creds ...) must not leave root-owned files there.
+    if (::geteuid() == 0) {
+      return;
+    }
+    std::filesystem::path dir;
+    if (const char *xdg = std::getenv("XDG_CONFIG_HOME"); xdg && xdg[0] == '/') {
+      dir = xdg;
+    } else if (const char *home = std::getenv("HOME"); home && home[0] == '/') {
+      dir = std::filesystem::path {home} / ".config";
+    } else {
+      return;
+    }
+    // The unit this Hermes runs as; hermes.service when it is not a service
+    // right now (a command-line run), which is what the packages install.
+    auto unit = platf::own_user_service_unit();
+    const bool is_service = !unit.empty();
+    if (!is_service) {
+      unit = "hermes.service";
+    }
+    const auto path = dir / "systemd" / "user" / (unit + ".d") / "50-hermes-keep-running.conf";
+    // A limit only a tight loop reaches: a Hermes that cannot start (its
+    // executable gone after an uninstall, a port taken) stops being retried
+    // after 10 tries in 5 minutes instead of looping forever. 203 is systemd's
+    // "executable not found".
+    const std::string wanted =
+      "# Written by Hermes (keep_running = enabled). Hermes removes it when the setting is off.\n"
+      "# Restarts Hermes whenever it ends. `systemctl --user stop " + unit + "` still stops it.\n"
+      "[Unit]\n"
+      "StartLimitIntervalSec=300\n"
+      "StartLimitBurst=10\n"
+      "\n"
+      "[Service]\n"
+      "Restart=always\n"
+      "RestartSec=5s\n"
+      "RestartPreventExitStatus=203\n";
+    std::error_code ec;
+    bool changed = false;
+    if (enabled) {
+      std::string current;
+      if (std::ifstream in {path}; in) {
+        current.assign(std::istreambuf_iterator<char> {in}, std::istreambuf_iterator<char> {});
+      }
+      if (current != wanted) {
+        std::filesystem::create_directories(path.parent_path(), ec);
+        const auto tmp = path.string() + ".new";
+        {
+          std::ofstream out {tmp, std::ios::trunc};
+          out << wanted;
+          if (!out) {
+            BOOST_LOG(warning) << "Keep Hermes running: could not write "sv << tmp;
+            return;
+          }
+        }
+        std::filesystem::rename(tmp, path, ec);
+        if (ec) {
+          BOOST_LOG(warning) << "Keep Hermes running: could not write "sv << path.string() << ": "sv << ec.message();
+          return;
+        }
+        changed = true;
+      }
+    } else if (std::filesystem::exists(path, ec)) {
+      std::filesystem::remove(path, ec);
+      if (ec) {
+        BOOST_LOG(warning) << "Keep Hermes running: could not remove "sv << path.string() << ": "sv << ec.message()
+                           << ". Remove it by hand and run `systemctl --user daemon-reload`."sv;
+        return;
+      }
+      changed = true;
+    }
+    if (!changed) {
+      return;
+    }
+    // systemd reads the drop-in at the next daemon-reload; it applies to the
+    // running Hermes at once, no restart needed. Bounded, and through the
+    // helper that keeps the app reaper from taking the child's exit status.
+    bool timed_out = false;
+    if (!VDISPLAY::boundedCommandOutput("systemctl --user daemon-reload >/dev/null 2>&1", 30s, &timed_out)) {
+      BOOST_LOG(warning) << "Keep Hermes running "sv << (enabled ? "turned on"sv : "turned off"sv)
+                         << ", but `systemctl --user daemon-reload` "sv << (timed_out ? "timed out"sv : "failed"sv)
+                         << "; run it to apply."sv;
+      return;
+    }
+    if (enabled && !is_service) {
+      BOOST_LOG(info) << "Keep Hermes running on for "sv << unit << ". This Hermes is not running as that service, so it applies when the service runs."sv;
+      return;
+    }
+    BOOST_LOG(info) << "Keep Hermes running "sv << (enabled ? "on"sv : "off"sv) << " for "sv << unit << '.';
+#else
+    (void) enabled;
+#endif
+  }
+
   void sync_plasma_gpu_pairing(bool enabled) {
 #ifdef __linux__
     std::filesystem::path dir;

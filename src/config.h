@@ -69,6 +69,7 @@ namespace config {
     bool hermes_kms_detached_drm;
     std::string hermes_kms_detached_drm_preload;
     std::string hermes_kms_detached_drm_launcher;
+    bool hermes_kms_plasma_gpu_pairing;  // Plasma's own KWin through hermes-kms-kwin --session
     std::string isolation_method;
 
     struct dd_t {
@@ -322,5 +323,12 @@ namespace config {
    * "[]". One list, so the two cannot drift apart again.
    */
   const std::set<std::string> &server_computed_keys();
+  /**
+   * @brief Write the user's choice for starting Plasma's KWin through the
+   * Hermes-KMS GPU pairing to the file hermes-kms-kwin --session reads
+   * (~/.config/hermes-kms/kwin-session). Linux only; does nothing when the
+   * Hermes-KMS launcher is not installed and the file does not exist yet.
+   */
+  void sync_plasma_gpu_pairing(bool enabled);
 }  // namespace config
 

@@ -3521,6 +3521,16 @@ namespace confighttp {
         config_stream << k << " = " << (v.is_string() ? v.get<std::string>() : v.dump()) << std::endl;
       }
       file_handler::write_file(config::sunshine.config_file.c_str(), config_stream.str());
+      // Plasma reads this at login, so it should not wait for a Hermes restart.
+      // The web UI leaves out values equal to the default, which is enabled.
+      {
+        bool pairing = true;
+        if (const auto it = input_tree.find("hermes_kms_plasma_gpu_pairing"); it != input_tree.end()) {
+          const auto value = it->is_string() ? it->get<std::string>() : it->dump();
+          pairing = !(value == "disabled" || value == "false" || value == "0" || value == "off" || value == "no");
+        }
+        config::sync_plasma_gpu_pairing(pairing);
+      }
       output_tree["status"] = true;
       send_response(response, output_tree);
     } catch (std::exception &e) {

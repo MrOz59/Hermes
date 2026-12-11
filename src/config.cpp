@@ -202,6 +202,7 @@ namespace config {
     false,  // hermes_kms_detached_drm
     "/usr/lib/hermes-kms/libhermes-kms-gpu-pair.so"s,  // hermes_kms_detached_drm_preload
     "/usr/lib/hermes-kms/hermes-kms-kwin"s,  // hermes_kms_detached_drm_launcher
+    true,  // hermes_kms_plasma_gpu_pairing
     "gamescope"s,  // isolation_method
 
     {
@@ -932,6 +933,7 @@ namespace config {
     bool_f(vars, "hermes_kms_detached_drm", video.hermes_kms_detached_drm);
     string_f(vars, "hermes_kms_detached_drm_preload", video.hermes_kms_detached_drm_preload);
     string_f(vars, "hermes_kms_detached_drm_launcher", video.hermes_kms_detached_drm_launcher);
+    bool_f(vars, "hermes_kms_plasma_gpu_pairing", video.hermes_kms_plasma_gpu_pairing);
     string_restricted_f(vars, "isolation_method", video.isolation_method, {"gamescope"sv, "kwin_virtual"sv});
 
     generic_f(vars, "dd_configuration_option", video.dd.configuration_option, dd::config_option_from_view);
@@ -1219,6 +1221,7 @@ namespace config {
       // the path is incorrect or inaccessible.
       apply_config(std::move(vars));
       config_loaded = true;
+      sync_plasma_gpu_pairing(video.hermes_kms_plasma_gpu_pairing);
     } catch (const std::filesystem::filesystem_error &err) {
       BOOST_LOG(fatal) << "Failed to apply config: "sv << err.what();
     } catch (const boost::filesystem::filesystem_error &err) {
@@ -1231,6 +1234,54 @@ namespace config {
 
 
     return 0;
+  }
+  void sync_plasma_gpu_pairing(bool enabled) {
+#ifdef __linux__
+    std::filesystem::path dir;
+    if (const char *xdg = std::getenv("XDG_CONFIG_HOME"); xdg && xdg[0] == '/') {
+      dir = xdg;
+    } else if (const char *home = std::getenv("HOME"); home && home[0] == '/') {
+      dir = std::filesystem::path {home} / ".config";
+    } else {
+      return;
+    }
+    const auto path = dir / "hermes-kms" / "kwin-session";
+    const std::string wanted = enabled ? "enabled" : "disabled";
+    std::error_code ec;
+    const bool exists = std::filesystem::exists(path, ec);
+    if (!exists && !std::filesystem::exists("/usr/lib/hermes-kms/hermes-kms-kwin", ec)) {
+      return;
+    }
+    if (exists) {
+      std::ifstream in {path};
+      std::string first;
+      std::getline(in, first);
+      if (first == wanted) {
+        return;
+      }
+    }
+    std::filesystem::create_directories(path.parent_path(), ec);
+    const auto tmp = path.string() + ".new";
+    {
+      std::ofstream out {tmp, std::ios::trunc};
+      out << wanted << '\n'
+          << "# Written by Hermes (hermes_kms_plasma_gpu_pairing). Read by hermes-kms-kwin --session\n"
+          << "# at login: \"disabled\" starts Plasma's KWin without the Hermes-KMS GPU pairing.\n";
+      if (!out) {
+        BOOST_LOG(warning) << "Could not write "sv << tmp;
+        return;
+      }
+    }
+    std::filesystem::rename(tmp, path, ec);
+    if (ec) {
+      BOOST_LOG(warning) << "Could not write "sv << path.string() << ": "sv << ec.message();
+      return;
+    }
+    BOOST_LOG(info) << "Plasma 10-bit desktop on Hermes-KMS "sv << (enabled ? "enabled"sv : "disabled"sv)
+                    << "; it applies at the next login."sv;
+#else
+    (void) enabled;
+#endif
   }
 }  // namespace config
 

@@ -438,6 +438,14 @@ const validateFallbackMode = (event: Event) => {
     </div>
 
     <Checkbox class="mb-3"
+              id="hermes_kms_plasma_gpu_pairing"
+              locale-prefix="config"
+              v-model="config.hermes_kms_plasma_gpu_pairing"
+              default="true"
+              v-if="platform === 'linux'"
+    ></Checkbox>
+
+    <Checkbox class="mb-3"
               id="hermes_kms_isolated_sessions"
               locale-prefix="config"
               v-model="config.hermes_kms_isolated_sessions"

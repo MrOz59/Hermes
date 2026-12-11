@@ -60,6 +60,7 @@ namespace platf::prelogin {
     std::optional<bool> input_without_session;  ///< /dev/uinput opens with no seat grant.
     std::string virtual_display_backend;
     std::optional<bool> hermes_kms_host_without_session;  ///< The host render node opens with no seat grant.
+    std::vector<std::string> logout_scripts;  ///< Plasma logout scripts that stop Hermes.
   };
 
   /**
@@ -95,6 +96,22 @@ namespace platf::prelogin {
    *        last word.
    */
   sddm_settings_t sddm_settings(const std::vector<std::string> &files);
+
+  /**
+   * @brief Whether a Plasma logout script stops Hermes' service.
+   *
+   * Plasma runs every file in plasma-workspace/shutdown at logout. One that
+   * runs `systemctl --user stop hermes` (an older way of handing over to a
+   * separate pre-login unit) takes down the Hermes that should go on to
+   * stream the login screen, and a deliberate stop is never restarted.
+   */
+  bool script_stops_hermes(std::string_view script);
+
+  /**
+   * @brief The logout scripts Plasma would run that stop Hermes.
+   * @param dirs The plasma-workspace/shutdown directories, in any order.
+   */
+  std::vector<std::string> logout_scripts_stopping_hermes(const std::vector<std::filesystem::path> &dirs);
 
   /** @brief Decide every check from @p facts. */
   report_t assess(const facts_t &facts);

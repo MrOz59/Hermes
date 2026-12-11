@@ -1294,7 +1294,7 @@ namespace config {
     }
     // systemd reads the override at the next daemon-reload; it applies to the
     // running Hermes at once, no restart needed.
-    const int status = std::system("systemctl --user daemon-reload >/dev/null 2>&1");
+    const int status = std::system("timeout 30 systemctl --user daemon-reload >/dev/null 2>&1");
     if (status != 0) {
       BOOST_LOG(warning) << "Keep Hermes running "sv << (enabled ? "turned on"sv : "turned off"sv)
                          << ", but `systemctl --user daemon-reload` failed; run it to apply."sv;

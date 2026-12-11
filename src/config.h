@@ -288,7 +288,7 @@ namespace config {
     bool legacy_ordering;
     bool system_tray;
     /// Restart Hermes whenever it ends, unless it was stopped on purpose
-    /// (`systemctl --user stop`, or Quit with "stop the service").
+    /// (`systemctl --user stop`, or Quit from the tray or the web UI).
     bool keep_running;
     std::vector<prep_cmd_t> prep_cmds;
     std::vector<prep_cmd_t> state_cmds;

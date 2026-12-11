@@ -387,12 +387,16 @@ button.
   <tbody>
     <tr>
         <td>Description</td>
-        <td colSpan={2}>Linux only. Restart Hermes within 5 seconds whenever it ends: a crash, a kill
-          or an exit. Hermes writes `~/.config/systemd/user/hermes.service.d/50-hermes-keep-running.conf`
-          (`Restart=always`, no start limit) and reloads systemd, so it applies at once; turning it off
-          removes the file. A deliberate stop (`systemctl --user stop hermes`, or Quit with "stop the
-          service") still stops Hermes. The unit written by `hermes --prelogin enable` always restarts
-          Hermes, with or without this.</td>
+        <td colSpan={2}>Linux only. Start Hermes again about 10 seconds after it ends: a crash, a kill
+          or an exit (5 seconds of `RestartSec` plus the unit's own 5 second start delay). Hermes writes
+          `~/.config/systemd/user/hermes.service.d/50-hermes-keep-running.conf` (or `sunshine.service.d`
+          where the service has that name) with `Restart=always`, and reloads systemd, so it applies at
+          once; turning it off removes the file. A Hermes that keeps failing to start, 10 times in 5
+          minutes, or whose executable is gone, is left stopped. A deliberate stop (`systemctl --user stop
+          hermes`, or Quit from the tray or the Troubleshooting page) still stops Hermes. The unit written
+          by `hermes --prelogin enable` always restarts Hermes, with or without this; Hermes rewrites that
+          generated unit at startup when it is out of date, so put your own changes in a drop-in
+          (`systemctl --user edit hermes`), not in the generated file.</td>
     </tr>
     <tr>
         <td>Default</td>

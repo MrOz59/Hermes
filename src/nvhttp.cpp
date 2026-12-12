@@ -30,6 +30,7 @@
 #include "display_device.h"
 #include "file_handler.h"
 #include "globals.h"
+#include "http_listener.h"
 #include "httpcommon.h"
 #include "logging.h"
 #include "network.h"
@@ -215,8 +216,8 @@ namespace nvhttp {
     }
   };
 
-  using https_server_t = SunshineHTTPSServer;
-  using http_server_t = SimpleWeb::Server<SimpleWeb::HTTP>;
+  using https_server_t = http::listener_t<SunshineHTTPSServer>;
+  using http_server_t = http::listener_t<SimpleWeb::Server<SimpleWeb::HTTP>>;
 
   struct conf_intern_t {
     std::string servercert;
@@ -2449,7 +2450,6 @@ namespace nvhttp {
     https_server.resource["^/actions/clipboard$"]["POST"] = require_paired_client_origin(setClipboard);
 
     https_server.config.reuse_address = true;
-    https_server.config.address = net::af_to_any_address_string(address_family);
     https_server.config.port = port_https;
 
     http_server.default_resource["GET"] = not_found<SimpleWeb::HTTP>;
@@ -2458,12 +2458,11 @@ namespace nvhttp {
     http_server.resource["^/unpair$"]["GET"] = cancel_pairing_request;
 
     http_server.config.reuse_address = true;
-    http_server.config.address = net::af_to_any_address_string(address_family);
     http_server.config.port = port_http;
 
     auto accept_and_run = [&](auto *http_server) {
       try {
-        http_server->start();
+        http_server->start(address_family);
       } catch (boost::system::system_error &err) {
         // It's possible the exception gets thrown after calling http_server->stop() from a different thread
         if (shutdown_event->peek()) {

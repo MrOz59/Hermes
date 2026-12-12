@@ -146,6 +146,24 @@ TEST(DualStackListener, ReceivesIpv4AndIpv6DatagramsOnTheSameMediaSocket) {
   }
 }
 
+TEST(DualStackListener, OverridesAnIpv6OnlySocketBeforeBind) {
+  namespace ip = boost::asio::ip;
+  boost::asio::io_context io;
+  boost::system::error_code ec;
+  ip::udp::socket socket {io};
+  socket.open(ip::udp::v6(), ec);
+  if (ec == boost::asio::error::address_family_not_supported) {
+    GTEST_SKIP() << "IPv6 is unavailable";
+  }
+  ASSERT_FALSE(ec) << ec.message();
+  socket.set_option(ip::v6_only(true));
+  net::configure_listener(net::BOTH, socket.native_handle(), ec);
+  ASSERT_FALSE(ec) << ec.message();
+  ip::v6_only ipv6_only;
+  socket.get_option(ipv6_only);
+  EXPECT_FALSE(ipv6_only.value());
+}
+
 /**
  * The port probe the Web UI asks, so a conflict is visible before anyone tries
  * to play rather than as a stream that fails for no stated reason.

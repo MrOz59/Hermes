@@ -40,6 +40,7 @@ run `scripts/bump-version.sh <major|minor|patch>` — it moves everything under
 - Keep HDR10+ on AV1 when the display reports HDR primaries but no mastering peak, as KWin does on a Hermes-KMS display with default settings, by assuming a 1000-nit mastering display.
 - Save an app's Exit Timeout of 0 as 0, which closes the app immediately, instead of replacing it with the 5 second default.
 - Keep device names that contain parentheses, such as "Steam Deck (OLED)", when Hermes restarts. Devices with the same name are still told apart with " (2)", " (3)" and so on.
+- Keep pairing and the web UI reachable over IPv4 when Linux makes IPv6 sockets IPv6-only (`net.ipv6.bindv6only=1`). The HTTP and HTTPS listeners now turn IPv6-only off before they bind, as the streaming sockets already do.
 - Offer "Save order" after Alphabetize changes the app order, instead of sometimes reporting that the apps were already alphabetized.
 - Answer a client's app artwork request with a 404 or 500 when the image is missing or can't be read, instead of a 200 reply with an invalid length and no image.
 - Allow touch and keyboard reordering of apps and make it possible to drop an app at either end of the list.
